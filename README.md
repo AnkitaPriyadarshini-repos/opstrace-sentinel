@@ -78,3 +78,4 @@ flowchart LR
 - **Hypothesis Refutation & Epistemic Restraint**: `auth-timeout-ambiguous` disproves DB pool and Redis bottlenecks via telemetry thresholds and blocks blind restarts when `vpc-flow-logs` and `idp-jwks-server-logs` are absent.
 - **Authentic COE Export (`src/lib/exportPostMortem.ts`)**: Outputs Incident Summary, Root Cause / Insufficient Evidence status, Trace Timeline, Verified Citations, Refuted Hypotheses, and Five Whys + Action Items table.
 - **Swappable Backend Boundary (`src/lib/backend/interface.ts`)**: Single `OpsTraceBackendService` interface cleanly decouples Local Demo Mode, AWS Amplify Gen 2 (`Cognito` + `AppSync/DynamoDB` + `S3`), and future Amplify Gen 3 adapters.
+
