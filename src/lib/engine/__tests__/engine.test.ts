@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEMO_SCENARIOS } from '@/data/demoIncident';
 import { analyzeIncident, finalizeWithFailClosedValidation } from '@/lib/engine/analyzer';
 import { computeEvidenceConfidence } from '@/lib/engine/confidence';
-import { validateAnalysisCitations } from '@/lib/engine/validator';
+import { runCitationAuditProof, validateAnalysisCitations } from '@/lib/engine/validator';
 import { buildPostMortemMarkdown } from '@/lib/exportPostMortem';
 import { CitationExcerpt, IncidentSession } from '@/types/opstrace';
 
@@ -272,5 +272,31 @@ describe('Demo Scenarios & COE Export', () => {
     expect(coe).toContain('## 6. Five Whys & Corrective/Preventive Action Items');
     expect(coe).toContain('Status: Insufficient Evidence');
     expect(coe).not.toContain('Amazon Leadership Principle');
+  });
+
+  it('catches and strips injected bad line-999 citation during interactive audit proof', async () => {
+    const scenario = DEMO_SCENARIOS['checkout-502'];
+    const result = await analyzeIncident({
+      workspaceId: scenario.workspace.id,
+      workspaceName: scenario.workspace.name,
+      query: scenario.defaultQuery,
+      documents: scenario.documents,
+      history: [],
+      preferLocalEngine: true,
+    });
+
+    const proof = runCitationAuditProof({
+      citations: result.citations,
+      steps: result.traceSteps,
+      documents: scenario.documents,
+      verdict: result.verdict,
+      refutedHypotheses: result.refutedHypotheses,
+      missingEvidence: result.missingEvidence,
+    });
+
+    expect(proof.rejectedCitations).toHaveLength(1);
+    expect(proof.rejectedCitations[0].id).toBe('audit_bad_cit_999');
+    expect(proof.rejectedCitations[0].reason).toContain('L999-L999');
+    expect(proof.validCitations).toHaveLength(result.citations.length);
   });
 });

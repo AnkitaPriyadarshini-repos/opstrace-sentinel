@@ -20,6 +20,7 @@ import {
   parseFileExtension,
   summarizeDocument,
 } from '@/lib/engine/parser';
+import { CitationAuditProofResult, runCitationAuditProof } from '@/lib/engine/validator';
 import { downloadPostMortemMarkdown } from '@/lib/exportPostMortem';
 import { createId } from '@/lib/utils';
 import {
@@ -101,6 +102,7 @@ export default function OpsTraceDashboard() {
   const [liveMissing, setLiveMissing] = useState<string[] | undefined>(undefined);
   const [engineUsed, setEngineUsed] = useState<string>('local-engine');
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
+  const [auditProofResult, setAuditProofResult] = useState<CitationAuditProofResult | null>(null);
 
   const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false);
   const [selectedCitationId, setSelectedCitationId] = useState<string | null>(null);
@@ -254,6 +256,7 @@ export default function OpsTraceDashboard() {
     setLiveBreakdown(undefined);
     setLiveRefuted(undefined);
     setLiveMissing(undefined);
+    setAuditProofResult(null);
     setDocPreviewCitations([]);
     const [docs, sess] = await Promise.all([
       backend.listDocuments(workspaceId),
@@ -356,6 +359,7 @@ export default function OpsTraceDashboard() {
     setLiveBreakdown(undefined);
     setLiveRefuted(undefined);
     setLiveMissing(undefined);
+    setAuditProofResult(null);
     setDocPreviewCitations([]);
 
     const currentActive = forceFreshSession ? null : activeSession;
@@ -629,6 +633,33 @@ export default function OpsTraceDashboard() {
     await backend.updateSessionStatus(activeSession.id, status);
   }
 
+  function handleToggleAuditProof() {
+    if (auditProofResult) {
+      setAuditProofResult(null);
+      return;
+    }
+
+    const baseSteps = displayedSteps.map(({ id: _id, sessionId: _sid, ...rest }) => {
+      void _id;
+      void _sid;
+      return rest;
+    });
+    const baseCitations = allCitations.filter((c) => !c.id.startsWith('preview_'));
+    const baseVerdict = activeSession?.verdict ?? 'grounded';
+    const baseRefuted = liveRefuted ?? activeSession?.refutedHypotheses ?? [];
+    const baseMissing = liveMissing ?? activeSession?.missingEvidence ?? [];
+
+    const proof = runCitationAuditProof({
+      citations: baseCitations,
+      steps: baseSteps,
+      documents,
+      verdict: baseVerdict,
+      refutedHypotheses: baseRefuted,
+      missingEvidence: baseMissing,
+    });
+    setAuditProofResult(proof);
+  }
+
   if (isBootstrapping) {
     return <DashboardSkeleton />;
   }
@@ -656,6 +687,7 @@ export default function OpsTraceDashboard() {
           setLiveBreakdown(undefined);
           setLiveRefuted(undefined);
           setLiveMissing(undefined);
+          setAuditProofResult(null);
         }}
       />
 
@@ -699,12 +731,22 @@ export default function OpsTraceDashboard() {
             steps={displayedSteps}
             totalLatencyMs={liveLatencyMs || activeSession?.totalLatencyMs || 0}
             liveElapsedMs={liveElapsedMs}
-            overallConfidence={liveConfidence || activeSession?.overallConfidence || 0}
-            confidenceBreakdown={liveBreakdown ?? activeSession?.confidenceBreakdown}
+            overallConfidence={
+              auditProofResult?.confidenceBreakdown.finalScore ??
+              (liveConfidence || activeSession?.overallConfidence || 0)
+            }
+            confidenceBreakdown={
+              auditProofResult?.confidenceBreakdown ??
+              liveBreakdown ??
+              activeSession?.confidenceBreakdown
+            }
             refutedHypotheses={liveRefuted ?? activeSession?.refutedHypotheses}
             missingEvidence={liveMissing ?? activeSession?.missingEvidence}
+            auditProofActive={Boolean(auditProofResult)}
+            auditRejectedCitations={auditProofResult?.rejectedCitations ?? []}
             engineUsed={engineUsed}
             isAnalyzing={isAnalyzing}
+            onToggleAuditProof={handleToggleAuditProof}
             onOpenCitation={handleOpenCitation}
           />
         </main>

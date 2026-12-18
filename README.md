@@ -4,6 +4,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-5_Strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
 ![AWS Amplify Gen 2](https://img.shields.io/badge/AWS_Amplify-Gen_2-FF9900?style=flat-square&logo=awsamplify&logoColor=white)
+[![MIT License](https://img.shields.io/badge/License-MIT-10B981?style=flat-square)](LICENSE)
 [![CI](https://github.com/AnkitaPriyadarshini-repos/opstrace-sentinel/actions/workflows/ci.yml/badge.svg)](https://github.com/AnkitaPriyadarshini-repos/opstrace-sentinel/actions/workflows/ci.yml)
 
 **OpsTrace Sentinel** is an AI Incident & Knowledge Copilot featuring a live 5-stage **Reasoning Trace** (`Log Parsing → Runbook Retrieval → Root Cause Hypothesis → Verification Check → Actionable Mitigation Plan`), a **fail-closed citation validator**, an **evidence-computed confidence model**, hypothesis refutation & `insufficient_evidence` gating, and one-click **Correction of Errors (COE)** Markdown export.
@@ -78,4 +79,24 @@ flowchart LR
 - **Hypothesis Refutation & Epistemic Restraint**: `auth-timeout-ambiguous` disproves DB pool and Redis bottlenecks via telemetry thresholds and blocks blind restarts when `vpc-flow-logs` and `idp-jwks-server-logs` are absent.
 - **Authentic COE Export (`src/lib/exportPostMortem.ts`)**: Outputs Incident Summary, Root Cause / Insufficient Evidence status, Trace Timeline, Verified Citations, Refuted Hypotheses, and Five Whys + Action Items table.
 - **Swappable Backend Boundary (`src/lib/backend/interface.ts`)**: Single `OpsTraceBackendService` interface cleanly decouples Local Demo Mode, AWS Amplify Gen 2 (`Cognito` + `AppSync/DynamoDB` + `S3`), and future Amplify Gen 3 adapters.
+
+---
+
+## Estimated Cost to Run
+
+At hackathon and low-traffic demo scale, **OpsTrace Sentinel** runs at **$0/month** on AWS Free Tier + Local Deterministic Mode:
+
+| Component | Baseline Cost (Demo / Hackathon Scale) | Notes |
+| --- | --- | --- |
+| **Reasoning Engine (Local Mode)** | **$0** | Runs deterministically on Next.js server routes; zero external LLM API calls required |
+| **Optional LLM Mode (`OPENAI_API_KEY`)** | Pay-per-token (only if key is set) | Disabled by default; falls back to Local Deterministic Engine if omitted |
+| **AWS Amplify Hosting (SSR)** | **$0** within AWS Free Tier | 12-month free tier covers 1,000 build minutes/month & 15 GB served |
+| **Amazon Cognito + AppSync/DynamoDB + S3** | **$0** within AWS Free Tier | Cognito MAUs (up to 50k), DynamoDB 25 GB / 25 WCU+RCU always-free tier, S3 5 GB |
+
+---
+
+## License
+
+Licensed under the [MIT License](LICENSE) — Copyright (c) 2026 Ankita Priyadarshini Pallai.
+
 

@@ -10,8 +10,10 @@ import {
   Clock,
   Cpu,
   FileSearch,
+  FlaskConical,
   GitBranch,
   Loader2,
+  ShieldAlert,
   ShieldCheck,
   Wrench,
   XCircle,
@@ -26,6 +28,7 @@ import { cn, formatLatency } from '@/lib/utils';
 import {
   ConfidenceBreakdown,
   RefutedHypothesis,
+  RejectedCitation,
   TraceStage,
   TraceStep,
 } from '@/types/opstrace';
@@ -38,8 +41,11 @@ interface ReasoningTraceProps {
   confidenceBreakdown?: ConfidenceBreakdown;
   refutedHypotheses?: RefutedHypothesis[];
   missingEvidence?: string[];
+  auditProofActive: boolean;
+  auditRejectedCitations: RejectedCitation[];
   engineUsed: string;
   isAnalyzing: boolean;
+  onToggleAuditProof: () => void;
   onOpenCitation: (citationId: string) => void;
 }
 
@@ -70,8 +76,11 @@ export function ReasoningTrace({
   confidenceBreakdown,
   refutedHypotheses,
   missingEvidence,
+  auditProofActive,
+  auditRejectedCitations,
   engineUsed,
   isAnalyzing,
+  onToggleAuditProof,
   onOpenCitation,
 }: ReasoningTraceProps) {
   const [expandedSteps, setExpandedSteps] = useState<Record<string, boolean>>({});
@@ -176,26 +185,64 @@ export function ReasoningTrace({
 
       {/* Evidence-Computed Confidence Breakdown Bar */}
       {!isAnalyzing && confidenceBreakdown && (
-        <div className="border-b border-zinc-800 bg-zinc-900/20 px-3 py-2 xl:px-4">
-          <button
-            type="button"
-            onClick={() => setShowConfidenceDetail((v) => !v)}
-            className="flex w-full items-center justify-between text-left"
-          >
-            <span className="font-mono text-[10px] text-zinc-400">
-              Evidence Confidence:{' '}
-              <span className="text-zinc-200">
-                {confidenceBreakdown.sourceDiversityCount} source types ·{' '}
-                {confidenceBreakdown.citationCount} verified citations
-                {confidenceBreakdown.contradictionPenalty > 0
-                  ? ` · -${Math.round(confidenceBreakdown.contradictionPenalty * 100)}% penalty`
-                  : ''}
+        <div className="border-b border-zinc-800 bg-zinc-900/20 px-3 py-2 xl:px-4 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setShowConfidenceDetail((v) => !v)}
+              className="flex min-w-0 items-center gap-2 text-left"
+            >
+              <span className="truncate font-mono text-[10px] text-zinc-400">
+                Evidence Confidence:{' '}
+                <span className="text-zinc-200">
+                  {confidenceBreakdown.sourceDiversityCount} source types ·{' '}
+                  {confidenceBreakdown.citationCount} verified citations
+                  {confidenceBreakdown.contradictionPenalty > 0
+                    ? ` · -${Math.round(confidenceBreakdown.contradictionPenalty * 100)}% penalty`
+                    : ''}
+                </span>
               </span>
-            </span>
-            <span className="font-mono text-[10px] text-sky-400">
-              {showConfidenceDetail ? 'Hide math' : 'Formula'}
-            </span>
-          </button>
+              <span className="shrink-0 font-mono text-[10px] text-sky-400">
+                {showConfidenceDetail ? 'Hide math' : 'Formula'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onToggleAuditProof}
+              title="Interactive validator test: injects a synthetic line 999 citation and runs validator.ts + confidence.ts live"
+              className={cn(
+                'inline-flex shrink-0 items-center gap-1 rounded border px-2 py-0.5 font-mono text-[10px] font-medium transition-colors',
+                auditProofActive
+                  ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
+                  : 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-zinc-700 hover:text-zinc-100'
+              )}
+            >
+              <FlaskConical className="h-3 w-3" />
+              <span>
+                {auditProofActive ? 'Clear Audit Proof' : 'Audit Proof: Inject Bad Citation'}
+              </span>
+            </button>
+          </div>
+
+          {auditProofActive && auditRejectedCitations.length > 0 && (
+            <div className="rounded border border-amber-500/35 bg-amber-500/10 p-2 space-y-1">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <span className="flex items-center gap-1.5 font-mono text-[10px] font-semibold text-amber-200">
+                  <ShieldAlert className="h-3.5 w-3.5 text-amber-400" />
+                  <span>Interactive Validator Test (Live Guardrail Check)</span>
+                </span>
+                <Badge variant="red">
+                  {auditRejectedCitations.length} citation rejected — fail-closed
+                </Badge>
+              </div>
+              {auditRejectedCitations.map((rej, idx) => (
+                <p key={idx} className="font-mono text-[10px] text-amber-200/90">
+                  Stripped <code>{rej.id}</code>: {rej.reason}
+                </p>
+              ))}
+            </div>
+          )}
 
           {showConfidenceDetail && (
             <div className="mt-2 rounded border border-zinc-800 bg-zinc-950 p-2 font-mono text-[10px] text-zinc-400 space-y-1">
