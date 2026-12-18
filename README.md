@@ -7,7 +7,7 @@
 [![MIT License](https://img.shields.io/badge/License-MIT-10B981?style=flat-square)](LICENSE)
 [![CI](https://github.com/AnkitaPriyadarshini-repos/opstrace-sentinel/actions/workflows/ci.yml/badge.svg)](https://github.com/AnkitaPriyadarshini-repos/opstrace-sentinel/actions/workflows/ci.yml)
 
-**OpsTrace Sentinel** is an AI Incident & Knowledge Copilot featuring a live 5-stage **Reasoning Trace** (`Log Parsing → Runbook Retrieval → Root Cause Hypothesis → Verification Check → Actionable Mitigation Plan`), a **fail-closed citation validator**, an **evidence-computed confidence model**, hypothesis refutation & `insufficient_evidence` gating, and one-click **Correction of Errors (COE)** Markdown export.
+**OpsTrace Sentinel** is an AI Incident & Knowledge Copilot featuring a live 5-stage **Reasoning Trace** (`Parse → Retrieve → Hypothesize → Verify → Mitigate`), deep key-free **Kubernetes / AWS CloudWatch / DynamoDB / Envoy log forensics**, a **fail-closed citation validator**, an **evidence-computed confidence model**, hypothesis refutation & `insufficient_evidence` gating, one-click **Correction of Errors (COE)** Markdown export, and **Webhook COE Dispatch** (`Slack` / `Discord` / `Telegram`).
 
 ## 60-Second Local Run
 
@@ -26,7 +26,7 @@ Open [http://localhost:3000](http://localhost:3000) and select either built-in s
 ```bash
 npm run typecheck   # Strict TypeScript check (noImplicitAny, strictNullChecks)
 npm run lint        # ESLint verification
-npm test            # Vitest unit tests (validator, confidence, scenarios, COE export)
+npm test            # Vitest unit tests (11/11: validator, confidence, scenarios, K8s/CloudWatch forensics, webhook, COE export)
 npm run build       # Production Next.js App Router SSR build
 ```
 
@@ -36,11 +36,11 @@ npm run build       # Production Next.js App Router SSR build
 
 | Capability | Runs Locally Today (Zero Config) | Requires Provisioned AWS / LLM Keys |
 | --- | --- | --- |
-| **Log/Runbook Parsing & Retrieval** | **Real** deterministic line parser & chunk scorer over `.md`, `.txt`, `.json`, `.log` uploads + demo datasets | Optional `OPENAI_API_KEY` enhances synthesis; deterministic engine runs as fallback |
+| **Log/Runbook Parsing & Retrieval** | **Real** deterministic line parser, JSON/JSONL CloudWatch/K8s/Envoy/DB forensics (`src/lib/engine/forensics.ts`) over `.md`, `.txt`, `.json`, `.log` uploads + demo datasets | Optional `BEDROCK_MODEL_ID` / `OPENAI_API_KEY` enhances synthesis; deterministic engine runs as fallback |
 | **Fail-Closed Citation Validator** | **Real** (`src/lib/engine/validator.ts`) checks every `documentId`, 1-based line range, and exact excerpt match before API response; forces `insufficient_evidence` if 0 citations survive | Same validator wraps live LLM outputs |
 | **Evidence-Computed Confidence** | **Real** (`src/lib/engine/confidence.ts`) calculates diversity, validated citation count, verification checks, refutation penalties, and hard caps | — |
-| **COE Markdown Export** | **Real** (`src/lib/exportPostMortem.ts`) generates & downloads structured COE report with Five Whys & Action Items | — |
-| **Auth, Database & Object Storage** | **Simulated** in Local Demo Mode via `LocalMockBackendAdapter` (`localStorage` + pre-seeded workspaces) | **Real** via `AmplifyGen2BackendAdapter` (Cognito, AppSync/DynamoDB, S3) once `npx ampx sandbox` or Amplify Hosting deploys `amplify_outputs.json` |
+| **COE Markdown Export & Webhook Dispatch** | **Real** (`src/lib/exportPostMortem.ts` + `POST /api/dispatch`) downloads structured COE reports and dispatches summaries to Slack, Discord, Telegram, or HTTPS webhooks | — |
+| **Auth, Database & Object Storage** | **Simulated** in Local Demo Mode via `LocalMockBackendAdapter` (`localStorage` + pre-seeded workspaces) | **Real** via `AmplifyGen2BackendAdapter` (Cognito, AppSync/DynamoDB, S3) once `AMPLIFY_OUTPUTS_JSON` or `amplify_outputs.json` is wired |
 
 ---
 
@@ -89,7 +89,7 @@ At hackathon and low-traffic demo scale, **OpsTrace Sentinel** runs at **$0/mont
 | Component | Baseline Cost (Demo / Hackathon Scale) | Notes |
 | --- | --- | --- |
 | **Reasoning Engine (Local Mode)** | **$0** | Runs deterministically on Next.js server routes; zero external LLM API calls required |
-| **Optional LLM Mode (`OPENAI_API_KEY`)** | Pay-per-token (only if key is set) | Disabled by default; falls back to Local Deterministic Engine if omitted |
+| **Optional LLM Mode (`BEDROCK_MODEL_ID` / `OPENAI_API_KEY`)** | Pay-per-token (only if env vars are set) | Disabled by default; falls back to Local Deterministic Engine if omitted |
 | **AWS Amplify Hosting (SSR)** | **$0** within AWS Free Tier | 12-month free tier covers 1,000 build minutes/month & 15 GB served |
 | **Amazon Cognito + AppSync/DynamoDB + S3** | **$0** within AWS Free Tier | Cognito MAUs (up to 50k), DynamoDB 25 GB / 25 WCU+RCU always-free tier, S3 5 GB |
 

@@ -6,7 +6,7 @@
 ---
 
 ## `0:00–0:20` — Hook: The 3 AM On-Call Problem
-- **Screen:** Start directly on `https://opstrace-sentinel.amplify.app` showing the landing view (Live Workspace Status Strip with `Fail-Closed Validator: ACTIVE` + the two Scenario Launch Cards). Do **not** tour `package.json` or talk about the tech stack.
+- **Screen:** Start directly on `https://opstrace-sentinel.amplify.app` showing the Swiss-grid landing view (`Deterministic Incident Forensics.` + the `01 / Checkout 502` and `02 / Auth 504` Scenario Grid cards + System Guarantees bar). Do **not** tour `package.json` or talk about the tech stack.
 - **Narration:**
   > "It’s 3:02 AM, you get paged for a production outage, and an AI chat box tells you to restart the database—citing a log line it just made up. During a SEV-1, hallucinated confidence is worse than no AI at all. This is OpsTrace Sentinel: an AI incident copilot that proves every claim against real log lines—and refuses to guess when evidence is missing."
 
@@ -34,9 +34,9 @@
 
 ---
 
-## `2:15–2:40` — COE Export & Close
+## `2:15–2:40` — COE Export, Webhook Dispatch & Close
 - **Action:**
-  1. Click **Export COE (.md)** in the chat header to download the Correction of Errors Markdown file, and briefly preview the downloaded `.md` file showing Root Cause (`Status: Insufficient Evidence`), Verified Evidence, Refuted Hypotheses, and Five Whys + Action Items.
+  1. Click **Export COE** in the chat header to download the Correction of Errors Markdown file (and point out **Send COE to Webhook** for Slack/Discord/Telegram dispatch), briefly previewing the downloaded `.md` file showing Root Cause (`Status: Insufficient Evidence`), Verified Evidence, Refuted Hypotheses, and Five Whys + Action Items.
   2. Switch back to `https://opstrace-sentinel.amplify.app` and mention the GitHub repo.
 - **Narration:**
   > "With one click on Export COE, OpsTrace generates a structured Correction of Errors report—complete with verified line ranges, refuted hypotheses, and Five Whys action items—ready for post-incident review. Try OpsTrace Sentinel live at opstrace-sentinel.amplify.app or inspect the full test suite and architecture on GitHub."
