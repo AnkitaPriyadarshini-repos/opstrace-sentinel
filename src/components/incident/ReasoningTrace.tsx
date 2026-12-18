@@ -362,9 +362,11 @@ export function ReasoningTrace({
                           {meta.tag}
                         </span>
                       </div>
-                      <span className="shrink-0 font-mono text-[10px] text-zinc-600 tabular-nums">
-                        {isStarting ? 'Running' : meta.shortTag}
-                      </span>
+                      {isStarting && (
+                        <span className="shrink-0 font-mono text-[10px] text-zinc-400 tabular-nums">
+                          Running
+                        </span>
+                      )}
                     </div>
                   </div>
                 );

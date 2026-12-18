@@ -315,11 +315,11 @@ export function IncidentChat({
       </div>
 
       {/* Main Content Area */}
-      <div className="flex-1 overflow-y-auto px-5 py-6 lg:px-8">
+      <div className="flex-1 overflow-y-auto px-5 py-4 lg:px-8">
         {messages.length === 0 ? (
-          <div className="mx-auto flex min-h-full max-w-3xl flex-col justify-center py-4">
+          <div className="mx-auto flex min-h-full max-w-3xl flex-col justify-center py-1">
             {/* Quiet Workspace Telemetry Line */}
-            <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-zinc-500 tabular-nums">
+            <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-zinc-500 tabular-nums">
               <span className="text-zinc-300">{workspace?.name ?? 'default-workspace'}</span>
               <span>/</span>
               <span>{documentCount} artifacts</span>
@@ -333,11 +333,11 @@ export function IncidentChat({
             </div>
 
             {/* Authoritative Swiss-Grid Header */}
-            <div className="mb-6">
+            <div className="mb-4">
               <h1 className="font-sans text-[28px] font-semibold leading-[1.15] tracking-[-0.03em] text-zinc-50">
                 Deterministic Incident Forensics.
               </h1>
-              <p className="mt-2 max-w-xl font-sans text-[14px] leading-relaxed text-zinc-400">
+              <p className="mt-1.5 max-w-xl font-sans text-[14px] leading-relaxed text-zinc-400">
                 Five-stage causal analysis with fail-closed citation verification and honest
                 refutation.
               </p>
@@ -350,26 +350,26 @@ export function IncidentChat({
                 type="button"
                 disabled={isAnalyzing}
                 onClick={() => onLaunchScenario('checkout-502')}
-                className="group flex flex-col justify-between p-5 text-left transition-colors duration-150 hover:bg-[#18181B] disabled:opacity-50"
+                className="group flex flex-col justify-between p-4 text-left transition-colors duration-150 hover:bg-[#18181B] disabled:opacity-50"
               >
                 <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] font-medium text-zinc-400 tabular-nums">
-                      01 / Checkout 502 · PgBouncer Saturation
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="truncate font-mono text-[11px] font-medium text-zinc-400 tabular-nums">
+                      01 / Checkout 502 · PgBouncer
                     </span>
                     <Badge variant="red">SEV-1</Badge>
                   </div>
 
-                  <div className="mt-3 flex items-baseline justify-between font-mono text-xs tabular-nums">
+                  <div className="mt-2.5 flex items-baseline justify-between font-mono text-xs tabular-nums">
                     <span className="font-medium text-rose-400">18.4% 5xx</span>
                     <span className="text-zinc-400">98% conf.</span>
                   </div>
 
                   {/* Refined Hairline Sparkline with v2.18.4 deploy tick */}
-                  <div className="mt-3 rounded border border-zinc-800/80 bg-[#09090B] px-2.5 py-2">
+                  <div className="mt-2.5 rounded border border-zinc-800/80 bg-[#09090B] px-2.5 py-1.5">
                     <svg
                       viewBox="0 0 220 46"
-                      className="h-11 w-full overflow-visible"
+                      className="h-10 w-full overflow-visible"
                       aria-hidden="true"
                     >
                       <line x1="4" y1="40" x2="216" y2="40" stroke="#27272A" strokeWidth="1" />
@@ -403,13 +403,12 @@ export function IncidentChat({
                     </svg>
                   </div>
 
-                  <p className="mt-3 font-sans text-xs leading-relaxed text-zinc-400">
-                    Correlates ingress 502 timeouts, PgBouncer pool exhaustion runbook, and v2.18.4
-                    telemetry.
+                  <p className="mt-2.5 min-h-[2.25rem] font-sans text-xs leading-relaxed text-zinc-400">
+                    Correlates ingress 502 timeouts, PgBouncer pool runbook, and v2.18.4 telemetry.
                   </p>
                 </div>
 
-                <div className="mt-4 flex items-center gap-1.5 font-mono text-[11px] font-medium text-zinc-300 transition-colors duration-150 group-hover:text-zinc-50">
+                <div className="mt-3 flex items-center gap-1.5 font-mono text-[11px] font-medium text-zinc-300 transition-colors duration-150 group-hover:text-zinc-50">
                   <span>Run trace</span>
                   <ArrowRight className="h-3 w-3 transition-transform duration-150 group-hover:translate-x-0.5" />
                 </div>
@@ -420,26 +419,26 @@ export function IncidentChat({
                 type="button"
                 disabled={isAnalyzing}
                 onClick={() => onLaunchScenario('auth-timeout-ambiguous')}
-                className="group flex flex-col justify-between p-5 text-left transition-colors duration-150 hover:bg-[#18181B] disabled:opacity-50"
+                className="group flex flex-col justify-between p-4 text-left transition-colors duration-150 hover:bg-[#18181B] disabled:opacity-50"
               >
                 <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] font-medium text-zinc-400 tabular-nums">
-                      02 / Auth 504 · Insufficient Evidence
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="truncate font-mono text-[11px] font-medium text-zinc-400 tabular-nums">
+                      02 / Auth 504 · Refuted
                     </span>
                     <Badge variant="amber">INSUFFICIENT</Badge>
                   </div>
 
-                  <div className="mt-3 flex items-baseline justify-between font-mono text-xs tabular-nums">
+                  <div className="mt-2.5 flex items-baseline justify-between font-mono text-xs tabular-nums">
                     <span className="font-medium text-emerald-400">24% DB Pool</span>
                     <span className="text-zinc-400">33% cap</span>
                   </div>
 
                   {/* Calm Flat Baseline Sparkline */}
-                  <div className="mt-3 rounded border border-zinc-800/80 bg-[#09090B] px-2.5 py-2">
+                  <div className="mt-2.5 rounded border border-zinc-800/80 bg-[#09090B] px-2.5 py-1.5">
                     <svg
                       viewBox="0 0 220 46"
-                      className="h-11 w-full overflow-visible"
+                      className="h-10 w-full overflow-visible"
                       aria-hidden="true"
                     >
                       <line x1="4" y1="40" x2="216" y2="40" stroke="#27272A" strokeWidth="1" />
@@ -481,13 +480,13 @@ export function IncidentChat({
                     </svg>
                   </div>
 
-                  <p className="mt-3 font-sans text-xs leading-relaxed text-zinc-400">
-                    Disproves DB pool and Redis saturation against healthy telemetry and halts for
-                    missing VPC/DNS logs.
+                  <p className="mt-2.5 min-h-[2.25rem] font-sans text-xs leading-relaxed text-zinc-400">
+                    Disproves DB pool and Redis saturation against healthy metrics; halts for missing
+                    VPC/DNS logs.
                   </p>
                 </div>
 
-                <div className="mt-4 flex items-center gap-1.5 font-mono text-[11px] font-medium text-zinc-300 transition-colors duration-150 group-hover:text-zinc-50">
+                <div className="mt-3 flex items-center gap-1.5 font-mono text-[11px] font-medium text-zinc-300 transition-colors duration-150 group-hover:text-zinc-50">
                   <span>Run refutation</span>
                   <ArrowRight className="h-3 w-3 transition-transform duration-150 group-hover:translate-x-0.5" />
                 </div>
@@ -495,28 +494,28 @@ export function IncidentChat({
             </div>
 
             {/* 3-Column System Guarantees Bar */}
-            <div className="mt-4 grid grid-cols-1 overflow-hidden rounded-md border border-zinc-800 bg-[#09090B] divide-y divide-zinc-800 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-              <div className="px-4 py-3">
+            <div className="mt-3 grid grid-cols-1 overflow-hidden rounded-md border border-zinc-800 bg-[#09090B] divide-y divide-zinc-800 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+              <div className="px-4 py-2.5">
                 <div className="font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-zinc-200">
                   Fail-Closed Validator
                 </div>
-                <p className="mt-1 font-sans text-[11.5px] leading-snug text-zinc-500">
+                <p className="mt-0.5 font-sans text-[11.5px] leading-snug text-zinc-500">
                   Rejects hallucinated line refs live
                 </p>
               </div>
-              <div className="px-4 py-3">
+              <div className="px-4 py-2.5">
                 <div className="font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-zinc-200">
                   Evidence-Computed Confidence
                 </div>
-                <p className="mt-1 font-sans text-[11.5px] leading-snug text-zinc-500">
+                <p className="mt-0.5 font-sans text-[11.5px] leading-snug text-zinc-500">
                   Formulaic scoring, never vibes
                 </p>
               </div>
-              <div className="px-4 py-3">
+              <div className="px-4 py-2.5">
                 <div className="font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-zinc-200">
                   One-Click COE Export
                 </div>
-                <p className="mt-1 font-sans text-[11.5px] leading-snug text-zinc-500">
+                <p className="mt-0.5 font-sans text-[11.5px] leading-snug text-zinc-500">
                   Audit-ready Markdown post-mortem
                 </p>
               </div>
