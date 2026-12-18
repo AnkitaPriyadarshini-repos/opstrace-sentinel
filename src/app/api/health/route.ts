@@ -22,13 +22,16 @@ export async function GET(request: NextRequest) {
   const amplifyOutputs = loadAmplifyOutputs();
   const amplifyConfigured = Boolean(amplifyOutputs);
 
+  const hasBedrock = Boolean(process.env.BEDROCK_MODEL_ID || process.env.AWS_BEDROCK_MODEL_ID);
   const hasOpenAi = Boolean(process.env.OPENAI_API_KEY);
   const hasAnthropic = Boolean(process.env.ANTHROPIC_API_KEY);
-  const llmProvider: RuntimeHealth['llmProvider'] = hasOpenAi
-    ? 'openai'
-    : hasAnthropic
-      ? 'anthropic'
-      : 'local-engine';
+  const llmProvider: RuntimeHealth['llmProvider'] = hasBedrock
+    ? 'bedrock'
+    : hasOpenAi
+      ? 'openai'
+      : hasAnthropic
+        ? 'anthropic'
+        : 'local-engine';
 
   const forceLocalMode = process.env.NEXT_PUBLIC_FORCE_LOCAL_MODE === 'true';
   const recommendedMode: RuntimeHealth['recommendedMode'] =
@@ -36,7 +39,7 @@ export async function GET(request: NextRequest) {
 
   const body: RuntimeHealth & { amplifyOutputs?: Record<string, unknown> | null } = {
     amplifyConfigured,
-    llmConfigured: hasOpenAi || hasAnthropic,
+    llmConfigured: hasBedrock || hasOpenAi || hasAnthropic,
     llmProvider,
     forceLocalMode,
     recommendedMode,

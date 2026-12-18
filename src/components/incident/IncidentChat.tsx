@@ -5,9 +5,12 @@ import {
   ArrowRight,
   ArrowUp,
   BookOpen,
+  Check,
   Download,
   Loader2,
+  Send,
   Terminal,
+  X,
 } from 'lucide-react';
 import {
   Badge,
@@ -17,6 +20,7 @@ import {
 } from '@/components/ui/Badge';
 import { TelemetrySparkline } from '@/components/incident/TelemetrySparkline';
 import { DemoScenarioId } from '@/data/demoIncident';
+import { buildPostMortemMarkdown } from '@/lib/exportPostMortem';
 import { cn, formatTimeShort } from '@/lib/utils';
 import {
   CitationExcerpt,
@@ -68,6 +72,14 @@ export function IncidentChat({
   onLaunchScenario,
 }: IncidentChatProps) {
   const [input, setInput] = useState('');
+  const [webhookOpen, setWebhookOpen] = useState(false);
+  const [webhookUrl, setWebhookUrl] = useState('');
+  const [webhookFormat, setWebhookFormat] = useState<'auto' | 'slack' | 'discord' | 'telegram' | 'generic'>('auto');
+  const [isDispatching, setIsDispatching] = useState(false);
+  const [dispatchResult, setDispatchResult] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
   const endOfMessagesRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -89,6 +101,51 @@ export function IncidentChat({
     }
   }
 
+  async function handleDispatchWebhook(e: FormEvent) {
+    e.preventDefault();
+    if (!session || !webhookUrl.trim() || isDispatching) return;
+
+    setIsDispatching(true);
+    setDispatchResult(null);
+    try {
+      const markdown = buildPostMortemMarkdown(session, workspace, allCitations);
+      const res = await fetch('/api/dispatch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          webhookUrl: webhookUrl.trim(),
+          title: session.title,
+          markdown,
+          format: webhookFormat,
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        format?: string;
+        status?: number;
+        error?: string;
+      };
+      if (!res.ok || !data.ok) {
+        setDispatchResult({
+          ok: false,
+          message: data.error || `Dispatch failed (HTTP ${res.status})`,
+        });
+      } else {
+        setDispatchResult({
+          ok: true,
+          message: `Dispatched to ${data.format ?? webhookFormat} (HTTP ${data.status ?? 200})`,
+        });
+      }
+    } catch (err) {
+      setDispatchResult({
+        ok: false,
+        message: err instanceof Error ? err.message : 'Network error dispatching webhook',
+      });
+    } finally {
+      setIsDispatching(false);
+    }
+  }
+
   const lastAssistantId = [...messages]
     .reverse()
     .find((msg) => msg.role === 'assistant')?.id;
@@ -96,7 +153,7 @@ export function IncidentChat({
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-[#09090B]">
       {/* Sub-header */}
-      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-zinc-800/80 bg-[#09090B] px-4">
+      <div className="relative flex h-11 shrink-0 items-center justify-between gap-2 border-b border-zinc-800/80 bg-[#09090B] px-4">
         <div className="flex min-w-0 items-center gap-2.5">
           <Terminal className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
           <span className="truncate text-xs font-medium text-zinc-100">
@@ -144,6 +201,27 @@ export function IncidentChat({
             </button>
           )}
 
+          {session && (
+            <button
+              type="button"
+              onClick={() => {
+                setWebhookOpen((v) => !v);
+                setDispatchResult(null);
+              }}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded border px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.06em] transition-colors duration-150',
+                webhookOpen
+                  ? 'border-zinc-600 bg-[#18181B] text-zinc-100'
+                  : 'border-zinc-800 bg-[#0F0F12] text-zinc-300 hover:border-zinc-700 hover:bg-[#18181B] hover:text-zinc-100'
+              )}
+              title="Send COE summary to Slack, Discord, Telegram, or JSON webhook"
+            >
+              <Send className="h-3 w-3 text-zinc-400" />
+              <span className="hidden md:inline">Send COE to Webhook</span>
+              <span className="md:hidden">Webhook</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onToggleDrawer}
@@ -158,6 +236,82 @@ export function IncidentChat({
             <span>Sources ({allCitations.length})</span>
           </button>
         </div>
+
+        {webhookOpen && session && (
+          <form
+            onSubmit={handleDispatchWebhook}
+            className="absolute right-4 top-12 z-30 w-80 rounded-md border border-zinc-800 bg-[#0F0F12] p-3.5 shadow-xl space-y-2.5"
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-zinc-200">
+                Send COE to Webhook
+              </span>
+              <button
+                type="button"
+                onClick={() => setWebhookOpen(false)}
+                className="rounded p-0.5 text-zinc-500 hover:bg-[#18181B] hover:text-zinc-200"
+                aria-label="Close webhook dispatch popover"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <input
+              type="url"
+              required
+              value={webhookUrl}
+              onChange={(e) => setWebhookUrl(e.target.value)}
+              placeholder="https://hooks.slack.com/services/..."
+              className="w-full rounded border border-zinc-800 bg-[#09090B] px-2.5 py-1.5 font-mono text-[11px] text-zinc-100 placeholder:text-zinc-600 focus:border-zinc-600 focus:outline-none"
+            />
+
+            <div className="flex items-center justify-between gap-2">
+              <select
+                value={webhookFormat}
+                onChange={(e) =>
+                  setWebhookFormat(
+                    e.target.value as 'auto' | 'slack' | 'discord' | 'telegram' | 'generic'
+                  )
+                }
+                aria-label="Webhook payload format"
+                className="rounded border border-zinc-800 bg-[#09090B] px-2 py-1 font-mono text-[10px] text-zinc-300 focus:border-zinc-600 focus:outline-none"
+              >
+                <option value="auto">Auto-detect</option>
+                <option value="slack">Slack (text)</option>
+                <option value="discord">Discord (content)</option>
+                <option value="telegram">Telegram (text)</option>
+                <option value="generic">Generic JSON</option>
+              </select>
+
+              <button
+                type="submit"
+                disabled={isDispatching || !webhookUrl.trim()}
+                className="inline-flex items-center gap-1.5 rounded border border-zinc-700 bg-[#18181B] px-2.5 py-1 font-mono text-[10px] font-medium text-zinc-100 transition-colors duration-150 hover:border-zinc-500 disabled:opacity-50"
+              >
+                {isDispatching ? (
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                ) : (
+                  <Send className="h-3 w-3" />
+                )}
+                <span>{isDispatching ? 'Sending...' : 'Dispatch COE'}</span>
+              </button>
+            </div>
+
+            {dispatchResult && (
+              <div
+                className={cn(
+                  'flex items-center gap-1.5 rounded border px-2 py-1.5 font-mono text-[10px] tabular-nums',
+                  dispatchResult.ok
+                    ? 'border-emerald-500/30 bg-emerald-500/[0.07] text-emerald-400'
+                    : 'border-rose-500/30 bg-rose-500/[0.07] text-rose-400'
+                )}
+              >
+                {dispatchResult.ok && <Check className="h-3 w-3 shrink-0" />}
+                <span className="truncate">{dispatchResult.message}</span>
+              </div>
+            )}
+          </form>
+        )}
       </div>
 
       {/* Main Content Area */}

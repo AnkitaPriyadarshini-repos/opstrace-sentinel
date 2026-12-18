@@ -149,7 +149,7 @@ export interface AuthUser {
 export interface RuntimeHealth {
   amplifyConfigured: boolean;
   llmConfigured: boolean;
-  llmProvider: 'openai' | 'anthropic' | 'local-engine';
+  llmProvider: 'bedrock' | 'openai' | 'anthropic' | 'local-engine';
   forceLocalMode: boolean;
   recommendedMode: ExecutionMode;
 }
@@ -178,7 +178,7 @@ export interface AnalyzeIncidentResponse {
   refutedHypotheses: RefutedHypothesis[];
   missingEvidence: string[];
   rejectedCitations: RejectedCitation[];
-  engineUsed: 'openai' | 'anthropic' | 'local-engine';
+  engineUsed: 'bedrock' | 'openai' | 'anthropic' | 'local-engine';
   traceSteps: Omit<TraceStep, 'id' | 'sessionId'>[];
   citations: CitationExcerpt[];
 }

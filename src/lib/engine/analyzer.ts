@@ -9,6 +9,7 @@ import {
   TraceStep,
 } from '@/types/opstrace';
 import { computeEvidenceConfidence, computeStepConfidence } from './confidence';
+import { ForensicMatch, matchForensicProfile } from './forensics';
 import { extractLogSignals, retrieveRelevantCitations } from './parser';
 import { validateAnalysisCitations } from './validator';
 
@@ -338,13 +339,27 @@ function buildLocalAnalysis(request: AnalyzeIncidentRequest): AnalyzeIncidentRes
     return buildAuthTimeoutRefutedAnalysis(request, startedAt);
   }
 
+  const isCheckoutPoolScenario =
+    docs.some((d) => d.content.includes('order_audit_events')) ||
+    (signals.keywordsDetected.includes('pgbouncer') &&
+      signals.keywordsDetected.includes('upstream_reset'));
+
+  const forensicMatch: ForensicMatch | null = !isCheckoutPoolScenario
+    ? matchForensicProfile(request, signals)
+    : null;
+
   // Stage 1: Log Parsing — target raw service error/timeout log excerpts
   const t1Start = performance.now();
-  const rawLogCitations = retrieveRelevantCitations(
-    `${request.query} ERROR PGPoolExhaustedError 502 upstream_reset query_wait_timeout`,
-    docs,
-    { categoryFilter: ['log'], limit: 3 }
-  );
+  const logQuery = isCheckoutPoolScenario
+    ? `${request.query} ERROR PGPoolExhaustedError 502 upstream_reset query_wait_timeout`
+    : forensicMatch
+      ? `${request.query} ${forensicMatch.queryBoost}`
+      : request.query;
+
+  const rawLogCitations = retrieveRelevantCitations(logQuery, docs, {
+    categoryFilter: ['log', 'telemetry'],
+    limit: 3,
+  });
   const logCitations =
     rawLogCitations.length > 0
       ? rawLogCitations
@@ -358,15 +373,20 @@ function buildLocalAnalysis(request: AnalyzeIncidentRequest): AnalyzeIncidentRes
 
   // Stage 2: Runbook Retrieval — target matching remediation/triage runbook excerpts
   const t2Start = performance.now();
-  const runbookCitations = retrieveRelevantCitations(
-    `${request.query} mitigation rollback default_pool_size triage`,
-    docs,
-    { categoryFilter: ['runbook'], limit: 2 }
-  );
+  const runbookQuery = isCheckoutPoolScenario
+    ? `${request.query} mitigation rollback default_pool_size triage`
+    : forensicMatch
+      ? `${request.query} ${forensicMatch.runbookBoost}`
+      : `${request.query} mitigation rollback triage`;
+
+  const runbookCitations = retrieveRelevantCitations(runbookQuery, docs, {
+    categoryFilter: ['runbook'],
+    limit: 2,
+  });
   const fallbackRunbookCitations =
     runbookCitations.length > 0
       ? runbookCitations
-      : retrieveRelevantCitations(request.query, docs, {
+      : retrieveRelevantCitations(runbookQuery, docs, {
           ensureDocumentDiversity: true,
           limit: 2,
         });
@@ -375,15 +395,14 @@ function buildLocalAnalysis(request: AnalyzeIncidentRequest): AnalyzeIncidentRes
   // Stage 3: Root Cause Hypothesis
   const t3Start = performance.now();
   const deployAndTelemetryCitations = retrieveRelevantCitations(
-    `${request.query} v2.18.4 PR #4821 seq_scan_rows envoy_502_rate_pct skipped`,
+    isCheckoutPoolScenario
+      ? `${request.query} v2.18.4 PR #4821 seq_scan_rows envoy_502_rate_pct skipped`
+      : forensicMatch
+        ? `${request.query} ${forensicMatch.queryBoost}`
+        : request.query,
     docs,
     { categoryFilter: ['telemetry', 'postmortem'], ensureDocumentDiversity: true, limit: 2 }
   );
-
-  const isCheckoutPoolScenario =
-    signals.keywordsDetected.includes('pgbouncer') ||
-    signals.keywordsDetected.includes('upstream_reset') ||
-    docs.some((d) => d.content.includes('order_audit_events'));
 
   const isFollowupMitigation =
     queryLower.includes('command') || queryLower.includes('rollback') || queryLower.includes('mitigat');
@@ -393,18 +412,23 @@ function buildLocalAnalysis(request: AnalyzeIncidentRequest): AnalyzeIncidentRes
     queryLower.includes('payment-gateway') ||
     queryLower.includes('correlate');
 
-  const severity: IncidentSeverity =
-    count502 > 0 || peakLatency >= 5000 || signals.errorLines.length >= 4
-      ? 'sev1'
-      : signals.errorLines.length > 0
-        ? 'sev2'
-        : 'sev3';
+  const severity: IncidentSeverity = isCheckoutPoolScenario
+    ? 'sev1'
+    : forensicMatch
+      ? forensicMatch.severity
+      : count502 > 0 || peakLatency >= 5000 || signals.errorLines.length >= 4
+        ? 'sev1'
+        : signals.errorLines.length > 0
+          ? 'sev2'
+          : 'sev3';
 
   const hypothesisSummary = isCheckoutPoolScenario
     ? 'Unindexed query in checkout-api v2.18.4 (PR #4821) saturated PgBouncer transaction pool (20/20 active, 148 waiting), stalling /readyz probes and triggering Envoy 502 UC resets.'
-    : hasErrors
-      ? `Detected ${signals.errorLines.length} error events across ${docs.length} workspace documents (${signals.keywordsDetected.slice(0, 4).join(', ') || 'service exceptions'}).`
-      : `Analyzed ${signals.totalLines} lines across ${docs.length} uploaded knowledge artifacts; no critical 5xx signature detected.`;
+    : forensicMatch
+      ? forensicMatch.hypothesisSummary
+      : hasErrors
+        ? `Detected ${signals.errorLines.length} error events across ${docs.length} workspace documents (${signals.keywordsDetected.slice(0, 4).join(', ') || 'service exceptions'}).`
+        : `Analyzed ${signals.totalLines} lines across ${docs.length} uploaded knowledge artifacts; no critical 5xx signature detected.`;
 
   const hypothesisCitations = dedupeCitations([
     ...logCitations.slice(0, 1),
@@ -482,7 +506,11 @@ function buildLocalAnalysis(request: AnalyzeIncidentRequest): AnalyzeIncidentRes
       status: 'completed',
       latencyMs: t2Ms,
       confidence: 0,
-      summary: `Retrieved ${fallbackRunbookCitations.length} high-relevance runbook sections matching Envoy 502 & PgBouncer triage signatures.`,
+      summary: isCheckoutPoolScenario
+        ? `Retrieved ${fallbackRunbookCitations.length} high-relevance runbook sections matching Envoy 502 & PgBouncer triage signatures.`
+        : forensicMatch
+          ? `Correlated ${fallbackRunbookCitations.length} remediation excerpt(s) for ${forensicMatch.domain}.`
+          : `Retrieved ${fallbackRunbookCitations.length} relevant excerpt(s) across uploaded workspace artifacts.`,
       details:
         fallbackRunbookCitations.length > 0
           ? fallbackRunbookCitations
@@ -490,13 +518,15 @@ function buildLocalAnalysis(request: AnalyzeIncidentRequest): AnalyzeIncidentRes
               .join('\n')
           : 'No dedicated runbook file matched; defaulted to general workspace excerpts.',
       findings: [
-        `Matched ${fallbackRunbookCitations.length} runbook segments`,
+        `Matched ${fallbackRunbookCitations.length} reference segment(s)`,
         ...(isCheckoutPoolScenario
           ? [
               'Runbook Section 2 confirms Envoy UC/URX + >=15s duration points to upstream readiness/pool stalls',
               'Runbook Section 4 prescribes ArgoCD rollback to v2.18.3 and PgBouncer pool expansion',
             ]
-          : ['Indexed uploaded markdown/text documentation for triage steps']),
+          : forensicMatch
+            ? [`Forensic domain matched: ${forensicMatch.domain}`]
+            : ['Indexed uploaded markdown/text documentation for triage steps']),
       ],
       citations: fallbackRunbookCitations,
     },
@@ -510,17 +540,21 @@ function buildLocalAnalysis(request: AnalyzeIncidentRequest): AnalyzeIncidentRes
       summary: hypothesisSummary,
       details: isCheckoutPoolScenario
         ? 'Causal chain: v2.18.4 promoted to 100% at 05:50:02Z -> PR #4821 executes unindexed seq scan on order_audit_events (18.4M rows, ~4.38s/query) -> PgBouncer checkout_primary saturates (20/20 sv_active, 148 cl_waiting) -> /readyz exceeds 3000ms -> kubelet marks pods Unhealthy (503) -> Envoy returns 502 UC/URX at 15s.'
-        : 'Synthesized correlation across parsed error timestamps, latency spikes, and retrieved operational docs.',
+        : forensicMatch
+          ? forensicMatch.causalChainDetails
+          : 'Synthesized correlation across parsed error timestamps, latency spikes, and retrieved operational docs.',
       findings: isCheckoutPoolScenario
         ? [
             'Primary trigger: PR #4821 unindexed query in checkout-api v2.18.4',
             'Amplifier: PR #4819 tightened /readyz timeout from 5000ms to 3000ms',
             'Saturation point: PgBouncer sv_idle=0, Aurora CPU at 94.6%',
           ]
-        : [
-            `Observed ${signals.errorLines.length} error lines in primary logs`,
-            `Top latency sample: ${peakLatency ? `${peakLatency}ms` : 'N/A'}`,
-          ],
+        : forensicMatch
+          ? forensicMatch.hypothesisFindings
+          : [
+              `Observed ${signals.errorLines.length} error lines in primary logs`,
+              `Top latency sample: ${peakLatency ? `${peakLatency}ms` : 'N/A'}`,
+            ],
       citations: hypothesisCitations,
     },
     {
@@ -532,17 +566,23 @@ function buildLocalAnalysis(request: AnalyzeIncidentRequest): AnalyzeIncidentRes
       confidence: 0,
       summary: isCheckoutPoolScenario
         ? 'Verified external payment-gateway is healthy (64ms p95, 0.02% errors), ruling out Stripe/Adyen outage and isolating the bottleneck to PgBouncer.'
-        : 'Cross-checked error distribution against workspace telemetry and deployment timeline.',
+        : forensicMatch
+          ? forensicMatch.verificationSummary
+          : 'Cross-checked error distribution against workspace telemetry and deployment timeline.',
       details: isCheckoutPoolScenario
         ? 'Two independent checks confirm the hypothesis:\n1) payment-gateway logs at 05:52:15Z show p95=64ms and 0.02% error rate (well inside SLA).\n2) telemetry-snapshot.json confirms seq_scan_rows=18,400,000 on order_audit_events introduced in v2.18.4.'
-        : 'Cross-referenced timestamps and keyword overlap across all uploaded workspace documents.',
+        : forensicMatch
+          ? forensicMatch.verificationDetails
+          : 'Cross-referenced timestamps and keyword overlap across all uploaded workspace documents.',
       findings: isCheckoutPoolScenario
         ? [
             'Rule-out check PASSED: payment-gateway healthy (64ms p95, 0.02% err)',
             'Timing correlation PASSED: 502s spiked 42s after 100% v2.18.4 rollout',
             `Envoy 502 count in log sample: ${count502} (503 readiness: ${count503})`,
           ]
-        : [`Verified against ${docs.length} workspace files (${signals.totalLines} total lines)`],
+        : forensicMatch
+          ? forensicMatch.verificationFindings
+          : [`Verified against ${docs.length} workspace files (${signals.totalLines} total lines)`],
       citations: verificationCitations,
     },
     {
@@ -554,16 +594,22 @@ function buildLocalAnalysis(request: AnalyzeIncidentRequest): AnalyzeIncidentRes
       confidence: 0,
       summary: isCheckoutPoolScenario
         ? 'Roll back checkout-api to v2.18.3 immediately, bump PgBouncer default_pool_size 20->40, and enforce 1500ms statement_timeout.'
-        : 'Prioritized containment steps based on parsed errors and retrieved runbook procedures.',
+        : forensicMatch
+          ? forensicMatch.mitigationSummary
+          : 'Prioritized containment steps based on parsed errors and retrieved runbook procedures.',
       details: isCheckoutPoolScenario
         ? '1. Immediate rollback: `kubectl argo rollouts undo checkout-api -n prod-checkout` (restores v2.18.3)\n2. Pool relief: increase PgBouncer `default_pool_size` from 20 to 40 & set `statement_timeout = 1500ms`\n3. Verify recovery: confirm `cl_waiting == 0`, 502 rate < 0.2%, p99 < 220ms\n4. Permanent fix: create composite index CONCURRENTLY on `order_audit_events(merchant_id, created_at DESC)`.'
-        : '1. Inspect top error stack traces in the cited log excerpts.\n2. Roll back the most recent deployment if errors correlate with rollout timing.\n3. Verify downstream health checks and error rates stabilize below SLA thresholds.',
+        : forensicMatch
+          ? forensicMatch.mitigationDetails
+          : '1. Inspect top error stack traces in the cited log excerpts.\n2. Roll back the most recent deployment if errors correlate with rollout timing.\n3. Verify downstream health checks and error rates stabilize below SLA thresholds.',
       findings: isCheckoutPoolScenario
         ? [
             'ETA to recovery: ~2 minutes via ArgoCD rollback to v2.18.3',
             'Prevents recurrence: CONCURRENT index creation before re-deploying PR #4821',
           ]
-        : ['Ready for on-call execution with cited document evidence'],
+        : forensicMatch
+          ? forensicMatch.mitigationFindings
+          : ['Ready for on-call execution with cited document evidence'],
       citations: finalMitigationCitations,
     },
   ];
@@ -631,11 +677,13 @@ function buildLocalAnalysis(request: AnalyzeIncidentRequest): AnalyzeIncidentRes
         '3. Add the composite index `CONCURRENTLY` on `order_audit_events(merchant_id, created_at DESC)` before re-promoting `v2.18.4`.',
       ].join('\n');
     }
+  } else if (forensicMatch) {
+    answer = forensicMatch.answerMarkdown;
   } else {
     answer = [
       `### Incident Analysis (${request.workspaceName})`,
       '',
-      `Analyzed **${docs.length} knowledge artifacts** (${signals.totalLines} total lines) for: *"${request.query}"*.`,
+      `Analyzed **${docs.length} knowledge artifacts** (${signals.totalLines} total lines${signals.structuredRecordsParsed > 0 ? `, ${signals.structuredRecordsParsed} structured JSON records` : ''}) for: *"${request.query}"*.`,
       '',
       `- **Error & Warning Telemetry**: Found **${signals.errorLines.length}** error lines and **${signals.warnLines.length}** warnings${peakLatency ? ` (peak latency observed: ${peakLatency}ms)` : ''}.`,
       `- **Key Signals**: ${signals.keywordsDetected.length > 0 ? signals.keywordsDetected.join(', ') : 'See cited source excerpts for full context.'}`,
@@ -643,14 +691,13 @@ function buildLocalAnalysis(request: AnalyzeIncidentRequest): AnalyzeIncidentRes
     ].join('\n');
   }
 
-  // Note: For Checkout 502, external PSP outage was ruled out as a refuted candidate,
-  // while primary root cause is strongly grounded — pass refutedHypotheses: [] for penalty-free primary verdict,
-  // or keep the rule-out check in findings so primary confidence reflects strong multi-source verification!
   return finalizeWithFailClosedValidation(
     {
       sessionTitle: isCheckoutPoolScenario
         ? 'SEV-1: checkout-api v2.18.4 PgBouncer Exhaustion & Envoy 502s'
-        : `Incident Investigation: ${request.query.slice(0, 56)}${request.query.length > 56 ? '...' : ''}`,
+        : forensicMatch
+          ? forensicMatch.sessionTitle
+          : `Incident Investigation: ${request.query.slice(0, 56)}${request.query.length > 56 ? '...' : ''}`,
       severity,
       verdict: docs.length === 0 ? 'insufficient_evidence' : 'grounded',
       answer,
@@ -658,12 +705,74 @@ function buildLocalAnalysis(request: AnalyzeIncidentRequest): AnalyzeIncidentRes
       totalLatencyMs,
       refutedHypotheses: isCheckoutPoolScenario ? [] : refutedHypotheses,
       missingEvidence: docs.length === 0 ? ['Service logs, runbooks, or telemetry artifacts'] : [],
-      verificationChecksPassed: isCheckoutPoolScenario ? 2 : hasErrors ? 1 : 0,
+      verificationChecksPassed: isCheckoutPoolScenario ? 2 : forensicMatch || hasErrors ? 1 : 0,
       engineUsed: 'local-engine',
       traceSteps,
       citations: allCitations,
     },
     docs
+  );
+}
+
+interface LlmAnalysisDraft {
+  sessionTitle?: string;
+  severity?: IncidentSeverity;
+  verdict?: AnalysisVerdict;
+  answer?: string;
+  summary?: string;
+  steps?: Array<{
+    stage: TraceStage;
+    summary: string;
+    details: string;
+    findings?: string[];
+  }>;
+}
+
+function mergeLlmAnalysis(
+  parsed: LlmAnalysisDraft,
+  engineUsed: 'openai' | 'bedrock',
+  totalElapsed: number,
+  request: AnalyzeIncidentRequest,
+  localBaseline: AnalyzeIncidentResponse
+): AnalyzeIncidentResponse | null {
+  if (!parsed.answer || !Array.isArray(parsed.steps) || parsed.steps.length < 5) {
+    return null;
+  }
+
+  const perStepLatency = Math.max(45, Math.round(totalElapsed / 5));
+  const mergedSteps: RawTraceStep[] = STAGE_ORDER.map((meta, index) => {
+    const aiStep = parsed.steps?.find((s) => s.stage === meta.stage) ?? parsed.steps?.[index];
+    const baselineStep = localBaseline.traceSteps[index];
+    return {
+      stepOrder: index + 1,
+      stage: meta.stage,
+      title: meta.title,
+      status: baselineStep.status,
+      latencyMs: perStepLatency + index * 11,
+      confidence: 0,
+      summary: aiStep?.summary || baselineStep.summary,
+      details: aiStep?.details || baselineStep.details,
+      findings: aiStep?.findings?.length ? aiStep.findings : baselineStep.findings,
+      citations: baselineStep.citations,
+    };
+  });
+
+  return finalizeWithFailClosedValidation(
+    {
+      sessionTitle: parsed.sessionTitle || localBaseline.sessionTitle,
+      severity: parsed.severity || localBaseline.severity,
+      verdict: parsed.verdict || localBaseline.verdict,
+      answer: parsed.answer,
+      summary: parsed.summary || localBaseline.summary,
+      totalLatencyMs: totalElapsed,
+      refutedHypotheses: localBaseline.refutedHypotheses,
+      missingEvidence: localBaseline.missingEvidence,
+      verificationChecksPassed: localBaseline.verdict === 'grounded' ? 2 : 1,
+      engineUsed,
+      traceSteps: mergedSteps,
+      citations: localBaseline.citations,
+    },
+    request.documents
   );
 }
 
@@ -729,59 +838,69 @@ async function tryOpenAiAnalysis(
   const rawContent = data.choices?.[0]?.message?.content;
   if (!rawContent) return null;
 
-  const parsed = JSON.parse(rawContent) as {
-    sessionTitle?: string;
-    severity?: IncidentSeverity;
-    verdict?: AnalysisVerdict;
-    answer?: string;
-    summary?: string;
-    steps?: Array<{
-      stage: TraceStage;
-      summary: string;
-      details: string;
-      findings?: string[];
-    }>;
-  };
+  const parsed = JSON.parse(rawContent) as LlmAnalysisDraft;
+  return mergeLlmAnalysis(parsed, 'openai', totalElapsed, request, localBaseline);
+}
 
-  if (!parsed.answer || !Array.isArray(parsed.steps) || parsed.steps.length < 5) {
-    return null;
-  }
+async function tryBedrockAnalysis(
+  request: AnalyzeIncidentRequest,
+  localBaseline: AnalyzeIncidentResponse
+): Promise<AnalyzeIncidentResponse | null> {
+  const modelId = process.env.BEDROCK_MODEL_ID || process.env.AWS_BEDROCK_MODEL_ID;
+  const bearerToken = process.env.AWS_BEARER_TOKEN_BEDROCK;
+  if (!modelId || !bearerToken) return null;
 
-  const perStepLatency = Math.max(45, Math.round(totalElapsed / 5));
-  const mergedSteps: RawTraceStep[] = STAGE_ORDER.map((meta, index) => {
-    const aiStep = parsed.steps?.find((s) => s.stage === meta.stage) ?? parsed.steps?.[index];
-    const baselineStep = localBaseline.traceSteps[index];
-    return {
-      stepOrder: index + 1,
-      stage: meta.stage,
-      title: meta.title,
-      status: baselineStep.status,
-      latencyMs: perStepLatency + index * 11,
-      confidence: 0,
-      summary: aiStep?.summary || baselineStep.summary,
-      details: aiStep?.details || baselineStep.details,
-      findings: aiStep?.findings?.length ? aiStep.findings : baselineStep.findings,
-      citations: baselineStep.citations,
-    };
+  const region = process.env.AWS_REGION || process.env.AWS_DEFAULT_REGION || 'us-east-1';
+  const topCitations = retrieveRelevantCitations(request.query, request.documents, {
+    ensureDocumentDiversity: true,
+    limit: 6,
   });
 
-  return finalizeWithFailClosedValidation(
+  const contextBlock = topCitations
+    .map((c) => `[${c.fileName} L${c.startLine}-${c.endLine} (${c.category})]\n${c.excerpt}`)
+    .join('\n\n---\n\n');
+
+  const prompt = [
+    'You are OpsTrace, an SRE AI Incident & Knowledge Copilot.',
+    'Analyze the incident query using ONLY the provided workspace excerpts and return valid JSON:',
+    '{ "sessionTitle": string, "severity": "sev1"|"sev2"|"sev3", "verdict": "grounded"|"refuted_alternative"|"insufficient_evidence", "answer": string, "summary": string, "steps": [{ "stage": "LOG_PARSING"|"RUNBOOK_RETRIEVAL"|"ROOT_CAUSE_HYPOTHESIS"|"VERIFICATION_CHECK"|"ACTIONABLE_MITIGATION", "summary": string, "details": string, "findings": string[] }] }',
+    '',
+    `Workspace: ${request.workspaceName}`,
+    `Query: ${request.query}`,
+    '',
+    'Workspace Excerpts:',
+    contextBlock,
+  ].join('\n');
+
+  const t0 = performance.now();
+  const res = await fetch(
+    `https://bedrock-runtime.${region}.amazonaws.com/model/${encodeURIComponent(modelId)}/converse`,
     {
-      sessionTitle: parsed.sessionTitle || localBaseline.sessionTitle,
-      severity: parsed.severity || localBaseline.severity,
-      verdict: parsed.verdict || localBaseline.verdict,
-      answer: parsed.answer,
-      summary: parsed.summary || localBaseline.summary,
-      totalLatencyMs: totalElapsed,
-      refutedHypotheses: localBaseline.refutedHypotheses,
-      missingEvidence: localBaseline.missingEvidence,
-      verificationChecksPassed: localBaseline.verdict === 'grounded' ? 2 : 1,
-      engineUsed: 'openai',
-      traceSteps: mergedSteps,
-      citations: localBaseline.citations,
-    },
-    request.documents
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${bearerToken}`,
+      },
+      body: JSON.stringify({
+        messages: [{ role: 'user', content: [{ text: prompt }] }],
+        inferenceConfig: { maxTokens: 1600, temperature: 0.1 },
+      }),
+    }
   );
+
+  if (!res.ok) return null;
+  const totalElapsed = Math.round(performance.now() - t0);
+  const data = (await res.json()) as {
+    output?: { message?: { content?: Array<{ text?: string }> } };
+  };
+  const rawText = data.output?.message?.content?.[0]?.text;
+  if (!rawText) return null;
+
+  const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) return null;
+
+  const parsed = JSON.parse(jsonMatch[0]) as LlmAnalysisDraft;
+  return mergeLlmAnalysis(parsed, 'bedrock', totalElapsed, request, localBaseline);
 }
 
 export async function analyzeIncident(
@@ -791,6 +910,18 @@ export async function analyzeIncident(
 
   if (request.preferLocalEngine) {
     return localBaseline;
+  }
+
+  if (
+    (process.env.BEDROCK_MODEL_ID || process.env.AWS_BEDROCK_MODEL_ID) &&
+    process.env.AWS_BEARER_TOKEN_BEDROCK
+  ) {
+    try {
+      const bedrockResult = await tryBedrockAnalysis(request, localBaseline);
+      if (bedrockResult) return bedrockResult;
+    } catch {
+      // Fall back cleanly to OpenAI or local deterministic engine
+    }
   }
 
   if (process.env.OPENAI_API_KEY) {

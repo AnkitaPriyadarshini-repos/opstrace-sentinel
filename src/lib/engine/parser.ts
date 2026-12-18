@@ -7,6 +7,7 @@ import {
 
 export interface ParsedLogSignals {
   totalLines: number;
+  structuredRecordsParsed: number;
   errorLines: Array<{ line: number; text: string; documentId: string; fileName: string }>;
   warnLines: Array<{ line: number; text: string; documentId: string; fileName: string }>;
   httpStatusCounts: Record<string, number>;
@@ -100,12 +101,25 @@ export function extractLogSignals(
     'timeout',
     'upstream_reset',
     'readiness',
+    'liveness',
     'unhealthy',
     '502',
     '503',
     '504',
     'oom',
+    'oomkilled',
+    '137',
+    'crashloopbackoff',
+    'imagepullbackoff',
+    'task timed out',
+    'throttlingexception',
+    'provisionedthroughputexceededexception',
+    'accessdeniedexception',
+    'init duration',
+    'init_duration',
+    'cold start',
     'deadlock',
+    'too many connections',
     'seq_scan',
     'canary',
     'rollback',
@@ -114,6 +128,9 @@ export function extractLogSignals(
     'payment-gateway',
     'aurora',
     'postgres',
+    'dynamodb',
+    'lambda',
+    'cloudwatch',
     'jwks',
     'tls',
     'auth-db-pool',
@@ -122,24 +139,114 @@ export function extractLogSignals(
     'coredns',
   ];
 
+  let structuredRecordsParsed = 0;
+
+  function inspectJsonObject(obj: Record<string, unknown>, docId: string, fileName: string, lineNum: number) {
+    structuredRecordsParsed += 1;
+    const rawLevel = String(obj.level ?? obj.severity ?? obj.status ?? '').toUpperCase();
+    const rawMsg = String(obj.message ?? obj.msg ?? obj.error ?? obj.reason ?? obj.err ?? '');
+    const combined = `${rawLevel} ${rawMsg} ${JSON.stringify(obj)}`;
+
+    if (
+      /ERROR|CRITICAL|FATAL|FAIL|OOMKILLED|CRASHLOOP|TIMEOUT|EXCEPTION|THROTTL|DENIED/i.test(combined) &&
+      !errorLines.some((e) => e.documentId === docId && e.line === lineNum)
+    ) {
+      errorLines.push({
+        line: lineNum,
+        text: rawMsg || combined.slice(0, 180),
+        documentId: docId,
+        fileName,
+      });
+    } else if (
+      /WARN/i.test(rawLevel) &&
+      !warnLines.some((w) => w.documentId === docId && w.line === lineNum)
+    ) {
+      warnLines.push({
+        line: lineNum,
+        text: rawMsg || combined.slice(0, 180),
+        documentId: docId,
+        fileName,
+      });
+    }
+
+    const codeCandidate = obj.statusCode ?? obj.status_code ?? obj.httpStatus ?? obj.status;
+    if (typeof codeCandidate === 'number' || (typeof codeCandidate === 'string' && /^\d{3}$/.test(codeCandidate))) {
+      const codeStr = String(codeCandidate);
+      if (/^(500|502|503|504|429)$/.test(codeStr)) {
+        httpStatusCounts[codeStr] = (httpStatusCounts[codeStr] ?? 0) + 1;
+      }
+    }
+
+    for (const key of ['duration_ms', 'durationMs', 'latency_ms', 'latencyMs', 'initDurationMs', 'init_duration_ms', 'p99_latency_ms']) {
+      const num = Number(obj[key]);
+      if (Number.isFinite(num) && num > 0) {
+        latencyPeaksMs.push(Math.round(num));
+      }
+    }
+
+    const lowerJson = combined.toLowerCase();
+    for (const term of diagnosticTerms) {
+      if (lowerJson.includes(term)) {
+        keywords.add(term);
+      }
+    }
+  }
+
   for (const doc of documents) {
     const lines = doc.content.split(/\r?\n/);
     totalLines += lines.length;
+
+    // Also inspect top-level JSON array payloads (e.g., exported CloudWatch Log Insights / K8s JSON events)
+    const trimmedWhole = doc.content.trim();
+    if (trimmedWhole.startsWith('[') && trimmedWhole.endsWith(']')) {
+      try {
+        const parsedArr = JSON.parse(trimmedWhole) as unknown;
+        if (Array.isArray(parsedArr)) {
+          parsedArr.forEach((entry, arrIdx) => {
+            if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
+              const approxLine = Math.min(lines.length, Math.max(1, arrIdx + 1));
+              inspectJsonObject(entry as Record<string, unknown>, doc.id, doc.fileName, approxLine);
+            }
+          });
+        }
+      } catch {
+        // Fall through to line-by-line JSONL / text parsing
+      }
+    }
 
     lines.forEach((rawLine, idx) => {
       const lineNum = idx + 1;
       const line = rawLine.trim();
       if (!line) return;
 
+      if (line.startsWith('{') && line.endsWith('}')) {
+        try {
+          const parsedObj = JSON.parse(line) as unknown;
+          if (parsedObj && typeof parsedObj === 'object' && !Array.isArray(parsedObj)) {
+            inspectJsonObject(parsedObj as Record<string, unknown>, doc.id, doc.fileName, lineNum);
+          }
+        } catch {
+          // Ignore malformed JSONL line and evaluate via regex below
+        }
+      }
+
       if (doc.category === 'log' || doc.fileType === 'log' || doc.category === 'telemetry') {
-        if (/\b(ERROR|CRITICAL|FATAL|Exception|Exhausted|Timeout)\b/i.test(line)) {
+        if (
+          /\b(ERROR|CRITICAL|FATAL|Exception|Exhausted|Timeout|OOMKilled|CrashLoopBackOff|ImagePullBackOff|Task timed out|deadlock detected|too many connections|AccessDeniedException|ThrottlingException|ProvisionedThroughputExceededException)\b/i.test(
+            line
+          ) &&
+          !errorLines.some((e) => e.documentId === doc.id && e.line === lineNum)
+        ) {
           errorLines.push({ line: lineNum, text: line, documentId: doc.id, fileName: doc.fileName });
-        } else if (/\bWARN(ING)?\b/i.test(line)) {
+        } else if (
+          /\bWARN(ING)?\b/i.test(line) &&
+          !warnLines.some((w) => w.documentId === doc.id && w.line === lineNum)
+        ) {
           warnLines.push({ line: lineNum, text: line, documentId: doc.id, fileName: doc.fileName });
         }
       }
 
-      const statusMatches = line.matchAll(/\bstatus[=:]\s*(\d{3})\b|\b(502|503|504|500)\b/g);
+      const statusMatches = line.matchAll(/\bstatus[=:]\s*(\d{3})\b|\b(502|503|504|500|429)\b/g);
       for (const m of statusMatches) {
         const code = m[1] || m[2];
         if (code) {
@@ -148,12 +255,12 @@ export function extractLogSignals(
       }
 
       const latencyMatches = line.matchAll(
-        /(?:duration_ms|p99_latency_ms|envoy_p99_latency_ms|mean_exec_ms|db_pool_wait_ms)[=:]\s*(\d+)/gi
+        /(?:duration_ms|durationMs|p99_latency_ms|envoy_p99_latency_ms|mean_exec_ms|db_pool_wait_ms|Init Duration|Duration|Billed Duration)\s*[=:]\s*(\d+(?:\.\d+)?)\s*(?:ms)?/gi
       );
       for (const m of latencyMatches) {
         const val = Number(m[1]);
         if (Number.isFinite(val) && val > 0) {
-          latencyPeaksMs.push(val);
+          latencyPeaksMs.push(Math.round(val));
         }
       }
 
@@ -175,6 +282,7 @@ export function extractLogSignals(
 
   return {
     totalLines,
+    structuredRecordsParsed,
     errorLines,
     warnLines,
     httpStatusCounts,
@@ -252,10 +360,23 @@ export function retrieveRelevantCitations(
     'pr #4821',
     'order_audit_events',
     'readiness',
+    'liveness',
     'upstream_reset',
     'seq_scan',
     'skipped',
     '504',
+    '429',
+    'oomkilled',
+    '137',
+    'crashloopbackoff',
+    'imagepullbackoff',
+    'task timed out',
+    'throttlingexception',
+    'provisionedthroughputexceededexception',
+    'accessdeniedexception',
+    'init duration',
+    'deadlock',
+    'too many connections',
     'jwksfetchtimeout',
     'auth-db-pool',
     'redis',
@@ -286,7 +407,12 @@ export function retrieveRelevantCitations(
     if (chunk.category === 'runbook' && /mitigation|rollback|default_pool_size/i.test(lower)) {
       hits += 1.5;
     }
-    if (chunk.category === 'log' && /\b(ERROR|CRITICAL|502|PGPoolExhaustedError)\b/i.test(chunk.excerpt)) {
+    if (
+      (chunk.category === 'log' || chunk.category === 'telemetry') &&
+      /\b(ERROR|CRITICAL|FATAL|502|503|504|PGPoolExhaustedError|OOMKilled|CrashLoopBackOff|ImagePullBackOff|Task timed out|ThrottlingException|ProvisionedThroughputExceededException|AccessDeniedException|deadlock detected|too many connections)\b/i.test(
+        chunk.excerpt
+      )
+    ) {
       hits += 1.5;
     }
     if (

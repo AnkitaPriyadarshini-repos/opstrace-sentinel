@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEMO_SCENARIOS } from '@/data/demoIncident';
+import { buildWebhookPayload, resolveWebhookFormat } from '@/lib/webhook';
 import { analyzeIncident, finalizeWithFailClosedValidation } from '@/lib/engine/analyzer';
 import { computeEvidenceConfidence } from '@/lib/engine/confidence';
 import { runCitationAuditProof, validateAnalysisCitations } from '@/lib/engine/validator';
@@ -298,5 +299,90 @@ describe('Demo Scenarios & COE Export', () => {
     expect(proof.rejectedCitations[0].id).toBe('audit_bad_cit_999');
     expect(proof.rejectedCitations[0].reason).toContain('L999-L999');
     expect(proof.validCitations).toHaveLength(result.citations.length);
+  });
+});
+
+describe('Custom CloudWatch / Kubernetes Forensics & Webhook Helpers', () => {
+  it('diagnoses Kubernetes OOMKilled (exit 137) logs with grounded citations', async () => {
+    const customK8sDocs = [
+      {
+        id: 'doc_k8s_1',
+        title: 'Kubernetes Events',
+        fileName: 'k8s-pod-events.log',
+        fileType: 'log' as const,
+        category: 'log' as const,
+        content: [
+          '2026-12-18T02:10:01Z INFO kubelet Starting container worker-billing in pod billing-7d9c',
+          '2026-12-18T02:11:18Z ERROR kernel Memory cgroup out of memory: Kill process 412 (node)',
+          '2026-12-18T02:11:19Z CRITICAL kubelet Container worker-billing terminated with Reason=OOMKilled (Exit Code 137)',
+          '2026-12-18T02:11:25Z WARN kubelet Back-off restarting failed container worker-billing',
+        ].join('\n'),
+      },
+    ];
+
+    const result = await analyzeIncident({
+      workspaceId: 'ws_custom_k8s',
+      workspaceName: 'billing-prod-eks',
+      query: 'Why did billing-7d9c restart repeatedly?',
+      documents: customK8sDocs,
+      history: [],
+      preferLocalEngine: true,
+    });
+
+    expect(result.verdict).toBe('grounded');
+    expect(result.severity).toBe('sev1');
+    expect(result.sessionTitle).toContain('OOMKilled');
+    expect(result.answer).toContain('137');
+    expect(result.rejectedCitations).toHaveLength(0);
+    expect(result.citations.length).toBeGreaterThanOrEqual(1);
+    expect(result.citations.every((c) => c.documentId === 'doc_k8s_1')).toBe(true);
+  });
+
+  it('parses AWS CloudWatch JSON logs for Lambda timeouts & verifies citations fail-closed', async () => {
+    const cwJsonDocs = [
+      {
+        id: 'doc_cw_1',
+        title: 'CloudWatch Lambda Logs',
+        fileName: 'lambda-orders-cw.json',
+        fileType: 'json' as const,
+        category: 'telemetry' as const,
+        content: [
+          '{"timestamp":"2026-12-18T04:00:01Z","level":"INFO","requestId":"req-101","duration_ms":210,"message":"Order validated"}',
+          '{"timestamp":"2026-12-18T04:00:15Z","level":"ERROR","requestId":"req-102","duration_ms":15000,"message":"2026-12-18T04:00:15Z req-102 Task timed out after 15.00 seconds"}',
+          '{"timestamp":"2026-12-18T04:00:16Z","level":"REPORT","requestId":"req-102","Init Duration":1420,"Billed Duration":15000,"message":"REPORT RequestId: req-102 Duration: 15000.00 ms Init Duration: 1420.00 ms"}',
+        ].join('\n'),
+      },
+    ];
+
+    const result = await analyzeIncident({
+      workspaceId: 'ws_custom_cw',
+      workspaceName: 'orders-lambda-prod',
+      query: 'Investigate CloudWatch Lambda timeouts on orders processor',
+      documents: cwJsonDocs,
+      history: [],
+      preferLocalEngine: true,
+    });
+
+    expect(result.verdict).toBe('grounded');
+    expect(result.severity).toBe('sev1');
+    expect(result.sessionTitle).toContain('Lambda Timeout');
+    expect(result.answer).toContain('15000ms');
+    expect(result.rejectedCitations).toHaveLength(0);
+    expect(result.citations.length).toBeGreaterThanOrEqual(1);
+    expect(result.citations[0].startLine).toBeGreaterThanOrEqual(1);
+    expect(result.citations[0].endLine).toBeLessThanOrEqual(3);
+  });
+
+  it('auto-detects Slack, Discord, and generic webhook payload formats', () => {
+    expect(resolveWebhookFormat('hooks.slack.com', 'auto')).toBe('slack');
+    expect(resolveWebhookFormat('discord.com', 'auto')).toBe('discord');
+    expect(resolveWebhookFormat('example.com', 'auto')).toBe('generic');
+
+    const slack = buildWebhookPayload('slack', 'SEV-1 COE', 'Root cause summary');
+    expect(slack).toHaveProperty('text');
+
+    const discord = buildWebhookPayload('discord', 'SEV-1 COE', 'x'.repeat(2500));
+    expect(typeof discord.content).toBe('string');
+    expect((discord.content as string).length).toBeLessThanOrEqual(1900);
   });
 });
