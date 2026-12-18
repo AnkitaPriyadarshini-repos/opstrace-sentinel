@@ -29,7 +29,7 @@ export function TelemetrySparkline({ session }: TelemetrySparklineProps) {
     const areaPoints = `8,54 ${points} 232,54`;
 
     return (
-      <div className="mt-3 rounded-md border border-zinc-800 bg-zinc-950/90 p-2.5">
+      <div className="mt-3 rounded-md border border-white/[0.07] bg-[#0B0D12] p-2.5">
         <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="h-1.5 w-1.5 rounded-full bg-red-400" />
@@ -90,7 +90,7 @@ export function TelemetrySparkline({ session }: TelemetrySparklineProps) {
 
   // Auth 504 refuted scenario: flat healthy DB Pool (24%) & Redis (1.8ms) baselines
   return (
-    <div className="mt-3 rounded-md border border-zinc-800 bg-zinc-950/90 p-2.5">
+    <div className="mt-3 rounded-md border border-white/[0.07] bg-[#0B0D12] p-2.5">
       <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />

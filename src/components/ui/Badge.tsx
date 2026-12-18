@@ -13,11 +13,11 @@ interface BadgeProps {
 }
 
 const VARIANT_CLASSES: Record<NonNullable<BadgeProps['variant']>, string> = {
-  default: 'border-zinc-800 bg-zinc-900 text-zinc-300',
-  emerald: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-400',
-  amber: 'border-amber-500/25 bg-amber-500/10 text-amber-400',
-  red: 'border-red-500/25 bg-red-500/10 text-red-400',
-  sky: 'border-sky-500/25 bg-sky-500/10 text-sky-400',
+  default: 'border-white/[0.08] bg-white/[0.03] text-zinc-300',
+  emerald: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300',
+  amber: 'border-amber-500/25 bg-amber-500/10 text-amber-300',
+  red: 'border-red-500/25 bg-red-500/10 text-red-300',
+  sky: 'border-sky-500/25 bg-sky-500/10 text-sky-300',
 };
 
 export function Badge({ children, variant = 'default', className }: BadgeProps) {

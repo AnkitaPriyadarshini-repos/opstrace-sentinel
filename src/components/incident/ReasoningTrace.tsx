@@ -105,9 +105,9 @@ export function ReasoningTrace({
   const displayedDurationMs = isAnalyzing ? liveElapsedMs : totalLatencyMs;
 
   return (
-    <section className="flex h-full w-[42%] min-w-[320px] xl:min-w-[380px] max-w-[560px] shrink-0 flex-col bg-zinc-950 overflow-hidden">
+    <section className="flex h-full w-[42%] min-w-[320px] xl:min-w-[380px] max-w-[560px] shrink-0 flex-col bg-[#0B0D12] overflow-hidden">
       {/* Header */}
-      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-zinc-800 px-3 xl:px-4">
+      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-white/[0.07] bg-[#0B0D12] px-3 xl:px-4">
         <div className="flex min-w-0 items-center gap-1.5">
           <Cpu
             className={cn(
@@ -149,7 +149,7 @@ export function ReasoningTrace({
       </div>
 
       {/* Pipeline Bar */}
-      <div className="border-b border-zinc-800 bg-zinc-900/30 px-3 py-2 xl:px-4">
+      <div className="border-b border-white/[0.07] bg-[#11141C]/40 px-3 py-2 xl:px-4">
         <div className="flex items-center justify-between gap-1 font-mono text-[10px] text-zinc-500">
           {EMPTY_STAGES.map((stage, idx) => {
             const matched = steps.find((s) => s.stage === stage);
@@ -185,7 +185,7 @@ export function ReasoningTrace({
 
       {/* Evidence-Computed Confidence Breakdown Bar */}
       {!isAnalyzing && confidenceBreakdown && (
-        <div className="border-b border-zinc-800 bg-zinc-900/20 px-3 py-2 xl:px-4 space-y-2">
+        <div className="border-b border-white/[0.07] bg-[#11141C]/40 px-3 py-2 xl:px-4 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <button
               type="button"
@@ -317,7 +317,7 @@ export function ReasoningTrace({
               return (
                 <div
                   key={stage}
-                  className="rounded-lg border border-dashed border-zinc-800/90 bg-zinc-900/20 p-3 opacity-80"
+                  className="rounded-lg border border-dashed border-white/[0.07] bg-[#11141C]/50 p-3 opacity-85"
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
@@ -358,14 +358,14 @@ export function ReasoningTrace({
                   className={cn(
                     'rounded-lg border transition-all duration-200',
                     step.status === 'running'
-                      ? 'border-sky-500/50 bg-zinc-900/80 ring-1 ring-sky-500/20'
+                      ? 'border-sky-500/50 bg-[#151924] ring-1 ring-sky-500/20'
                       : step.status === 'refuted'
-                        ? 'border-red-500/40 bg-red-950/15'
+                        ? 'border-red-500/35 bg-red-950/15'
                         : step.status === 'insufficient_evidence'
-                          ? 'border-dashed border-amber-500/45 bg-amber-950/10'
+                          ? 'border-dashed border-amber-500/40 bg-amber-950/10'
                           : step.status === 'completed'
-                            ? 'border-zinc-800 bg-zinc-900/40'
-                            : 'border-zinc-800/60 bg-zinc-950 opacity-55'
+                            ? 'border-white/[0.07] bg-[#11141C] hover:border-white/[0.14]'
+                            : 'border-white/[0.05] bg-[#0B0D12] opacity-55'
                   )}
                 >
                   {/* Card Header */}
