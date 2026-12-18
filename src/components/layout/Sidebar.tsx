@@ -13,6 +13,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
+import { DEMO_SCENARIOS, DemoScenarioId } from '@/data/demoIncident';
 import { cn, formatBytes } from '@/lib/utils';
 import {
   EnvironmentTier,
@@ -24,13 +25,15 @@ import {
 interface SidebarProps {
   workspaces: Workspace[];
   activeWorkspaceId: string;
+  selectedScenarioId: DemoScenarioId;
   documents: KnowledgeDocument[];
   sessions: IncidentSession[];
   activeSessionId: string | null;
   isAnalyzing: boolean;
   onSelectWorkspace: (workspaceId: string) => void;
   onCreateWorkspace: (name: string, env: EnvironmentTier) => Promise<void>;
-  onRunDemoIncident: () => void;
+  onSelectScenario: (scenarioId: DemoScenarioId) => void;
+  onRunDemoIncident: (scenarioId?: DemoScenarioId) => void;
   onUploadFiles: (files: FileList) => Promise<void>;
   onDeleteDocument: (documentId: string) => Promise<void>;
   onSelectDocument: (doc: KnowledgeDocument) => void;
@@ -51,12 +54,14 @@ function getFileIcon(ext: KnowledgeDocument['fileType']) {
 export function Sidebar({
   workspaces,
   activeWorkspaceId,
+  selectedScenarioId,
   documents,
   sessions,
   activeSessionId,
   isAnalyzing,
   onSelectWorkspace,
   onCreateWorkspace,
+  onSelectScenario,
   onRunDemoIncident,
   onUploadFiles,
   onDeleteDocument,
@@ -69,6 +74,8 @@ export function Sidebar({
   const [newWsEnv, setNewWsEnv] = useState<EnvironmentTier>('production');
   const [isDragging, setIsDragging] = useState(false);
   const [uploadNotice, setUploadNotice] = useState<string | null>(null);
+
+  const activeScenario = DEMO_SCENARIOS[selectedScenarioId];
 
   async function handleCreateSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -100,25 +107,62 @@ export function Sidebar({
           </div>
           <span className="text-sm font-semibold tracking-tight text-zinc-100">OpsTrace</span>
           <span className="rounded border border-zinc-800 bg-zinc-900 px-1 py-0.5 font-mono text-[10px] text-zinc-400">
-            v1.0
+            v1.1
           </span>
         </div>
       </div>
 
-      {/* Live Demo CTA */}
-      <div className="border-b border-zinc-800 p-3">
+      {/* Live Demo Scenarios & CTA */}
+      <div className="border-b border-zinc-800 p-3 space-y-2">
+        <div className="flex items-center justify-between">
+          <span className="font-mono text-[10px] font-medium uppercase tracking-wider text-zinc-500">
+            Demo Scenarios
+          </span>
+          <span className="font-mono text-[10px] text-zinc-600">2 built-in</span>
+        </div>
+
+        <div className="space-y-1">
+          {(Object.values(DEMO_SCENARIOS)).map((scenario) => {
+            const isSelected = scenario.id === selectedScenarioId;
+            return (
+              <button
+                key={scenario.id}
+                type="button"
+                disabled={isAnalyzing}
+                onClick={() => onSelectScenario(scenario.id)}
+                className={cn(
+                  'w-full rounded-md border px-2.5 py-1.5 text-left transition-colors disabled:opacity-60',
+                  isSelected
+                    ? 'border-zinc-700 bg-zinc-900 text-zinc-100'
+                    : 'border-zinc-800/70 bg-zinc-950 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
+                )}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="truncate text-[11px] font-medium">{scenario.label}</span>
+                  <span
+                    className={cn(
+                      'shrink-0 font-mono text-[9px]',
+                      scenario.id === 'checkout-502' ? 'text-emerald-400' : 'text-amber-400'
+                    )}
+                  >
+                    {scenario.id === 'checkout-502' ? 'SEV-1' : 'REFUTED'}
+                  </span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
         <button
           type="button"
-          onClick={onRunDemoIncident}
+          onClick={() => onRunDemoIncident(selectedScenarioId)}
           disabled={isAnalyzing}
           className="flex w-full items-center justify-center gap-2 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-300 transition-colors hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <Play className="h-3.5 w-3.5 fill-current" />
           <span>{isAnalyzing ? 'Tracing Incident...' : 'Run Live Demo Incident'}</span>
         </button>
-        <p className="mt-1.5 text-[11px] leading-snug text-zinc-500">
-          Simulates checkout-api 502s &amp; p99 surge with pre-loaded logs + runbook.
-        </p>
+        <p className="text-[11px] leading-snug text-zinc-500">{activeScenario.description}</p>
       </div>
 
       {/* Scrollable Sections */}
@@ -253,7 +297,7 @@ export function Sidebar({
           <div className="space-y-1">
             {documents.length === 0 ? (
               <p className="px-2 py-2 text-[11px] text-zinc-600">
-                No documents uploaded yet. Upload logs/runbooks or run the live demo.
+                No documents uploaded yet. Upload logs/runbooks or run a live demo.
               </p>
             ) : (
               documents.map((doc) => {
@@ -324,7 +368,7 @@ export function Sidebar({
                     <div className="truncate text-xs font-medium">{session.title}</div>
                     <div className="mt-0.5 flex items-center justify-between font-mono text-[10px] text-zinc-500">
                       <span>{session.severity.toUpperCase()}</span>
-                      <span>{session.status}</span>
+                      <span>{session.verdict}</span>
                     </div>
                   </button>
                 );

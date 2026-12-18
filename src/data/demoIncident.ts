@@ -1,6 +1,20 @@
 import { KnowledgeDocument, Workspace } from '@/types/opstrace';
 
 export const DEMO_WORKSPACE_ID = 'ws_checkout_prod';
+export const AUTH_WORKSPACE_ID = 'ws_auth_edge_prod';
+
+export type DemoScenarioId = 'checkout-502' | 'auth-timeout-ambiguous';
+
+export interface DemoScenarioDefinition {
+  id: DemoScenarioId;
+  label: string;
+  shortTag: string;
+  description: string;
+  workspace: Workspace;
+  documents: KnowledgeDocument[];
+  defaultQuery: string;
+  followupPrompts: string[];
+}
 
 export const DEMO_DEFAULT_QUERY =
   'Analyze the 502 Bad Gateway spike and p99 latency surge in checkout-api over the last 15 minutes. Identify root cause, verification signals, and immediate mitigation.';
@@ -9,6 +23,14 @@ export const DEMO_FOLLOWUP_PROMPTS: string[] = [
   'What exact evidence confirms pgbouncer saturation vs downstream payment-gateway failure?',
   'Generate exact rollback & connection pool mitigation commands for the on-call engineer.',
   'Which lines in the telemetry snapshot correlate with the v2.18.4 deploy?',
+];
+
+export const AUTH_DEFAULT_QUERY =
+  'Investigate the token-service 504 Gateway Timeout surge in auth-edge-prod. Verify whether auth-db-pool or Redis is the root cause and determine safe next actions.';
+
+export const AUTH_FOLLOWUP_PROMPTS: string[] = [
+  'Which hypotheses were refuted by telemetry and why?',
+  'What exact logs or telemetry are missing to isolate DNS/VPC vs IdP failure?',
 ];
 
 export const DEMO_WORKSPACE: Workspace = {
@@ -20,6 +42,17 @@ export const DEMO_WORKSPACE: Workspace = {
   environment: 'production',
   createdAt: '2026-12-18T05:30:00.000Z',
   updatedAt: '2026-12-18T06:00:00.000Z',
+};
+
+export const AUTH_TIMEOUT_WORKSPACE: Workspace = {
+  id: AUTH_WORKSPACE_ID,
+  name: 'auth-edge-prod',
+  slug: 'auth-edge-prod',
+  description:
+    'Edge JWT token exchange & OIDC federation service (Envoy + token-service + external IdP JWKS)',
+  environment: 'production',
+  createdAt: '2026-12-18T06:05:00.000Z',
+  updatedAt: '2026-12-18T06:18:00.000Z',
 };
 
 const DEMO_INGRESS_LOG = `2026-12-18T05:45:01.112Z INFO  envoy-ingress     route=checkout-v2 status=200 duration_ms=38 upstream=10.42.8.14:8080 trace_id=tr_9910a
@@ -165,3 +198,116 @@ export const DEMO_DOCUMENTS: KnowledgeDocument[] = [
     createdAt: '2026-12-18T05:50:05.000Z',
   },
 ];
+
+// --- Scenario 2: Auth Timeout (Refuted DB Hypothesis & Insufficient Evidence) ---
+
+const AUTH_GATEWAY_LOG = `2026-12-18T06:11:40.104Z INFO  envoy-auth-edge   route=/oauth/token status=200 duration_ms=29 upstream=10.44.2.19:8443
+2026-12-18T06:12:05.412Z WARN  auth-db-pool      pool=auth_sessions active_conns=12/50 wait_ms=4 sv_idle=38 msg="Pool operating normally; zero queued waiters"
+2026-12-18T06:12:14.889Z INFO  redis-session-cache health=OK p99_latency_ms=1.8 error_rate=0.00%
+2026-12-18T06:12:28.004Z ERROR token-service     pod=token-svc-6c4d8-q9w2z err="JWKSFetchTimeout: TLS handshake timeout connecting to idp-jwks.internal:443 after 8000ms"
+2026-12-18T06:12:36.219Z ERROR envoy-auth-edge   route=/oauth/token status=504 duration_ms=8002 response_flags=UT upstream=10.44.2.19:8443 trace_id=tr_auth_771
+2026-12-18T06:13:02.615Z ERROR token-service     pod=token-svc-6c4d8-m2v7k err="JWKSFetchTimeout: TLS handshake timeout connecting to idp-jwks.internal:443 after 8000ms"
+2026-12-18T06:13:19.003Z CRITICAL pagerduty-alert  service=token-service sev=SEV-2 trigger="504_rate > 15% for 2m" current_504_rate=19.2%`;
+
+const AUTH_TELEMETRY_JSON = JSON.stringify(
+  {
+    window: '2026-12-18T06:10:00Z/2026-12-18T06:15:00Z',
+    service: 'token-service',
+    active_revision: 'v1.9.0 (unchanged 9 days)',
+    metrics: {
+      token_504_rate_pct: 19.2,
+      db_pool_utilization_pct: 24.0,
+      db_pool_wait_ms: 4,
+      redis_p99_ms: 1.8,
+      redis_error_rate_pct: 0.0,
+      jwks_tls_handshake_timeouts: 312,
+    },
+    missing_telemetry: ['vpc-flow-logs', 'coredns-metrics', 'idp-jwks-server-logs'],
+  },
+  null,
+  2
+);
+
+const AUTH_RUNBOOK_MD = `# Runbook: Token Service 504 Gateway Timeout
+
+## 1. Initial Hypothesis Verification (Rule-Out Checks)
+- **Database Pool Exhaustion**: Confirmed ONLY if \`db_pool_utilization_pct >= 85%\` and \`db_pool_wait_ms > 500\`. If \`db_pool_utilization_pct < 50%\`, **refute** DB saturation immediately.
+- **Redis Session Cache**: Confirmed ONLY if \`redis_p99_ms > 25\` or \`redis_error_rate_pct > 1%\`. Below \`10ms\`, **refute** Redis bottleneck.
+
+## 2. Evidence-Gated Escalation for \`JWKSFetchTimeout\`
+- \`JWKSFetchTimeout\` during TLS handshake to \`idp-jwks.internal:443\` can be caused by either:
+  1. VPC security group / NACL / CoreDNS regression dropping packets, OR
+  2. Upstream \`idp-jwks\` TLS worker saturation.
+- **Policy**: Do NOT declare root cause or restart \`auth-db-pool\` without \`vpc-flow-logs\`, \`coredns-metrics\`, and \`idp-jwks-server-logs\`. Mark triage as \`insufficient_evidence\` and collect diagnostic traces first.`;
+
+export const AUTH_TIMEOUT_DOCUMENTS: KnowledgeDocument[] = [
+  {
+    id: 'doc_auth_logs',
+    workspaceId: AUTH_WORKSPACE_ID,
+    title: 'Auth Edge & Token Service Logs',
+    fileName: 'auth-gateway-timeout.log',
+    fileType: 'log',
+    category: 'log',
+    storageKey: 'demo/auth-gateway-timeout.log',
+    sizeBytes: new Blob([AUTH_GATEWAY_LOG]).size,
+    lineCount: AUTH_GATEWAY_LOG.split('\n').length,
+    content: AUTH_GATEWAY_LOG,
+    summary:
+      '7 log entries showing 504 JWKSFetchTimeout spikes alongside healthy auth-db-pool (12/50) and Redis (1.8ms p99).',
+    createdAt: '2026-12-18T06:13:20.000Z',
+  },
+  {
+    id: 'doc_auth_telemetry',
+    workspaceId: AUTH_WORKSPACE_ID,
+    title: 'Auth Edge Telemetry Snapshot',
+    fileName: 'auth-telemetry.json',
+    fileType: 'json',
+    category: 'telemetry',
+    storageKey: 'demo/auth-telemetry.json',
+    sizeBytes: new Blob([AUTH_TELEMETRY_JSON]).size,
+    lineCount: AUTH_TELEMETRY_JSON.split('\n').length,
+    content: AUTH_TELEMETRY_JSON,
+    summary:
+      'Metrics showing 19.2% 504 rate, 24% DB pool utilization, 1.8ms Redis p99, and missing VPC/CoreDNS/IdP logs.',
+    createdAt: '2026-12-18T06:13:22.000Z',
+  },
+  {
+    id: 'doc_auth_runbook',
+    workspaceId: AUTH_WORKSPACE_ID,
+    title: 'Runbook: Token Service 504 Triage',
+    fileName: 'runbook-auth-504.md',
+    fileType: 'md',
+    category: 'runbook',
+    storageKey: 'demo/runbook-auth-504.md',
+    sizeBytes: new Blob([AUTH_RUNBOOK_MD]).size,
+    lineCount: AUTH_RUNBOOK_MD.split('\n').length,
+    content: AUTH_RUNBOOK_MD,
+    summary:
+      'Rule-out thresholds for DB/Redis hypotheses and evidence-gating policy requiring VPC/CoreDNS/IdP logs.',
+    createdAt: '2026-12-18T06:06:00.000Z',
+  },
+];
+
+export const DEMO_SCENARIOS: Record<DemoScenarioId, DemoScenarioDefinition> = {
+  'checkout-502': {
+    id: 'checkout-502',
+    label: 'Checkout 502 & PgBouncer',
+    shortTag: 'SEV-1 · Grounded',
+    description: 'v2.18.4 unindexed query saturates PgBouncer; Envoy returns 502 UC resets.',
+    workspace: DEMO_WORKSPACE,
+    documents: DEMO_DOCUMENTS,
+    defaultQuery: DEMO_DEFAULT_QUERY,
+    followupPrompts: DEMO_FOLLOWUP_PROMPTS,
+  },
+  'auth-timeout-ambiguous': {
+    id: 'auth-timeout-ambiguous',
+    label: 'Auth 504 (Refuted Hypothesis)',
+    shortTag: 'SEV-2 · Insufficient Evidence',
+    description:
+      'Refutes intuitive DB/Redis saturation hypothesis and halts at insufficient_evidence.',
+    workspace: AUTH_TIMEOUT_WORKSPACE,
+    documents: AUTH_TIMEOUT_DOCUMENTS,
+    defaultQuery: AUTH_DEFAULT_QUERY,
+    followupPrompts: AUTH_FOLLOWUP_PROMPTS,
+  },
+};

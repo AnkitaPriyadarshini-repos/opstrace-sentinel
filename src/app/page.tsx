@@ -7,10 +7,12 @@ import { ReasoningTrace } from '@/components/incident/ReasoningTrace';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { TopBar } from '@/components/layout/TopBar';
 import {
-  DEMO_DEFAULT_QUERY,
+  AUTH_WORKSPACE_ID,
   DEMO_DOCUMENTS,
+  DEMO_SCENARIOS,
   DEMO_WORKSPACE,
   DEMO_WORKSPACE_ID,
+  DemoScenarioId,
 } from '@/data/demoIncident';
 import { getBackendService } from '@/lib/backend';
 import {
@@ -24,12 +26,14 @@ import {
   AnalyzeIncidentResponse,
   AuthUser,
   CitationExcerpt,
+  ConfidenceBreakdown,
   EnvironmentTier,
   ExecutionMode,
   IncidentMessage,
   IncidentSession,
   IncidentStatus,
   KnowledgeDocument,
+  RefutedHypothesis,
   RuntimeHealth,
   TraceStep,
   Workspace,
@@ -81,6 +85,7 @@ export default function OpsTraceDashboard() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
+  const [selectedScenarioId, setSelectedScenarioId] = useState<DemoScenarioId>('checkout-502');
   const [workspaces, setWorkspaces] = useState<Workspace[]>([DEMO_WORKSPACE]);
   const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>(DEMO_WORKSPACE_ID);
   const [documents, setDocuments] = useState<KnowledgeDocument[]>(DEMO_DOCUMENTS);
@@ -91,6 +96,9 @@ export default function OpsTraceDashboard() {
   const [liveLatencyMs, setLiveLatencyMs] = useState<number>(0);
   const [liveElapsedMs, setLiveElapsedMs] = useState<number>(0);
   const [liveConfidence, setLiveConfidence] = useState<number>(0);
+  const [liveBreakdown, setLiveBreakdown] = useState<ConfidenceBreakdown | undefined>(undefined);
+  const [liveRefuted, setLiveRefuted] = useState<RefutedHypothesis[] | undefined>(undefined);
+  const [liveMissing, setLiveMissing] = useState<string[] | undefined>(undefined);
   const [engineUsed, setEngineUsed] = useState<string>('local-engine');
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
 
@@ -135,7 +143,13 @@ export default function OpsTraceDashboard() {
     return Array.from(map.values());
   }, [displayedSteps, activeMessages, docPreviewCitations]);
 
-  // Live elapsed stopwatch during trace execution
+  const activeFollowupPrompts = useMemo(() => {
+    if (activeWorkspaceId === AUTH_WORKSPACE_ID) {
+      return DEMO_SCENARIOS['auth-timeout-ambiguous'].followupPrompts;
+    }
+    return DEMO_SCENARIOS[selectedScenarioId].followupPrompts;
+  }, [activeWorkspaceId, selectedScenarioId]);
+
   useEffect(() => {
     if (!isAnalyzing) return;
     const started = performance.now();
@@ -190,7 +204,6 @@ export default function OpsTraceDashboard() {
     []
   );
 
-  // Initial health & mode detection
   useEffect(() => {
     let cancelled = false;
     async function bootstrap() {
@@ -232,7 +245,15 @@ export default function OpsTraceDashboard() {
 
   async function handleSelectWorkspace(workspaceId: string) {
     setActiveWorkspaceId(workspaceId);
+    if (workspaceId === AUTH_WORKSPACE_ID) {
+      setSelectedScenarioId('auth-timeout-ambiguous');
+    } else if (workspaceId === DEMO_WORKSPACE_ID) {
+      setSelectedScenarioId('checkout-502');
+    }
     setLiveSteps([]);
+    setLiveBreakdown(undefined);
+    setLiveRefuted(undefined);
+    setLiveMissing(undefined);
     setDocPreviewCitations([]);
     const [docs, sess] = await Promise.all([
       backend.listDocuments(workspaceId),
@@ -241,6 +262,20 @@ export default function OpsTraceDashboard() {
     setDocuments(docs);
     setSessions(sess);
     setActiveSessionId(sess[0]?.id ?? null);
+  }
+
+  async function handleSelectScenario(scenarioId: DemoScenarioId) {
+    setSelectedScenarioId(scenarioId);
+    const scenario = DEMO_SCENARIOS[scenarioId];
+    if (workspaces.some((w) => w.id === scenario.workspace.id)) {
+      await handleSelectWorkspace(scenario.workspace.id);
+    } else {
+      setActiveWorkspaceId(scenario.workspace.id);
+      setDocuments(scenario.documents);
+      setSessions([]);
+      setActiveSessionId(null);
+      setLiveSteps([]);
+    }
   }
 
   async function handleCreateWorkspace(name: string, env: EnvironmentTier) {
@@ -318,6 +353,9 @@ export default function OpsTraceDashboard() {
   ) {
     setIsAnalyzing(true);
     setLiveElapsedMs(0);
+    setLiveBreakdown(undefined);
+    setLiveRefuted(undefined);
+    setLiveMissing(undefined);
     setDocPreviewCitations([]);
 
     const currentActive = forceFreshSession ? null : activeSession;
@@ -346,6 +384,7 @@ export default function OpsTraceDashboard() {
           title: 'Investigating Incident...',
           severity: 'sev1',
           status: 'investigating',
+          verdict: 'insufficient_evidence',
           query,
           summary: '',
           totalLatencyMs: 0,
@@ -416,7 +455,7 @@ export default function OpsTraceDashboard() {
         status: 'pending',
         latencyMs: 0,
         confidence: 0,
-        summary: 'Queued: isolating downstream vs. database signals...',
+        summary: 'Queued: running rule-out and verification checks...',
         details: '',
         findings: [],
         citations: [],
@@ -430,7 +469,7 @@ export default function OpsTraceDashboard() {
         status: 'pending',
         latencyMs: 0,
         confidence: 0,
-        summary: 'Queued: preparing verified rollback & mitigation commands...',
+        summary: 'Queued: preparing evidence-gated next actions...',
         details: '',
         findings: [],
         citations: [],
@@ -471,7 +510,6 @@ export default function OpsTraceDashboard() {
         sessionId,
       }));
 
-      // Stream each reasoning stage sequentially (280–360ms per stage) with live confidence rollup
       for (let i = 0; i < finalizedSteps.length; i++) {
         await sleep(STREAM_DELAYS_MS[i] ?? 300);
         const completedSlice = finalizedSteps.slice(0, i + 1);
@@ -492,6 +530,9 @@ export default function OpsTraceDashboard() {
 
       setLiveLatencyMs(result.totalLatencyMs);
       setLiveConfidence(result.overallConfidence);
+      setLiveBreakdown(result.confidenceBreakdown);
+      setLiveRefuted(result.refutedHypotheses);
+      setLiveMissing(result.missingEvidence);
       setEngineUsed(result.engineUsed);
 
       const assistantMsg: IncidentMessage = {
@@ -507,9 +548,14 @@ export default function OpsTraceDashboard() {
         ...optimisticSession,
         title: currentActive ? currentActive.title : result.sessionTitle,
         severity: result.severity,
+        verdict: result.verdict,
         summary: result.summary,
         totalLatencyMs: result.totalLatencyMs,
         overallConfidence: result.overallConfidence,
+        confidenceBreakdown: result.confidenceBreakdown,
+        refutedHypotheses: result.refutedHypotheses,
+        missingEvidence: result.missingEvidence,
+        rejectedCitations: result.rejectedCitations,
         traceSteps: finalizedSteps,
         messages: [...nextMessagesWithUser, assistantMsg],
         updatedAt: assistantMsg.timestamp,
@@ -541,31 +587,33 @@ export default function OpsTraceDashboard() {
     }
   }
 
-  async function handleRunDemoIncident() {
+  async function handleRunDemoIncident(scenarioIdArg?: DemoScenarioId) {
     if (isAnalyzing) return;
+    const scenarioId = scenarioIdArg ?? selectedScenarioId;
+    setSelectedScenarioId(scenarioId);
+    const scenario = DEMO_SCENARIOS[scenarioId];
+
     setActiveSessionId(null);
     setLiveSteps([]);
 
-    const hasDemoWs = workspaces.some((w) => w.id === DEMO_WORKSPACE_ID);
-    let targetWs = workspaces.find((w) => w.id === DEMO_WORKSPACE_ID) ?? DEMO_WORKSPACE;
-    let targetDocs = documents;
-
-    if (!hasDemoWs && mode === 'local') {
-      targetWs = DEMO_WORKSPACE;
-      setWorkspaces((prev) => [DEMO_WORKSPACE, ...prev]);
+    const targetWs =
+      workspaces.find((w) => w.id === scenario.workspace.id) ?? scenario.workspace;
+    if (!workspaces.some((w) => w.id === scenario.workspace.id) && mode === 'local') {
+      setWorkspaces((prev) => [scenario.workspace, ...prev]);
     }
 
+    let targetDocs = documents;
     if (activeWorkspaceId !== targetWs.id) {
       setActiveWorkspaceId(targetWs.id);
       const loaded = await backend.listDocuments(targetWs.id);
-      targetDocs = loaded.length > 0 ? loaded : DEMO_DOCUMENTS;
+      targetDocs = loaded.length > 0 ? loaded : scenario.documents;
       setDocuments(targetDocs);
     } else if (targetDocs.length === 0) {
-      targetDocs = DEMO_DOCUMENTS;
-      setDocuments(DEMO_DOCUMENTS);
+      targetDocs = scenario.documents;
+      setDocuments(scenario.documents);
     }
 
-    await runIncidentAnalysis(DEMO_DEFAULT_QUERY, targetDocs, targetWs, true);
+    await runIncidentAnalysis(scenario.defaultQuery, targetDocs, targetWs, true);
   }
 
   async function handleSendQuery(query: string) {
@@ -590,19 +638,24 @@ export default function OpsTraceDashboard() {
       <Sidebar
         workspaces={workspaces}
         activeWorkspaceId={activeWorkspaceId}
+        selectedScenarioId={selectedScenarioId}
         documents={documents}
         sessions={sessions}
         activeSessionId={activeSessionId}
         isAnalyzing={isAnalyzing}
         onSelectWorkspace={(id) => void handleSelectWorkspace(id)}
         onCreateWorkspace={handleCreateWorkspace}
-        onRunDemoIncident={() => void handleRunDemoIncident()}
+        onSelectScenario={(id) => void handleSelectScenario(id)}
+        onRunDemoIncident={(id) => void handleRunDemoIncident(id)}
         onUploadFiles={handleUploadFiles}
         onDeleteDocument={handleDeleteDocument}
         onSelectDocument={handleInspectDocument}
         onSelectSession={(id) => {
           setActiveSessionId(id);
           setLiveSteps([]);
+          setLiveBreakdown(undefined);
+          setLiveRefuted(undefined);
+          setLiveMissing(undefined);
         }}
       />
 
@@ -629,6 +682,7 @@ export default function OpsTraceDashboard() {
             isDrawerOpen={isDrawerOpen}
             isAnalyzing={isAnalyzing}
             documentCount={documents.length}
+            followupPrompts={activeFollowupPrompts}
             onSendQuery={handleSendQuery}
             onUpdateStatus={handleUpdateStatus}
             onOpenCitation={handleOpenCitation}
@@ -638,7 +692,7 @@ export default function OpsTraceDashboard() {
                 downloadPostMortemMarkdown(activeSession, activeWorkspace, allCitations);
               }
             }}
-            onRunDemo={() => void handleRunDemoIncident()}
+            onRunDemo={() => void handleRunDemoIncident(selectedScenarioId)}
           />
 
           <ReasoningTrace
@@ -646,6 +700,9 @@ export default function OpsTraceDashboard() {
             totalLatencyMs={liveLatencyMs || activeSession?.totalLatencyMs || 0}
             liveElapsedMs={liveElapsedMs}
             overallConfidence={liveConfidence || activeSession?.overallConfidence || 0}
+            confidenceBreakdown={liveBreakdown ?? activeSession?.confidenceBreakdown}
+            refutedHypotheses={liveRefuted ?? activeSession?.refutedHypotheses}
+            missingEvidence={liveMissing ?? activeSession?.missingEvidence}
             engineUsed={engineUsed}
             isAnalyzing={isAnalyzing}
             onOpenCitation={handleOpenCitation}

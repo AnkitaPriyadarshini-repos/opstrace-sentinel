@@ -15,7 +15,15 @@ export type TraceStage =
   | 'VERIFICATION_CHECK'
   | 'ACTIONABLE_MITIGATION';
 
-export type TraceStepStatus = 'pending' | 'running' | 'completed' | 'failed';
+export type TraceStepStatus =
+  | 'pending'
+  | 'running'
+  | 'completed'
+  | 'refuted'
+  | 'insufficient_evidence'
+  | 'failed';
+
+export type AnalysisVerdict = 'grounded' | 'refuted_alternative' | 'insufficient_evidence';
 
 export type BackendProviderId = 'local' | 'amplify-gen2' | 'amplify-gen3';
 
@@ -59,6 +67,33 @@ export interface CitationExcerpt {
   reason: string;
 }
 
+export interface RejectedCitation {
+  id: string;
+  documentId: string;
+  fileName: string;
+  startLine: number;
+  endLine: number;
+  reason: string;
+}
+
+export interface RefutedHypothesis {
+  hypothesis: string;
+  counterEvidence: string;
+  citationIds: string[];
+}
+
+export interface ConfidenceBreakdown {
+  sourceDiversityCount: number;
+  diversityScore: number;
+  citationCount: number;
+  citationCoverageScore: number;
+  verificationFactor: number;
+  contradictionPenalty: number;
+  capApplied: number | null;
+  finalScore: number;
+  rationale: string;
+}
+
 export interface TraceStep {
   id: string;
   sessionId: string;
@@ -89,10 +124,15 @@ export interface IncidentSession {
   title: string;
   severity: IncidentSeverity;
   status: IncidentStatus;
+  verdict: AnalysisVerdict;
   query: string;
   summary: string;
   totalLatencyMs: number;
   overallConfidence: number;
+  confidenceBreakdown?: ConfidenceBreakdown;
+  refutedHypotheses?: RefutedHypothesis[];
+  missingEvidence?: string[];
+  rejectedCitations?: RejectedCitation[];
   traceSteps: TraceStep[];
   messages: IncidentMessage[];
   createdAt: string;
@@ -129,10 +169,15 @@ export interface AnalyzeIncidentRequest {
 export interface AnalyzeIncidentResponse {
   sessionTitle: string;
   severity: IncidentSeverity;
+  verdict: AnalysisVerdict;
   answer: string;
   summary: string;
   totalLatencyMs: number;
   overallConfidence: number;
+  confidenceBreakdown: ConfidenceBreakdown;
+  refutedHypotheses: RefutedHypothesis[];
+  missingEvidence: string[];
+  rejectedCitations: RejectedCitation[];
   engineUsed: 'openai' | 'anthropic' | 'local-engine';
   traceSteps: Omit<TraceStep, 'id' | 'sessionId'>[];
   citations: CitationExcerpt[];

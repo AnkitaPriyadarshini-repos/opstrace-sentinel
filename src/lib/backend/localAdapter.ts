@@ -1,4 +1,9 @@
-import { DEMO_DOCUMENTS, DEMO_WORKSPACE } from '@/data/demoIncident';
+import {
+  AUTH_TIMEOUT_DOCUMENTS,
+  AUTH_TIMEOUT_WORKSPACE,
+  DEMO_DOCUMENTS,
+  DEMO_WORKSPACE,
+} from '@/data/demoIncident';
 import { createId, slugify } from '@/lib/utils';
 import {
   AuthUser,
@@ -28,6 +33,12 @@ interface LocalStoreState {
   sessions: IncidentSession[];
 }
 
+const DEFAULT_SEED_WORKSPACES: Workspace[] = [DEMO_WORKSPACE, AUTH_TIMEOUT_WORKSPACE];
+const DEFAULT_SEED_DOCUMENTS: KnowledgeDocument[] = [
+  ...DEMO_DOCUMENTS,
+  ...AUTH_TIMEOUT_DOCUMENTS,
+];
+
 const memoryFallback: LocalStoreState = {
   user: {
     id: 'local_oncall_1',
@@ -35,8 +46,8 @@ const memoryFallback: LocalStoreState = {
     displayName: 'Local On-Call Engineer',
     provider: 'local',
   },
-  workspaces: [DEMO_WORKSPACE],
-  documents: [...DEMO_DOCUMENTS],
+  workspaces: [...DEFAULT_SEED_WORKSPACES],
+  documents: [...DEFAULT_SEED_DOCUMENTS],
   sessions: [],
 };
 
@@ -66,16 +77,39 @@ function writeJson<T>(key: string, value: T): void {
 
 function ensureSeededWorkspaces(): Workspace[] {
   const existing = readJson<Workspace[]>(STORAGE_KEYS.workspaces, []);
-  if (existing.length > 0) return existing;
-  const seeded = [DEMO_WORKSPACE];
+  if (existing.length > 0) {
+    // Ensure both demo workspaces exist even if an earlier browser session seeded only one
+    const merged = [...existing];
+    let changed = false;
+    for (const seedWs of DEFAULT_SEED_WORKSPACES) {
+      if (!merged.some((w) => w.id === seedWs.id)) {
+        merged.push(seedWs);
+        changed = true;
+      }
+    }
+    if (changed) writeJson(STORAGE_KEYS.workspaces, merged);
+    return merged;
+  }
+  const seeded = [...DEFAULT_SEED_WORKSPACES];
   writeJson(STORAGE_KEYS.workspaces, seeded);
   return seeded;
 }
 
 function ensureSeededDocuments(): KnowledgeDocument[] {
   const existing = readJson<KnowledgeDocument[]>(STORAGE_KEYS.documents, []);
-  if (existing.length > 0) return existing;
-  const seeded = [...DEMO_DOCUMENTS];
+  if (existing.length > 0) {
+    const merged = [...existing];
+    let changed = false;
+    for (const seedDoc of DEFAULT_SEED_DOCUMENTS) {
+      if (!merged.some((d) => d.id === seedDoc.id)) {
+        merged.push(seedDoc);
+        changed = true;
+      }
+    }
+    if (changed) writeJson(STORAGE_KEYS.documents, merged);
+    return merged;
+  }
+  const seeded = [...DEFAULT_SEED_DOCUMENTS];
   writeJson(STORAGE_KEYS.documents, seeded);
   return seeded;
 }

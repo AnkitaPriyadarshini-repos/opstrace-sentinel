@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import {
+  AlertTriangle,
   BookMarked,
   CheckCircle2,
   ChevronDown,
@@ -13,6 +14,7 @@ import {
   Loader2,
   ShieldCheck,
   Wrench,
+  XCircle,
 } from 'lucide-react';
 import {
   Badge,
@@ -21,13 +23,21 @@ import {
   StepStatusBadge,
 } from '@/components/ui/Badge';
 import { cn, formatLatency } from '@/lib/utils';
-import { TraceStage, TraceStep } from '@/types/opstrace';
+import {
+  ConfidenceBreakdown,
+  RefutedHypothesis,
+  TraceStage,
+  TraceStep,
+} from '@/types/opstrace';
 
 interface ReasoningTraceProps {
   steps: TraceStep[];
   totalLatencyMs: number;
   liveElapsedMs: number;
   overallConfidence: number;
+  confidenceBreakdown?: ConfidenceBreakdown;
+  refutedHypotheses?: RefutedHypothesis[];
+  missingEvidence?: string[];
   engineUsed: string;
   isAnalyzing: boolean;
   onOpenCitation: (citationId: string) => void;
@@ -57,21 +67,30 @@ export function ReasoningTrace({
   totalLatencyMs,
   liveElapsedMs,
   overallConfidence,
+  confidenceBreakdown,
+  refutedHypotheses,
+  missingEvidence,
   engineUsed,
   isAnalyzing,
   onOpenCitation,
 }: ReasoningTraceProps) {
   const [expandedSteps, setExpandedSteps] = useState<Record<string, boolean>>({});
+  const [showConfidenceDetail, setShowConfidenceDetail] = useState(false);
 
   function toggleExpand(stepId: string) {
     setExpandedSteps((prev) => ({ ...prev, [stepId]: !prev[stepId] }));
   }
 
-  const completedSteps = steps.filter((s) => s.status === 'completed');
-  const completedCount = completedSteps.length;
+  const finishedSteps = steps.filter(
+    (s) =>
+      s.status === 'completed' ||
+      s.status === 'refuted' ||
+      s.status === 'insufficient_evidence'
+  );
+  const completedCount = finishedSteps.length;
   const rollingConfidence =
-    completedCount > 0
-      ? completedSteps.reduce((acc, s) => acc + s.confidence, 0) / completedCount
+    isAnalyzing && completedCount > 0
+      ? finishedSteps.reduce((acc, s) => acc + s.confidence, 0) / completedCount
       : overallConfidence;
 
   const displayedDurationMs = isAnalyzing ? liveElapsedMs : totalLatencyMs;
@@ -104,7 +123,14 @@ export function ReasoningTrace({
           )}
 
           {(completedCount > 0 || overallConfidence > 0) && (
-            <ConfidenceBadge score={rollingConfidence} />
+            <button
+              type="button"
+              onClick={() => setShowConfidenceDetail((v) => !v)}
+              title="Toggle evidence-computed confidence breakdown"
+              className="flex items-center gap-1 rounded focus:outline-none"
+            >
+              <ConfidenceBadge score={rollingConfidence} />
+            </button>
           )}
 
           <Badge variant="default" className="hidden 2xl:inline-flex">
@@ -120,6 +146,8 @@ export function ReasoningTrace({
             const matched = steps.find((s) => s.stage === stage);
             const active = matched?.status === 'running';
             const done = matched?.status === 'completed';
+            const refuted = matched?.status === 'refuted';
+            const insufficient = matched?.status === 'insufficient_evidence';
 
             return (
               <div key={stage} className="flex items-center gap-1 shrink-0">
@@ -128,9 +156,13 @@ export function ReasoningTrace({
                     'rounded border px-1.5 py-0.5 transition-colors',
                     done
                       ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-                      : active
-                        ? 'border-sky-500/45 bg-sky-500/15 text-sky-300'
-                        : 'border-zinc-800 bg-zinc-900 text-zinc-500'
+                      : refuted
+                        ? 'border-red-500/35 bg-red-500/10 text-red-300'
+                        : insufficient
+                          ? 'border-amber-500/35 bg-amber-500/10 text-amber-300'
+                          : active
+                            ? 'border-sky-500/45 bg-sky-500/15 text-sky-300'
+                            : 'border-zinc-800 bg-zinc-900 text-zinc-500'
                   )}
                 >
                   {STAGE_META[stage].tag}
@@ -142,8 +174,94 @@ export function ReasoningTrace({
         </div>
       </div>
 
+      {/* Evidence-Computed Confidence Breakdown Bar */}
+      {!isAnalyzing && confidenceBreakdown && (
+        <div className="border-b border-zinc-800 bg-zinc-900/20 px-3 py-2 xl:px-4">
+          <button
+            type="button"
+            onClick={() => setShowConfidenceDetail((v) => !v)}
+            className="flex w-full items-center justify-between text-left"
+          >
+            <span className="font-mono text-[10px] text-zinc-400">
+              Evidence Confidence:{' '}
+              <span className="text-zinc-200">
+                {confidenceBreakdown.sourceDiversityCount} source types ·{' '}
+                {confidenceBreakdown.citationCount} verified citations
+                {confidenceBreakdown.contradictionPenalty > 0
+                  ? ` · -${Math.round(confidenceBreakdown.contradictionPenalty * 100)}% penalty`
+                  : ''}
+              </span>
+            </span>
+            <span className="font-mono text-[10px] text-sky-400">
+              {showConfidenceDetail ? 'Hide math' : 'Formula'}
+            </span>
+          </button>
+
+          {showConfidenceDetail && (
+            <div className="mt-2 rounded border border-zinc-800 bg-zinc-950 p-2 font-mono text-[10px] text-zinc-400 space-y-1">
+              <div className="grid grid-cols-2 gap-1">
+                <span>
+                  Diversity ({confidenceBreakdown.sourceDiversityCount}/3):{' '}
+                  <strong className="text-zinc-200">
+                    +{confidenceBreakdown.diversityScore.toFixed(2)}
+                  </strong>
+                </span>
+                <span>
+                  Citations ({confidenceBreakdown.citationCount}/5):{' '}
+                  <strong className="text-zinc-200">
+                    +{confidenceBreakdown.citationCoverageScore.toFixed(2)}
+                  </strong>
+                </span>
+                <span>
+                  Verification:{' '}
+                  <strong className="text-zinc-200">
+                    +{confidenceBreakdown.verificationFactor.toFixed(2)}
+                  </strong>
+                </span>
+                <span>
+                  Contradiction/Gap:{' '}
+                  <strong className="text-amber-300">
+                    -{confidenceBreakdown.contradictionPenalty.toFixed(2)}
+                  </strong>
+                </span>
+              </div>
+              <div className="border-t border-zinc-800/80 pt-1 text-zinc-300">
+                {confidenceBreakdown.rationale}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Trace Cards */}
       <div className="flex-1 overflow-y-auto p-3 xl:p-4 space-y-3">
+        {!isAnalyzing && refutedHypotheses && refutedHypotheses.length > 0 && (
+          <div className="rounded-md border border-red-500/30 bg-red-500/5 p-2.5 space-y-1">
+            <div className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-red-300">
+              <XCircle className="h-3.5 w-3.5" />
+              <span>Refuted Hypotheses ({refutedHypotheses.length})</span>
+            </div>
+            {refutedHypotheses.map((item, i) => (
+              <p key={i} className="text-[11px] leading-relaxed text-zinc-300">
+                <strong className="text-zinc-100">{item.hypothesis}:</strong>{' '}
+                {item.counterEvidence}
+              </p>
+            ))}
+          </div>
+        )}
+
+        {!isAnalyzing && missingEvidence && missingEvidence.length > 0 && (
+          <div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-2.5 space-y-1">
+            <div className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-amber-300">
+              <AlertTriangle className="h-3.5 w-3.5" />
+              <span>Missing Evidence Gate</span>
+            </div>
+            <p className="font-mono text-[11px] text-amber-200/90">
+              Required before root-cause confirmation: {missingEvidence.join(', ')}
+            </p>
+          </div>
+        )}
+
         {steps.length === 0 ? (
           <div className="space-y-2.5">
             {EMPTY_STAGES.map((stage, idx) => {
@@ -170,9 +288,15 @@ export function ReasoningTrace({
           steps.map((step, idx) => {
             const meta = STAGE_META[step.stage];
             const Icon = meta.icon;
+            const isFinished =
+              step.status === 'completed' ||
+              step.status === 'refuted' ||
+              step.status === 'insufficient_evidence';
             const isExpanded =
               expandedSteps[step.id] ??
-              (step.stage === 'ROOT_CAUSE_HYPOTHESIS' || step.stage === 'ACTIONABLE_MITIGATION');
+              (step.stage === 'ROOT_CAUSE_HYPOTHESIS' ||
+                step.stage === 'VERIFICATION_CHECK' ||
+                step.stage === 'ACTIONABLE_MITIGATION');
 
             return (
               <div key={step.id} className="relative">
@@ -188,9 +312,13 @@ export function ReasoningTrace({
                     'rounded-lg border transition-all duration-200',
                     step.status === 'running'
                       ? 'border-sky-500/50 bg-zinc-900/80 ring-1 ring-sky-500/20'
-                      : step.status === 'completed'
-                        ? 'border-zinc-800 bg-zinc-900/40'
-                        : 'border-zinc-800/60 bg-zinc-950 opacity-55'
+                      : step.status === 'refuted'
+                        ? 'border-red-500/40 bg-red-950/15'
+                        : step.status === 'insufficient_evidence'
+                          ? 'border-dashed border-amber-500/45 bg-amber-950/10'
+                          : step.status === 'completed'
+                            ? 'border-zinc-800 bg-zinc-900/40'
+                            : 'border-zinc-800/60 bg-zinc-950 opacity-55'
                   )}
                 >
                   {/* Card Header */}
@@ -205,13 +333,21 @@ export function ReasoningTrace({
                           'flex h-6 w-6 shrink-0 items-center justify-center rounded border',
                           step.status === 'completed'
                             ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
-                            : step.status === 'running'
-                              ? 'border-sky-500/40 bg-sky-500/10 text-sky-400'
-                              : 'border-zinc-800 bg-zinc-900 text-zinc-500'
+                            : step.status === 'refuted'
+                              ? 'border-red-500/35 bg-red-500/10 text-red-400'
+                              : step.status === 'insufficient_evidence'
+                                ? 'border-amber-500/35 bg-amber-500/10 text-amber-400'
+                                : step.status === 'running'
+                                  ? 'border-sky-500/40 bg-sky-500/10 text-sky-400'
+                                  : 'border-zinc-800 bg-zinc-900 text-zinc-500'
                         )}
                       >
                         {step.status === 'completed' ? (
                           <CheckCircle2 className="h-3.5 w-3.5" />
+                        ) : step.status === 'refuted' ? (
+                          <XCircle className="h-3.5 w-3.5" />
+                        ) : step.status === 'insufficient_evidence' ? (
+                          <AlertTriangle className="h-3.5 w-3.5" />
                         ) : step.status === 'running' ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         ) : (
@@ -232,8 +368,12 @@ export function ReasoningTrace({
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
-                      {step.status === 'completed' ? (
+                      {isFinished ? (
                         <>
+                          {(step.status === 'refuted' ||
+                            step.status === 'insufficient_evidence') && (
+                            <StepStatusBadge status={step.status} />
+                          )}
                           <LatencyBadge ms={step.latencyMs} />
                           <ConfidenceBadge score={step.confidence} />
                         </>
@@ -254,7 +394,7 @@ export function ReasoningTrace({
                   </div>
 
                   {/* Expanded Evidence & Findings */}
-                  {isExpanded && step.status === 'completed' && (
+                  {isExpanded && isFinished && (
                     <div className="border-t border-zinc-800/70 bg-zinc-950/60 px-3 py-2.5 space-y-2.5">
                       {step.findings.length > 0 && (
                         <ul className="space-y-1">
@@ -263,7 +403,17 @@ export function ReasoningTrace({
                               key={fIdx}
                               className="flex items-start gap-2 font-mono text-[11px] text-zinc-400"
                             >
-                              <span className="text-emerald-400">›</span>
+                              <span
+                                className={
+                                  step.status === 'refuted'
+                                    ? 'text-red-400'
+                                    : step.status === 'insufficient_evidence'
+                                      ? 'text-amber-400'
+                                      : 'text-emerald-400'
+                                }
+                              >
+                                ›
+                              </span>
                               <span>{finding}</span>
                             </li>
                           ))}

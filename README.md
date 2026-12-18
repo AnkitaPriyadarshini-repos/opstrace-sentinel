@@ -6,7 +6,42 @@
 ![AWS Amplify Gen 2](https://img.shields.io/badge/AWS_Amplify-Gen_2-FF9900?style=flat-square&logo=awsamplify&logoColor=white)
 [![CI](https://github.com/AnkitaPriyadarshini-repos/opstrace-sentinel/actions/workflows/ci.yml/badge.svg)](https://github.com/AnkitaPriyadarshini-repos/opstrace-sentinel/actions/workflows/ci.yml)
 
-**OpsTrace Sentinel** is an AI Incident & Knowledge Copilot featuring a live 5-stage **Reasoning Trace** (`Log Parsing → Runbook Retrieval → Root Cause Hypothesis → Verification Check → Actionable Mitigation Plan`) with per-stage latency (`ms`), confidence rollup, multi-source grounded citations across logs/runbooks/telemetry, and one-click Markdown post-mortem export.
+**OpsTrace Sentinel** is an AI Incident & Knowledge Copilot featuring a live 5-stage **Reasoning Trace** (`Log Parsing → Runbook Retrieval → Root Cause Hypothesis → Verification Check → Actionable Mitigation Plan`), a **fail-closed citation validator**, an **evidence-computed confidence model**, hypothesis refutation & `insufficient_evidence` gating, and one-click **Correction of Errors (COE)** Markdown export.
+
+## 60-Second Local Run
+
+```bash
+git clone https://github.com/AnkitaPriyadarshini-repos/opstrace-sentinel.git
+cd opstrace-sentinel
+npm install
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000) and select either built-in scenario in the left sidebar:
+1. **Checkout 502 & PgBouncer (`checkout-502`)** — Grounded `SEV-1` rollout regression correlating logs, runbook mitigation, and telemetry.
+2. **Auth 504 (`auth-timeout-ambiguous`)** — Refutes intuitive DB/Redis exhaustion (`24%` pool utilization, `1.8ms` Redis) and halts honestly at `insufficient_evidence` until missing `vpc-flow-logs`, `coredns-metrics`, and `idp-jwks-server-logs` are uploaded.
+
+### Verification Scripts
+```bash
+npm run typecheck   # Strict TypeScript check (noImplicitAny, strictNullChecks)
+npm run lint        # ESLint verification
+npm test            # Vitest unit tests (validator, confidence, scenarios, COE export)
+npm run build       # Production Next.js App Router SSR build
+```
+
+---
+
+## Real vs. Simulated (Honesty & Scope)
+
+| Capability | Runs Locally Today (Zero Config) | Requires Provisioned AWS / LLM Keys |
+| --- | --- | --- |
+| **Log/Runbook Parsing & Retrieval** | **Real** deterministic line parser & chunk scorer over `.md`, `.txt`, `.json`, `.log` uploads + demo datasets | Optional `OPENAI_API_KEY` enhances synthesis; deterministic engine runs as fallback |
+| **Fail-Closed Citation Validator** | **Real** (`src/lib/engine/validator.ts`) checks every `documentId`, 1-based line range, and exact excerpt match before API response; forces `insufficient_evidence` if 0 citations survive | Same validator wraps live LLM outputs |
+| **Evidence-Computed Confidence** | **Real** (`src/lib/engine/confidence.ts`) calculates diversity, validated citation count, verification checks, refutation penalties, and hard caps | — |
+| **COE Markdown Export** | **Real** (`src/lib/exportPostMortem.ts`) generates & downloads structured COE report with Five Whys & Action Items | — |
+| **Auth, Database & Object Storage** | **Simulated** in Local Demo Mode via `LocalMockBackendAdapter` (`localStorage` + pre-seeded workspaces) | **Real** via `AmplifyGen2BackendAdapter` (Cognito, AppSync/DynamoDB, S3) once `npx ampx sandbox` or Amplify Hosting deploys `amplify_outputs.json` |
+
+---
 
 ## Deploy / Live Demo
 
@@ -19,25 +54,15 @@ Deploy in 3 clicks via [AWS Amplify Console](https://console.aws.amazon.com/ampl
 
 ---
 
-## Submission Highlights
-
-- **5-Stage Live Reasoning Trace**: Streams `Log Parsing → Runbook Retrieval → Root Cause Hypothesis → Verification Check → Actionable Mitigation Plan` sequentially with a live elapsed stopwatch (`ms`) and rolling confidence score.
-- **Multi-Source Grounded Citations**: Correlates raw service error logs, operational runbooks, and telemetry/deployment diffs (`3+` distinct sources) with clickable citation chips that open the drawer, clear conflicting category filters, highlight the excerpt, and scroll it into view.
-- **One-Click Markdown Post-Mortem Export**: Generates and downloads a structured incident report (`opstrace-postmortem-*.md`) containing executive summary, root cause & verification signals, trace timeline, cited evidence, action items, and LP notes.
-- **Zero-Setup Local Demo Mode + Swappable AWS Amplify Gen 2 Backend**: Automatically boots in Local Demo Engine when AWS/LLM keys are absent, while isolating Cognito Auth, AppSync/DynamoDB Data, and S3 Storage behind a single `OpsTraceBackendService` interface (`src/lib/backend/interface.ts`).
-- **Amazon Leadership Principles Alignment**: Built around **Customer Obsession** (faster SEV-1 MTTR with verified rollback commands), **Dive Deep** (line-level citations & rule-out checks before declaring root cause), and **Operational Excellence** (repeatable, observable 5-stage diagnostic runbooks).
-
----
-
 ## Architecture
 
 ```mermaid
 flowchart LR
     USER["User (On-Call SRE)"]
-    UI["Next.js App Router UI (Chat + 5-Stage Streaming Trace + Citation Drawer)"]
-    API["/api/analyze & /api/health (LLM + Deterministic Fallback)"]
+    UI["Next.js App Router UI (Chat + 5-Stage Trace + Citation Drawer + COE Export)"]
+    API["/api/analyze (Engine + Fail-Closed Validator + Evidence Confidence)"]
     SVC["OpsTraceBackendService Adapter"]
-    LOCAL["Local Demo Engine (localStorage + Pre-loaded Checkout 502 Scenario)"]
+    LOCAL["Local Demo Engine (localStorage + Dual Scenarios)"]
     AWS["AWS Amplify Gen 2 (Cognito + DynamoDB/AppSync + S3 + Hosting)"]
 
     USER --> UI
@@ -47,50 +72,9 @@ flowchart LR
     SVC --> AWS
 ```
 
-### Core Data Models (`amplify/data/resource.ts`)
-- **`Workspace`**: Multi-environment isolation (`production`, `staging`, `development`) with owner-based Cognito authorization.
-- **`Document`**: Metadata for uploaded `.md`, `.txt`, `.json`, and `.log` artifacts linked to S3 storage keys.
-- **`IncidentSession`**: Tracks incident severity (`sev1`–`sev3`), triage status (`investigating`, `mitigated`, `resolved`), total latency, and overall confidence.
-- **`TraceStep`**: Stores each of the 5 structured reasoning stages, latency (`ms`), confidence score, findings, and serialized `citationsJson`.
-
----
-
-## Local Setup (Zero-Config Demo Mode)
-
-OpsTrace automatically detects whether `amplify_outputs.json` and LLM API keys (`OPENAI_API_KEY` / `ANTHROPIC_API_KEY`) are present. If neither is configured, it activates **Local Demo Engine** so the entire workflow runs immediately on `localhost`.
-
-```bash
-# 1. Install dependencies
-npm install
-
-# 2. (Optional) Copy environment template if using an external LLM
-cp .env.example .env.local
-
-# 3. Start the development server
-npm run dev
-```
-
-Open [http://localhost:3000](http://localhost:3000) and click **Run Live Demo Incident** in the left sidebar to trace the pre-loaded `checkout-api` `502 Bad Gateway` & PgBouncer pool-saturation incident, or drag-and-drop your own `.md`, `.txt`, `.json`, or `.log` files.
-
-### Verification Scripts
-```bash
-npm run typecheck   # Strict TypeScript check (noImplicitAny, strictNullChecks)
-npm run lint        # ESLint verification
-npm run build       # Production Next.js App Router SSR build
-```
-
----
-
-## AWS Amplify Gen 2 Deployment
-
-### 1. Provision Cloud Sandbox (Local Development with AWS)
-Ensure your AWS CLI profile is configured, then start an Amplify Gen 2 sandbox to deploy Cognito, AppSync/DynamoDB, and S3:
-
-```bash
-npx ampx sandbox
-```
-
-Once `amplify_outputs.json` is generated in the project root, refresh OpsTrace (`GET /api/health` detects `amplify_outputs.json` automatically) and toggle **AWS** in the top bar to authenticate via Amazon Cognito.
-
-### 2. Extending to AWS Amplify (Gen 3)
-To adopt Amplify Gen 3 managed PostgreSQL & Auth APIs without touching UI components, implement `OpsTraceBackendService` (`src/lib/backend/interface.ts`) in a new adapter and register it inside `src/lib/backend/index.ts`.
+### Engineering Rigor Highlights
+- **Fail-Closed Citation Validator (`src/lib/engine/validator.ts`)**: Strips any citation with an unknown `documentId`, out-of-bounds line range, or mismatched excerpt text (`rejectedCitations`). If zero valid citations survive, overrides verdict to `insufficient_evidence`.
+- **Transparent Evidence Confidence (`src/lib/engine/confidence.ts`)**: Computes score strictly from distinct validated source types (`0–3`), validated citation count (`0–5`), verification checks, and refutation/missing-evidence penalties, with a UI formula breakdown.
+- **Hypothesis Refutation & Epistemic Restraint**: `auth-timeout-ambiguous` disproves DB pool and Redis bottlenecks via telemetry thresholds and blocks blind restarts when `vpc-flow-logs` and `idp-jwks-server-logs` are absent.
+- **Authentic COE Export (`src/lib/exportPostMortem.ts`)**: Outputs Incident Summary, Root Cause / Insufficient Evidence status, Trace Timeline, Verified Citations, Refuted Hypotheses, and Five Whys + Action Items table.
+- **Swappable Backend Boundary (`src/lib/backend/interface.ts`)**: Single `OpsTraceBackendService` interface cleanly decouples Local Demo Mode, AWS Amplify Gen 2 (`Cognito` + `AppSync/DynamoDB` + `S3`), and future Amplify Gen 3 adapters.

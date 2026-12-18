@@ -114,6 +114,12 @@ export function extractLogSignals(
     'payment-gateway',
     'aurora',
     'postgres',
+    'jwks',
+    'tls',
+    'auth-db-pool',
+    'redis',
+    'vpc-flow-logs',
+    'coredns',
   ];
 
   for (const doc of documents) {
@@ -249,6 +255,13 @@ export function retrieveRelevantCitations(
     'upstream_reset',
     'seq_scan',
     'skipped',
+    '504',
+    'jwksfetchtimeout',
+    'auth-db-pool',
+    'redis',
+    'insufficient_evidence',
+    'missing_telemetry',
+    'vpc-flow-logs',
   ];
 
   const scored = chunks.map((chunk) => {

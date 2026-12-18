@@ -14,10 +14,9 @@ import {
 } from 'lucide-react';
 import {
   Badge,
-  IncidentStatusBadge,
   SeverityBadge,
+  VerdictBadge,
 } from '@/components/ui/Badge';
-import { DEMO_FOLLOWUP_PROMPTS } from '@/data/demoIncident';
 import { cn, formatTimeShort } from '@/lib/utils';
 import {
   CitationExcerpt,
@@ -36,6 +35,7 @@ interface IncidentChatProps {
   isDrawerOpen: boolean;
   isAnalyzing: boolean;
   documentCount: number;
+  followupPrompts: string[];
   onSendQuery: (query: string) => Promise<void>;
   onUpdateStatus: (status: IncidentStatus) => Promise<void>;
   onOpenCitation: (citationId: string) => void;
@@ -160,6 +160,7 @@ export function IncidentChat({
   isDrawerOpen,
   isAnalyzing,
   documentCount,
+  followupPrompts,
   onSendQuery,
   onUpdateStatus,
   onOpenCitation,
@@ -191,7 +192,7 @@ export function IncidentChat({
           {session && <SeverityBadge severity={session.severity} />}
           {session && (
             <span className="hidden xl:inline-flex">
-              <IncidentStatusBadge status={session.status} />
+              <VerdictBadge verdict={session.verdict} />
             </span>
           )}
         </div>
@@ -213,12 +214,12 @@ export function IncidentChat({
             <button
               type="button"
               onClick={onExportPostMortem}
-              title="Download structured Markdown post-mortem report"
+              title="Export Correction of Errors (COE) Markdown report"
               className="flex items-center gap-1 rounded border border-zinc-800 bg-zinc-900 px-2 py-1 text-[11px] font-medium text-zinc-200 transition-colors hover:border-emerald-500/40 hover:text-emerald-300"
             >
               <Download className="h-3 w-3" />
-              <span className="hidden 2xl:inline">Export Post-Mortem (.md)</span>
-              <span className="2xl:hidden">Post-Mortem (.md)</span>
+              <span className="hidden 2xl:inline">Export COE (.md)</span>
+              <span className="2xl:hidden">COE (.md)</span>
             </button>
           )}
           <button
@@ -252,13 +253,13 @@ export function IncidentChat({
               {documentCount > 0 ? (
                 <>
                   Ask a question about error logs, latency regressions, or runbooks — or click{' '}
-                  <strong className="font-medium text-zinc-200">Run Live Demo Incident</strong> to
-                  trace a realistic 502 Bad Gateway &amp; PgBouncer outage end-to-end.
+                  <strong className="font-medium text-zinc-200">Run Live Demo Incident</strong> in
+                  the sidebar to run the selected scenario.
                 </>
               ) : (
                 <>
                   Upload <code>.md</code>, <code>.txt</code>, <code>.json</code>, or{' '}
-                  <code>.log</code> files in the left sidebar, or launch the pre-loaded{' '}
+                  <code>.log</code> files in the left sidebar, or launch a built-in{' '}
                   <strong className="font-medium text-zinc-200">Live Demo Incident</strong>.
                 </>
               )}
@@ -271,13 +272,13 @@ export function IncidentChat({
               >
                 Run Live Demo Incident
               </button>
-              {documentCount > 0 && (
+              {followupPrompts[0] && documentCount > 0 && (
                 <button
                   type="button"
-                  onClick={() => void onSendQuery(DEMO_FOLLOWUP_PROMPTS[0])}
+                  onClick={() => void onSendQuery(followupPrompts[0])}
                   className="rounded-md border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs text-zinc-300 hover:border-zinc-700"
                 >
-                  Inspect PgBouncer vs PSP evidence
+                  {followupPrompts[0]}
                 </button>
               )}
             </div>
@@ -379,9 +380,9 @@ export function IncidentChat({
 
       {/* Query Composer */}
       <div className="shrink-0 border-t border-zinc-800 bg-zinc-950 p-3">
-        {messages.length > 0 && (
+        {messages.length > 0 && followupPrompts.length > 0 && (
           <div className="mb-2 flex flex-wrap gap-1.5">
-            {DEMO_FOLLOWUP_PROMPTS.map((prompt) => (
+            {followupPrompts.map((prompt) => (
               <button
                 key={prompt}
                 type="button"

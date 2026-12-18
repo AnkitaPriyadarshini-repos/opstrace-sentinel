@@ -1,5 +1,10 @@
 import { cn, formatConfidence, formatLatency } from '@/lib/utils';
-import { IncidentSeverity, IncidentStatus, TraceStepStatus } from '@/types/opstrace';
+import {
+  AnalysisVerdict,
+  IncidentSeverity,
+  IncidentStatus,
+  TraceStepStatus,
+} from '@/types/opstrace';
 
 interface BadgeProps {
   children: React.ReactNode;
@@ -39,9 +44,9 @@ export function LatencyBadge({ ms }: { ms: number }) {
 
 export function ConfidenceBadge({ score }: { score: number }) {
   const variant: BadgeProps['variant'] =
-    score >= 0.85 ? 'emerald' : score >= 0.65 ? 'amber' : 'red';
+    score >= 0.75 ? 'emerald' : score >= 0.45 ? 'amber' : 'red';
   const barColor =
-    score >= 0.85 ? 'bg-emerald-400' : score >= 0.65 ? 'bg-amber-400' : 'bg-red-400';
+    score >= 0.75 ? 'bg-emerald-400' : score >= 0.45 ? 'bg-amber-400' : 'bg-red-400';
 
   return (
     <Badge variant={variant} className="gap-1.5">
@@ -70,10 +75,22 @@ export function StepStatusBadge({ status }: { status: TraceStepStatus }) {
   const map: Record<TraceStepStatus, { label: string; variant: BadgeProps['variant'] }> = {
     pending: { label: 'PENDING', variant: 'default' },
     running: { label: 'RUNNING', variant: 'sky' },
-    completed: { label: 'DONE', variant: 'emerald' },
+    completed: { label: 'VERIFIED', variant: 'emerald' },
+    refuted: { label: 'REFUTED', variant: 'red' },
+    insufficient_evidence: { label: 'INSUFFICIENT', variant: 'amber' },
     failed: { label: 'FAILED', variant: 'red' },
   };
   const cfg = map[status];
+  return <Badge variant={cfg.variant}>{cfg.label}</Badge>;
+}
+
+export function VerdictBadge({ verdict }: { verdict: AnalysisVerdict }) {
+  const map: Record<AnalysisVerdict, { label: string; variant: BadgeProps['variant'] }> = {
+    grounded: { label: 'Grounded', variant: 'emerald' },
+    refuted_alternative: { label: 'Alternative', variant: 'sky' },
+    insufficient_evidence: { label: 'Insufficient Evidence', variant: 'amber' },
+  };
+  const cfg = map[verdict];
   return <Badge variant={cfg.variant}>{cfg.label}</Badge>;
 }
 
