@@ -1,0 +1,673 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AuthGateModal } from '@/components/auth/AuthGateModal';
+import { IncidentChat } from '@/components/incident/IncidentChat';
+import { ReasoningTrace } from '@/components/incident/ReasoningTrace';
+import { Sidebar } from '@/components/layout/Sidebar';
+import { TopBar } from '@/components/layout/TopBar';
+import {
+  DEMO_DEFAULT_QUERY,
+  DEMO_DOCUMENTS,
+  DEMO_WORKSPACE,
+  DEMO_WORKSPACE_ID,
+} from '@/data/demoIncident';
+import { getBackendService } from '@/lib/backend';
+import {
+  inferDocumentCategory,
+  parseFileExtension,
+  summarizeDocument,
+} from '@/lib/engine/parser';
+import { downloadPostMortemMarkdown } from '@/lib/exportPostMortem';
+import { createId } from '@/lib/utils';
+import {
+  AnalyzeIncidentResponse,
+  AuthUser,
+  CitationExcerpt,
+  EnvironmentTier,
+  ExecutionMode,
+  IncidentMessage,
+  IncidentSession,
+  IncidentStatus,
+  KnowledgeDocument,
+  RuntimeHealth,
+  TraceStep,
+  Workspace,
+} from '@/types/opstrace';
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+const STREAM_DELAYS_MS = [280, 320, 360, 300, 340] as const;
+
+function DashboardSkeleton() {
+  return (
+    <div className="flex h-screen w-screen overflow-hidden bg-zinc-950 text-zinc-100">
+      <div className="flex h-full w-64 xl:w-72 shrink-0 flex-col border-r border-zinc-800 p-4 space-y-4">
+        <div className="h-6 w-28 animate-pulse rounded bg-zinc-900" />
+        <div className="h-9 w-full animate-pulse rounded bg-zinc-900" />
+        <div className="space-y-2 pt-2">
+          <div className="h-3 w-20 animate-pulse rounded bg-zinc-900" />
+          <div className="h-8 w-full animate-pulse rounded bg-zinc-900/70" />
+          <div className="h-8 w-full animate-pulse rounded bg-zinc-900/50" />
+        </div>
+      </div>
+      <div className="flex flex-1 flex-col min-w-0">
+        <div className="h-12 border-b border-zinc-800 px-4 flex items-center justify-between">
+          <div className="h-4 w-48 animate-pulse rounded bg-zinc-900" />
+          <div className="h-6 w-44 animate-pulse rounded bg-zinc-900" />
+        </div>
+        <div className="flex flex-1 min-h-0">
+          <div className="flex-1 border-r border-zinc-800 p-6 space-y-4">
+            <div className="h-24 w-full animate-pulse rounded-lg bg-zinc-900/60" />
+            <div className="h-36 w-full animate-pulse rounded-lg bg-zinc-900/40" />
+          </div>
+          <div className="w-[42%] min-w-[320px] p-4 space-y-3">
+            {[1, 2, 3, 4, 5].map((i) => (
+              <div key={i} className="h-20 w-full animate-pulse rounded-lg bg-zinc-900/50" />
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function OpsTraceDashboard() {
+  const [isBootstrapping, setIsBootstrapping] = useState(true);
+  const [mode, setMode] = useState<ExecutionMode>('local');
+  const [health, setHealth] = useState<RuntimeHealth | null>(null);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+
+  const [workspaces, setWorkspaces] = useState<Workspace[]>([DEMO_WORKSPACE]);
+  const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>(DEMO_WORKSPACE_ID);
+  const [documents, setDocuments] = useState<KnowledgeDocument[]>(DEMO_DOCUMENTS);
+  const [sessions, setSessions] = useState<IncidentSession[]>([]);
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+
+  const [liveSteps, setLiveSteps] = useState<TraceStep[]>([]);
+  const [liveLatencyMs, setLiveLatencyMs] = useState<number>(0);
+  const [liveElapsedMs, setLiveElapsedMs] = useState<number>(0);
+  const [liveConfidence, setLiveConfidence] = useState<number>(0);
+  const [engineUsed, setEngineUsed] = useState<string>('local-engine');
+  const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
+
+  const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false);
+  const [selectedCitationId, setSelectedCitationId] = useState<string | null>(null);
+  const [citationFocusSeq, setCitationFocusSeq] = useState<number>(0);
+  const [docPreviewCitations, setDocPreviewCitations] = useState<CitationExcerpt[]>([]);
+
+  const backend = useMemo(() => getBackendService(mode), [mode]);
+
+  const activeWorkspace = useMemo(
+    () => workspaces.find((w) => w.id === activeWorkspaceId) ?? workspaces[0] ?? null,
+    [workspaces, activeWorkspaceId]
+  );
+
+  const activeSession = useMemo(
+    () => sessions.find((s) => s.id === activeSessionId) ?? null,
+    [sessions, activeSessionId]
+  );
+
+  const activeMessages: IncidentMessage[] = useMemo(
+    () => activeSession?.messages ?? [],
+    [activeSession]
+  );
+
+  const displayedSteps: TraceStep[] = useMemo(() => {
+    if (liveSteps.length > 0) return liveSteps;
+    return activeSession?.traceSteps ?? [];
+  }, [liveSteps, activeSession]);
+
+  const allCitations: CitationExcerpt[] = useMemo(() => {
+    const map = new Map<string, CitationExcerpt>();
+    for (const msg of activeMessages) {
+      for (const c of msg.citations) map.set(c.id, c);
+    }
+    for (const step of displayedSteps) {
+      for (const c of step.citations) map.set(c.id, c);
+    }
+    for (const c of docPreviewCitations) {
+      map.set(c.id, c);
+    }
+    return Array.from(map.values());
+  }, [displayedSteps, activeMessages, docPreviewCitations]);
+
+  // Live elapsed stopwatch during trace execution
+  useEffect(() => {
+    if (!isAnalyzing) return;
+    const started = performance.now();
+    const interval = window.setInterval(() => {
+      setLiveElapsedMs(Math.round(performance.now() - started));
+    }, 50);
+    return () => window.clearInterval(interval);
+  }, [isAnalyzing]);
+
+  const hydrateWorkspaceData = useCallback(
+    async (targetMode: ExecutionMode, preferredWorkspaceId?: string) => {
+      const svc = getBackendService(targetMode);
+      const currentUser = await svc.getCurrentUser();
+      setUser(currentUser);
+
+      if (targetMode === 'aws' && !currentUser) {
+        setAuthModalOpen(true);
+        return;
+      }
+
+      const loadedWorkspaces = await svc.listWorkspaces();
+      const nextWorkspaces =
+        loadedWorkspaces.length > 0
+          ? loadedWorkspaces
+          : targetMode === 'local'
+            ? [DEMO_WORKSPACE]
+            : [];
+      setWorkspaces(nextWorkspaces);
+
+      const selectedWsId =
+        preferredWorkspaceId && nextWorkspaces.some((w) => w.id === preferredWorkspaceId)
+          ? preferredWorkspaceId
+          : (nextWorkspaces[0]?.id ?? '');
+
+      setActiveWorkspaceId(selectedWsId);
+
+      if (selectedWsId) {
+        const [docs, sess] = await Promise.all([
+          svc.listDocuments(selectedWsId),
+          svc.listSessions(selectedWsId),
+        ]);
+        setDocuments(docs);
+        setSessions(sess);
+        setActiveSessionId(sess[0]?.id ?? null);
+        setLiveSteps([]);
+      } else {
+        setDocuments([]);
+        setSessions([]);
+        setActiveSessionId(null);
+      }
+    },
+    []
+  );
+
+  // Initial health & mode detection
+  useEffect(() => {
+    let cancelled = false;
+    async function bootstrap() {
+      let detectedMode: ExecutionMode = 'local';
+      try {
+        const res = await fetch('/api/health', { cache: 'no-store' });
+        if (res.ok) {
+          const data = (await res.json()) as RuntimeHealth;
+          if (!cancelled) {
+            setHealth(data);
+            detectedMode = data.recommendedMode;
+          }
+        }
+      } catch {
+        // Default safely to local mode
+      }
+
+      if (!cancelled) {
+        setMode(detectedMode);
+        await hydrateWorkspaceData(detectedMode, DEMO_WORKSPACE_ID);
+        if (!cancelled) setIsBootstrapping(false);
+      }
+    }
+    void bootstrap();
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrateWorkspaceData]);
+
+  async function handleToggleMode(nextMode: ExecutionMode) {
+    if (nextMode === mode) return;
+    if (nextMode === 'aws' && !health?.amplifyConfigured) {
+      setAuthModalOpen(true);
+      return;
+    }
+    setMode(nextMode);
+    await hydrateWorkspaceData(nextMode);
+  }
+
+  async function handleSelectWorkspace(workspaceId: string) {
+    setActiveWorkspaceId(workspaceId);
+    setLiveSteps([]);
+    setDocPreviewCitations([]);
+    const [docs, sess] = await Promise.all([
+      backend.listDocuments(workspaceId),
+      backend.listSessions(workspaceId),
+    ]);
+    setDocuments(docs);
+    setSessions(sess);
+    setActiveSessionId(sess[0]?.id ?? null);
+  }
+
+  async function handleCreateWorkspace(name: string, env: EnvironmentTier) {
+    const created = await backend.createWorkspace({ name, environment: env });
+    setWorkspaces((prev) => [...prev, created]);
+    await handleSelectWorkspace(created.id);
+  }
+
+  async function handleUploadFiles(fileList: FileList) {
+    if (!activeWorkspaceId) return;
+    const files = Array.from(fileList);
+    const uploadedDocs: KnowledgeDocument[] = [];
+
+    for (const file of files) {
+      const ext = parseFileExtension(file.name);
+      if (!ext) {
+        throw new Error(`Unsupported file "${file.name}". Allowed: .md, .txt, .json, .log`);
+      }
+      const content = await file.text();
+      const category = inferDocumentCategory(file.name, ext, content);
+      const summary = summarizeDocument(file.name, category, content);
+
+      const saved = await backend.uploadDocument({
+        workspaceId: activeWorkspaceId,
+        title: file.name.replace(/\.[^.]+$/, ''),
+        fileName: file.name,
+        fileType: ext,
+        category,
+        content,
+        summary,
+      });
+      uploadedDocs.push(saved);
+    }
+
+    setDocuments((prev) => [...uploadedDocs, ...prev]);
+  }
+
+  async function handleDeleteDocument(documentId: string) {
+    if (!activeWorkspaceId) return;
+    await backend.deleteDocument(activeWorkspaceId, documentId);
+    setDocuments((prev) => prev.filter((d) => d.id !== documentId));
+  }
+
+  function handleInspectDocument(doc: KnowledgeDocument) {
+    const lines = doc.content.split(/\r?\n/);
+    const previewCit: CitationExcerpt = {
+      id: `preview_${doc.id}`,
+      documentId: doc.id,
+      documentTitle: doc.title,
+      fileName: doc.fileName,
+      category: doc.category,
+      startLine: 1,
+      endLine: Math.min(lines.length, 40),
+      excerpt: lines.slice(0, 40).join('\n'),
+      relevanceScore: 1,
+      reason: `Direct file inspection (${doc.lineCount} total lines)`,
+    };
+    setDocPreviewCitations([previewCit]);
+    setSelectedCitationId(previewCit.id);
+    setCitationFocusSeq((n) => n + 1);
+    setIsDrawerOpen(true);
+  }
+
+  function handleOpenCitation(citationId: string) {
+    setSelectedCitationId(citationId);
+    setCitationFocusSeq((n) => n + 1);
+    setIsDrawerOpen(true);
+  }
+
+  async function runIncidentAnalysis(
+    query: string,
+    targetDocs: KnowledgeDocument[],
+    targetWorkspace: Workspace,
+    forceFreshSession = false
+  ) {
+    setIsAnalyzing(true);
+    setLiveElapsedMs(0);
+    setDocPreviewCitations([]);
+
+    const currentActive = forceFreshSession ? null : activeSession;
+    const sessionId = currentActive?.id ?? createId('sess');
+    const userMsg: IncidentMessage = {
+      id: createId('msg'),
+      role: 'user',
+      content: query,
+      timestamp: new Date().toISOString(),
+      citations: [],
+      sessionId,
+    };
+
+    const existingMessages = currentActive ? currentActive.messages : [];
+    const nextMessagesWithUser = [...existingMessages, userMsg];
+
+    const optimisticSession: IncidentSession = currentActive
+      ? {
+          ...currentActive,
+          messages: nextMessagesWithUser,
+          updatedAt: userMsg.timestamp,
+        }
+      : {
+          id: sessionId,
+          workspaceId: targetWorkspace.id,
+          title: 'Investigating Incident...',
+          severity: 'sev1',
+          status: 'investigating',
+          query,
+          summary: '',
+          totalLatencyMs: 0,
+          overallConfidence: 0,
+          traceSteps: [],
+          messages: nextMessagesWithUser,
+          createdAt: userMsg.timestamp,
+          updatedAt: userMsg.timestamp,
+        };
+
+    setSessions((prev) => {
+      const exists = prev.some((s) => s.id === sessionId);
+      return exists
+        ? prev.map((s) => (s.id === sessionId ? optimisticSession : s))
+        : [optimisticSession, ...prev];
+    });
+    setActiveSessionId(sessionId);
+
+    const stageSkeleton: TraceStep[] = [
+      {
+        id: createId('step'),
+        sessionId,
+        stepOrder: 1,
+        stage: 'LOG_PARSING',
+        title: 'Log Parsing',
+        status: 'running',
+        latencyMs: 0,
+        confidence: 0,
+        summary: 'Parsing service logs & telemetry spikes...',
+        details: '',
+        findings: [],
+        citations: [],
+      },
+      {
+        id: createId('step'),
+        sessionId,
+        stepOrder: 2,
+        stage: 'RUNBOOK_RETRIEVAL',
+        title: 'Runbook Retrieval',
+        status: 'pending',
+        latencyMs: 0,
+        confidence: 0,
+        summary: 'Queued: waiting for parsed error signatures...',
+        details: '',
+        findings: [],
+        citations: [],
+      },
+      {
+        id: createId('step'),
+        sessionId,
+        stepOrder: 3,
+        stage: 'ROOT_CAUSE_HYPOTHESIS',
+        title: 'Root Cause Hypothesis',
+        status: 'pending',
+        latencyMs: 0,
+        confidence: 0,
+        summary: 'Queued: correlating logs, deploy diff, and runbook...',
+        details: '',
+        findings: [],
+        citations: [],
+      },
+      {
+        id: createId('step'),
+        sessionId,
+        stepOrder: 4,
+        stage: 'VERIFICATION_CHECK',
+        title: 'Verification Check',
+        status: 'pending',
+        latencyMs: 0,
+        confidence: 0,
+        summary: 'Queued: isolating downstream vs. database signals...',
+        details: '',
+        findings: [],
+        citations: [],
+      },
+      {
+        id: createId('step'),
+        sessionId,
+        stepOrder: 5,
+        stage: 'ACTIONABLE_MITIGATION',
+        title: 'Actionable Mitigation Plan',
+        status: 'pending',
+        latencyMs: 0,
+        confidence: 0,
+        summary: 'Queued: preparing verified rollback & mitigation commands...',
+        details: '',
+        findings: [],
+        citations: [],
+      },
+    ];
+    setLiveSteps(stageSkeleton);
+    setLiveConfidence(0);
+
+    try {
+      const response = await fetch('/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          workspaceId: targetWorkspace.id,
+          workspaceName: targetWorkspace.name,
+          query,
+          documents: targetDocs.map((d) => ({
+            id: d.id,
+            title: d.title,
+            fileName: d.fileName,
+            fileType: d.fileType,
+            category: d.category,
+            content: d.content,
+          })),
+          history: existingMessages.map((m) => ({ role: m.role, content: m.content })),
+          preferLocalEngine: mode === 'local' && !health?.llmConfigured,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Analysis endpoint failed');
+      }
+
+      const result = (await response.json()) as AnalyzeIncidentResponse;
+      const finalizedSteps: TraceStep[] = result.traceSteps.map((s) => ({
+        ...s,
+        id: createId('step'),
+        sessionId,
+      }));
+
+      // Stream each reasoning stage sequentially (280–360ms per stage) with live confidence rollup
+      for (let i = 0; i < finalizedSteps.length; i++) {
+        await sleep(STREAM_DELAYS_MS[i] ?? 300);
+        const completedSlice = finalizedSteps.slice(0, i + 1);
+        const rollup =
+          completedSlice.reduce((sum, item) => sum + item.confidence, 0) / completedSlice.length;
+        setLiveConfidence(Number(rollup.toFixed(2)));
+
+        setLiveSteps(
+          finalizedSteps.map((step, idx) => {
+            if (idx <= i) return step;
+            if (idx === i + 1) {
+              return { ...stageSkeleton[idx], status: 'running' };
+            }
+            return stageSkeleton[idx];
+          })
+        );
+      }
+
+      setLiveLatencyMs(result.totalLatencyMs);
+      setLiveConfidence(result.overallConfidence);
+      setEngineUsed(result.engineUsed);
+
+      const assistantMsg: IncidentMessage = {
+        id: createId('msg'),
+        role: 'assistant',
+        content: result.answer,
+        timestamp: new Date().toISOString(),
+        citations: result.citations,
+        sessionId,
+      };
+
+      const completedSession: IncidentSession = {
+        ...optimisticSession,
+        title: currentActive ? currentActive.title : result.sessionTitle,
+        severity: result.severity,
+        summary: result.summary,
+        totalLatencyMs: result.totalLatencyMs,
+        overallConfidence: result.overallConfidence,
+        traceSteps: finalizedSteps,
+        messages: [...nextMessagesWithUser, assistantMsg],
+        updatedAt: assistantMsg.timestamp,
+      };
+
+      const persisted = await backend.saveSession(completedSession);
+      setSessions((prev) => prev.map((s) => (s.id === sessionId ? persisted : s)));
+      setActiveSessionId(persisted.id);
+
+      if (result.citations.length > 0) {
+        setSelectedCitationId(result.citations[0].id);
+      }
+    } catch (err) {
+      const errorMsg: IncidentMessage = {
+        id: createId('msg'),
+        role: 'assistant',
+        content: `Analysis failed: ${err instanceof Error ? err.message : 'Unknown error'}`,
+        timestamp: new Date().toISOString(),
+        citations: [],
+        sessionId,
+      };
+      setSessions((prev) =>
+        prev.map((s) =>
+          s.id === sessionId ? { ...s, messages: [...nextMessagesWithUser, errorMsg] } : s
+        )
+      );
+    } finally {
+      setIsAnalyzing(false);
+    }
+  }
+
+  async function handleRunDemoIncident() {
+    if (isAnalyzing) return;
+    setActiveSessionId(null);
+    setLiveSteps([]);
+
+    const hasDemoWs = workspaces.some((w) => w.id === DEMO_WORKSPACE_ID);
+    let targetWs = workspaces.find((w) => w.id === DEMO_WORKSPACE_ID) ?? DEMO_WORKSPACE;
+    let targetDocs = documents;
+
+    if (!hasDemoWs && mode === 'local') {
+      targetWs = DEMO_WORKSPACE;
+      setWorkspaces((prev) => [DEMO_WORKSPACE, ...prev]);
+    }
+
+    if (activeWorkspaceId !== targetWs.id) {
+      setActiveWorkspaceId(targetWs.id);
+      const loaded = await backend.listDocuments(targetWs.id);
+      targetDocs = loaded.length > 0 ? loaded : DEMO_DOCUMENTS;
+      setDocuments(targetDocs);
+    } else if (targetDocs.length === 0) {
+      targetDocs = DEMO_DOCUMENTS;
+      setDocuments(DEMO_DOCUMENTS);
+    }
+
+    await runIncidentAnalysis(DEMO_DEFAULT_QUERY, targetDocs, targetWs, true);
+  }
+
+  async function handleSendQuery(query: string) {
+    if (!activeWorkspace) return;
+    await runIncidentAnalysis(query, documents, activeWorkspace, false);
+  }
+
+  async function handleUpdateStatus(status: IncidentStatus) {
+    if (!activeSession) return;
+    setSessions((prev) =>
+      prev.map((s) => (s.id === activeSession.id ? { ...s, status } : s))
+    );
+    await backend.updateSessionStatus(activeSession.id, status);
+  }
+
+  if (isBootstrapping) {
+    return <DashboardSkeleton />;
+  }
+
+  return (
+    <div className="flex h-screen w-screen overflow-hidden bg-zinc-950 text-zinc-100">
+      <Sidebar
+        workspaces={workspaces}
+        activeWorkspaceId={activeWorkspaceId}
+        documents={documents}
+        sessions={sessions}
+        activeSessionId={activeSessionId}
+        isAnalyzing={isAnalyzing}
+        onSelectWorkspace={(id) => void handleSelectWorkspace(id)}
+        onCreateWorkspace={handleCreateWorkspace}
+        onRunDemoIncident={() => void handleRunDemoIncident()}
+        onUploadFiles={handleUploadFiles}
+        onDeleteDocument={handleDeleteDocument}
+        onSelectDocument={handleInspectDocument}
+        onSelectSession={(id) => {
+          setActiveSessionId(id);
+          setLiveSteps([]);
+        }}
+      />
+
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <TopBar
+          workspace={activeWorkspace}
+          mode={mode}
+          health={health}
+          user={user}
+          onToggleMode={(next) => void handleToggleMode(next)}
+          onOpenAuthModal={() => setAuthModalOpen(true)}
+          onSignOut={() => {
+            void backend.signOut().then(() => setUser(null));
+          }}
+        />
+
+        <main className="flex min-h-0 flex-1 overflow-hidden">
+          <IncidentChat
+            session={activeSession}
+            messages={activeMessages}
+            allCitations={allCitations}
+            selectedCitationId={selectedCitationId}
+            citationFocusSeq={citationFocusSeq}
+            isDrawerOpen={isDrawerOpen}
+            isAnalyzing={isAnalyzing}
+            documentCount={documents.length}
+            onSendQuery={handleSendQuery}
+            onUpdateStatus={handleUpdateStatus}
+            onOpenCitation={handleOpenCitation}
+            onToggleDrawer={() => setIsDrawerOpen((o) => !o)}
+            onExportPostMortem={() => {
+              if (activeSession) {
+                downloadPostMortemMarkdown(activeSession, activeWorkspace, allCitations);
+              }
+            }}
+            onRunDemo={() => void handleRunDemoIncident()}
+          />
+
+          <ReasoningTrace
+            steps={displayedSteps}
+            totalLatencyMs={liveLatencyMs || activeSession?.totalLatencyMs || 0}
+            liveElapsedMs={liveElapsedMs}
+            overallConfidence={liveConfidence || activeSession?.overallConfidence || 0}
+            engineUsed={engineUsed}
+            isAnalyzing={isAnalyzing}
+            onOpenCitation={handleOpenCitation}
+          />
+        </main>
+      </div>
+
+      <AuthGateModal
+        isOpen={authModalOpen}
+        amplifyConfigured={Boolean(health?.amplifyConfigured)}
+        awsService={getBackendService('aws')}
+        onClose={() => setAuthModalOpen(false)}
+        onAuthenticated={(signedInUser) => {
+          setUser(signedInUser);
+          setMode('aws');
+          void hydrateWorkspaceData('aws');
+        }}
+        onSwitchToLocal={() => {
+          setMode('local');
+          void hydrateWorkspaceData('local', DEMO_WORKSPACE_ID);
+        }}
+      />
+    </div>
+  );
+}

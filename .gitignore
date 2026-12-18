@@ -1,0 +1,25 @@
+# Dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# Next.js
+/.next/
+/out/
+/build
+next-env.d.ts
+
+# Environment & Secrets
+.env
+.env*.local
+
+# Amplify Gen 2 local outputs & artifacts
+.amplify/
+amplify_outputs.json
+amplifyconfiguration.json
+
+# Misc
+.DS_Store
+*.tsbuildinfo
+*.log
+.npm/
