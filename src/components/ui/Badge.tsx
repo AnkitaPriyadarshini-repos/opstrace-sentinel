@@ -13,18 +13,18 @@ interface BadgeProps {
 }
 
 const VARIANT_CLASSES: Record<NonNullable<BadgeProps['variant']>, string> = {
-  default: 'border-white/[0.08] bg-white/[0.03] text-zinc-300',
-  emerald: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300',
-  amber: 'border-amber-500/25 bg-amber-500/10 text-amber-300',
-  red: 'border-red-500/25 bg-red-500/10 text-red-300',
-  sky: 'border-sky-500/25 bg-sky-500/10 text-sky-300',
+  default: 'border-zinc-800 bg-[#0F0F12] text-zinc-400',
+  emerald: 'border-emerald-500/25 bg-emerald-500/[0.07] text-emerald-400',
+  amber: 'border-amber-500/25 bg-amber-500/[0.07] text-amber-400',
+  red: 'border-rose-500/25 bg-rose-500/[0.07] text-rose-400',
+  sky: 'border-zinc-700 bg-[#18181B] text-zinc-200',
 };
 
 export function Badge({ children, variant = 'default', className }: BadgeProps) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[11px] font-medium leading-none tracking-tight',
+        'inline-flex items-center gap-1 rounded-[4px] border px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase leading-none tracking-[0.08em] tabular-nums',
         VARIANT_CLASSES[variant],
         className
       )}
@@ -46,13 +46,13 @@ export function ConfidenceBadge({ score }: { score: number }) {
   const variant: BadgeProps['variant'] =
     score >= 0.75 ? 'emerald' : score >= 0.45 ? 'amber' : 'red';
   const barColor =
-    score >= 0.75 ? 'bg-emerald-400' : score >= 0.45 ? 'bg-amber-400' : 'bg-red-400';
+    score >= 0.75 ? 'bg-emerald-500' : score >= 0.45 ? 'bg-amber-500' : 'bg-rose-500';
 
   return (
     <Badge variant={variant} className="gap-1.5">
-      <span className="h-1.5 w-6 overflow-hidden rounded-full bg-zinc-800">
+      <span className="h-1 w-5 overflow-hidden rounded-[2px] bg-zinc-800">
         <span
-          className={cn('block h-full rounded-full', barColor)}
+          className={cn('block h-full', barColor)}
           style={{ width: `${Math.round(Math.max(0, Math.min(1, score)) * 100)}%` }}
         />
       </span>
@@ -65,7 +65,7 @@ export function SeverityBadge({ severity }: { severity: IncidentSeverity }) {
   const map: Record<IncidentSeverity, { label: string; variant: BadgeProps['variant'] }> = {
     sev1: { label: 'SEV-1', variant: 'red' },
     sev2: { label: 'SEV-2', variant: 'amber' },
-    sev3: { label: 'SEV-3', variant: 'sky' },
+    sev3: { label: 'SEV-3', variant: 'default' },
   };
   const cfg = map[severity];
   return <Badge variant={cfg.variant}>{cfg.label}</Badge>;
@@ -76,7 +76,7 @@ export function StepStatusBadge({ status }: { status: TraceStepStatus }) {
     pending: { label: 'PENDING', variant: 'default' },
     running: { label: 'RUNNING', variant: 'sky' },
     completed: { label: 'VERIFIED', variant: 'emerald' },
-    refuted: { label: 'REFUTED', variant: 'red' },
+    refuted: { label: 'REFUTED', variant: 'amber' },
     insufficient_evidence: { label: 'INSUFFICIENT', variant: 'amber' },
     failed: { label: 'FAILED', variant: 'red' },
   };
@@ -86,9 +86,9 @@ export function StepStatusBadge({ status }: { status: TraceStepStatus }) {
 
 export function VerdictBadge({ verdict }: { verdict: AnalysisVerdict }) {
   const map: Record<AnalysisVerdict, { label: string; variant: BadgeProps['variant'] }> = {
-    grounded: { label: 'Grounded', variant: 'emerald' },
-    refuted_alternative: { label: 'Alternative', variant: 'sky' },
-    insufficient_evidence: { label: 'Insufficient Evidence', variant: 'amber' },
+    grounded: { label: 'GROUNDED', variant: 'emerald' },
+    refuted_alternative: { label: 'ALTERNATIVE', variant: 'default' },
+    insufficient_evidence: { label: 'INSUFFICIENT', variant: 'amber' },
   };
   const cfg = map[verdict];
   return <Badge variant={cfg.variant}>{cfg.label}</Badge>;
@@ -96,9 +96,9 @@ export function VerdictBadge({ verdict }: { verdict: AnalysisVerdict }) {
 
 export function IncidentStatusBadge({ status }: { status: IncidentStatus }) {
   const map: Record<IncidentStatus, { label: string; variant: BadgeProps['variant'] }> = {
-    investigating: { label: 'Investigating', variant: 'amber' },
-    mitigated: { label: 'Mitigated', variant: 'sky' },
-    resolved: { label: 'Resolved', variant: 'emerald' },
+    investigating: { label: 'INVESTIGATING', variant: 'amber' },
+    mitigated: { label: 'MITIGATED', variant: 'default' },
+    resolved: { label: 'RESOLVED', variant: 'emerald' },
   };
   const cfg = map[status];
   return <Badge variant={cfg.variant}>{cfg.label}</Badge>;

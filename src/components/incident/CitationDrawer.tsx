@@ -63,25 +63,27 @@ export function CitationDrawer({
   }
 
   return (
-    <div className="flex max-h-[54%] min-h-[240px] flex-col border-t border-white/[0.07] bg-[#0B0D12]">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] px-3 py-2">
+    <div className="flex max-h-[54%] min-h-[240px] flex-col border-t border-zinc-800/80 bg-[#09090B]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80 px-3 py-2">
         <div className="flex items-center gap-2">
-          <BookOpen className="h-3.5 w-3.5 text-sky-400" />
-          <span className="text-xs font-semibold text-zinc-100">Cited Source Excerpts</span>
+          <BookOpen className="h-3.5 w-3.5 text-zinc-400" />
+          <span className="font-sans text-xs font-semibold text-zinc-100">
+            Cited Source Excerpts
+          </span>
           <Badge variant="default">{filtered.length}</Badge>
         </div>
 
         <div className="flex items-center gap-1.5">
-          <div className="flex items-center gap-0.5 rounded border border-zinc-800 bg-zinc-900/60 p-0.5">
+          <div className="flex items-center gap-0.5 rounded border border-zinc-800 bg-[#0F0F12] p-0.5">
             {(['all', 'log', 'runbook', 'telemetry', 'postmortem'] as const).map((cat) => (
               <button
                 key={cat}
                 type="button"
                 onClick={() => setFilterState({ seq: citationFocusSeq, category: cat })}
                 className={cn(
-                  'rounded px-1.5 py-0.5 font-mono text-[10px] capitalize transition-colors',
+                  'rounded-[3px] px-1.5 py-0.5 font-mono text-[10px] capitalize transition-colors duration-150',
                   activeFilter === cat
-                    ? 'bg-zinc-800 text-zinc-100'
+                    ? 'bg-[#18181B] text-zinc-100'
                     : 'text-zinc-500 hover:text-zinc-300'
                 )}
               >
@@ -92,7 +94,7 @@ export function CitationDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="rounded p-1 text-zinc-500 hover:bg-zinc-900 hover:text-zinc-200"
+            className="rounded p-1 text-zinc-500 transition-colors duration-150 hover:bg-[#18181B] hover:text-zinc-200"
             title="Close drawer"
           >
             <X className="h-3.5 w-3.5" />
@@ -122,10 +124,10 @@ export function CitationDrawer({
                 }}
                 onClick={() => onSelectCitation(citation.id)}
                 className={cn(
-                  'cursor-pointer rounded-md border transition-all',
+                  'cursor-pointer rounded-md border transition-colors duration-150',
                   isSelected
-                    ? 'border-sky-400/70 bg-[#151924] ring-1 ring-sky-400/40'
-                    : 'border-white/[0.07] bg-[#11141C] hover:border-white/[0.16] hover:bg-[#151924]'
+                    ? 'border-zinc-500 bg-[#18181B] ring-1 ring-zinc-600/40'
+                    : 'border-zinc-800 bg-[#0F0F12] hover:border-zinc-700 hover:bg-[#18181B]'
                 )}
               >
                 <div className="flex items-center justify-between gap-2 border-b border-zinc-800/80 px-3 py-1.5">
@@ -137,7 +139,7 @@ export function CitationDrawer({
                     <Badge variant="default">
                       L{citation.startLine}–L{citation.endLine}
                     </Badge>
-                    <Badge variant="sky">{citation.category}</Badge>
+                    <Badge variant="default">{citation.category}</Badge>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <Badge variant="emerald">
@@ -161,14 +163,14 @@ export function CitationDrawer({
                   </div>
                 </div>
 
-                <div className="border-b border-zinc-800/60 bg-zinc-950/60 px-3 py-1 font-mono text-[10px] text-zinc-400">
+                <div className="border-b border-zinc-800/60 bg-[#09090B]/70 px-3 py-1 font-mono text-[10px] text-zinc-400">
                   {citation.reason}
                 </div>
 
-                <div className="overflow-x-auto bg-zinc-950 px-3 py-2 font-mono text-[11px] leading-relaxed">
+                <div className="overflow-x-auto bg-[#09090B] px-3 py-2 font-mono text-[11px] leading-relaxed">
                   {lines.map((line, idx) => (
                     <div key={idx} className="flex gap-3">
-                      <span className="w-7 shrink-0 select-none text-right text-zinc-600">
+                      <span className="w-7 shrink-0 select-none text-right text-zinc-600 tabular-nums">
                         {citation.startLine + idx}
                       </span>
                       <span className="whitespace-pre text-zinc-300">{line}</span>

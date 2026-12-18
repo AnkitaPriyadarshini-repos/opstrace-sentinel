@@ -12,10 +12,14 @@
 html,
 body {
   height: 100%;
-  background-color: #0B0D12;
-  color: #f4f4f5;
+  background-color: #09090B;
+  color: #FAFAFA;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Crisp monochrome scrollbars */
@@ -29,10 +33,10 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #27272a;
+  background: #27272A;
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #3f3f46;
+  background: #3F3F46;
 }

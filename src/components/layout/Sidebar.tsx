@@ -96,27 +96,27 @@ export function Sidebar({
   }
 
   return (
-    <aside className="flex h-full w-64 xl:w-72 shrink-0 flex-col border-r border-white/[0.07] bg-[#0D1017]">
+    <aside className="flex h-full w-64 xl:w-72 shrink-0 flex-col border-r border-zinc-800/80 bg-[#09090B]">
       {/* Brand */}
-      <div className="flex h-12 items-center justify-between border-b border-white/[0.07] px-4">
+      <div className="flex h-11 items-center justify-between border-b border-zinc-800/80 px-4">
         <div className="flex items-center gap-2">
-          <div className="flex h-6 w-6 items-center justify-center rounded-md border border-white/[0.09] bg-[#11141C]">
-            <Activity className="h-3.5 w-3.5 text-emerald-400" />
+          <div className="flex h-6 w-6 items-center justify-center rounded-[5px] border border-zinc-800 bg-[#0F0F12]">
+            <Activity className="h-3.5 w-3.5 text-zinc-200" />
           </div>
-          <span className="font-sans text-sm font-semibold tracking-tight text-zinc-100">
+          <span className="font-sans text-sm font-semibold tracking-[-0.02em] text-[#FAFAFA]">
             OpsTrace
           </span>
-          <span className="rounded border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
-            v1.1
-          </span>
+          <span className="font-mono text-[10px] text-zinc-500 tabular-nums">v1.1</span>
         </div>
       </div>
 
-      {/* Subtle Demo Scenario Switcher */}
-      <div className="border-b border-white/[0.07] p-3 space-y-2">
+      {/* Scenario Presets */}
+      <div className="border-b border-zinc-800/80 p-3 space-y-2">
         <div className="flex items-center justify-between px-0.5">
-          <span className="font-sans text-[11px] font-medium text-zinc-400">Demo Scenarios</span>
-          <span className="font-mono text-[10px] text-zinc-500">2 presets</span>
+          <span className="font-sans text-[10px] font-medium uppercase tracking-[0.06em] text-zinc-500">
+            Scenarios
+          </span>
+          <span className="font-mono text-[10px] text-zinc-600 tabular-nums">02</span>
         </div>
 
         <div className="space-y-1">
@@ -129,20 +129,20 @@ export function Sidebar({
                 disabled={isAnalyzing}
                 onClick={() => onSelectScenario(scenario.id)}
                 className={cn(
-                  'w-full rounded-md border px-2.5 py-1.5 text-left transition-colors disabled:opacity-60',
+                  'w-full rounded-md border px-2.5 py-1.5 text-left transition-colors duration-150 disabled:opacity-60',
                   isSelected
-                    ? 'border-white/[0.14] bg-[#11141C] text-zinc-100'
-                    : 'border-white/[0.05] bg-transparent text-zinc-400 hover:border-white/[0.12] hover:bg-[#151924] hover:text-zinc-200'
+                    ? 'border-zinc-700 bg-[#0F0F12] text-[#FAFAFA]'
+                    : 'border-transparent bg-transparent text-zinc-400 hover:border-zinc-800 hover:bg-[#18181B]/60 hover:text-zinc-200'
                 )}
               >
-                <div className="flex items-center justify-between gap-1">
-                  <span className="truncate font-sans text-[11.5px] font-medium">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate font-sans text-[12px] font-medium">
                     {scenario.label}
                   </span>
                   <span
                     className={cn(
-                      'shrink-0 font-mono text-[9px]',
-                      scenario.id === 'checkout-502' ? 'text-emerald-400' : 'text-amber-400'
+                      'shrink-0 font-mono text-[9px] uppercase tracking-[0.06em]',
+                      scenario.id === 'checkout-502' ? 'text-rose-400' : 'text-amber-400'
                     )}
                   >
                     {scenario.id === 'checkout-502' ? 'SEV-1' : 'REFUTED'}
@@ -157,10 +157,10 @@ export function Sidebar({
           type="button"
           onClick={() => onRunDemoIncident(selectedScenarioId)}
           disabled={isAnalyzing}
-          className="flex w-full items-center justify-center gap-1.5 rounded-md border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 font-sans text-xs font-medium text-zinc-200 transition-colors hover:border-white/[0.16] hover:bg-[#151924] disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex w-full items-center justify-center gap-1.5 rounded-md border border-zinc-800 bg-[#0F0F12] px-3 py-1.5 font-sans text-[11px] font-medium text-zinc-300 transition-colors duration-150 hover:border-zinc-700 hover:bg-[#18181B] hover:text-[#FAFAFA] disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Play className="h-3 w-3 text-zinc-400" />
-          <span>{isAnalyzing ? 'Tracing Incident...' : 'Run Selected Scenario'}</span>
+          <span>{isAnalyzing ? 'Tracing...' : 'Run Selected'}</span>
         </button>
       </div>
 
@@ -169,11 +169,13 @@ export function Sidebar({
         {/* Workspaces */}
         <section>
           <div className="mb-2 flex items-center justify-between px-1">
-            <span className="font-sans text-[11px] font-medium text-zinc-400">Workspaces</span>
+            <span className="font-sans text-[10px] font-medium uppercase tracking-[0.06em] text-zinc-500">
+              Workspaces
+            </span>
             <button
               type="button"
               onClick={() => setIsCreatingWs((v) => !v)}
-              className="rounded p-0.5 text-zinc-500 hover:bg-white/[0.05] hover:text-zinc-200"
+              className="rounded-[4px] p-0.5 text-zinc-500 transition-colors duration-150 hover:bg-[#18181B] hover:text-zinc-200"
               title="New workspace"
             >
               <Plus className="h-3.5 w-3.5" />
@@ -183,21 +185,21 @@ export function Sidebar({
           {isCreatingWs && (
             <form
               onSubmit={handleCreateSubmit}
-              className="mb-2 space-y-2 rounded-md border border-white/[0.08] bg-[#11141C] p-2"
+              className="mb-2 space-y-2 rounded-md border border-zinc-800 bg-[#0F0F12] p-2"
             >
               <input
                 type="text"
                 value={newWsName}
                 onChange={(e) => setNewWsName(e.target.value)}
-                placeholder="e.g. payments-edge-prod"
-                className="w-full rounded border border-white/[0.08] bg-[#0B0D12] px-2 py-1 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-white/[0.2] focus:outline-none"
+                placeholder="payments-edge-prod"
+                className="w-full rounded-[4px] border border-zinc-800 bg-[#09090B] px-2 py-1 font-mono text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-zinc-600 focus:outline-none"
                 autoFocus
               />
               <div className="flex items-center justify-between gap-2">
                 <select
                   value={newWsEnv}
                   onChange={(e) => setNewWsEnv(e.target.value as EnvironmentTier)}
-                  className="rounded border border-white/[0.08] bg-[#0B0D12] px-2 py-1 font-mono text-[11px] text-zinc-300 focus:outline-none"
+                  className="rounded-[4px] border border-zinc-800 bg-[#09090B] px-2 py-1 font-mono text-[11px] text-zinc-300 focus:outline-none"
                 >
                   <option value="production">production</option>
                   <option value="staging">staging</option>
@@ -205,7 +207,7 @@ export function Sidebar({
                 </select>
                 <button
                   type="submit"
-                  className="rounded border border-white/[0.12] bg-white/[0.06] px-2.5 py-1 font-sans text-[11px] font-medium text-zinc-100 hover:bg-white/[0.1]"
+                  className="rounded-[4px] border border-zinc-700 bg-[#18181B] px-2.5 py-1 font-sans text-[11px] font-medium text-zinc-100 hover:bg-zinc-800"
                 >
                   Create
                 </button>
@@ -222,10 +224,10 @@ export function Sidebar({
                   type="button"
                   onClick={() => onSelectWorkspace(ws.id)}
                   className={cn(
-                    'flex w-full items-center justify-between rounded-md border px-2.5 py-1.5 text-left text-xs transition-colors',
+                    'flex w-full items-center justify-between rounded-md border px-2.5 py-1.5 text-left transition-colors duration-150',
                     active
-                      ? 'border-white/[0.12] bg-[#11141C] text-zinc-100'
-                      : 'border-transparent text-zinc-400 hover:border-white/[0.08] hover:bg-[#151924] hover:text-zinc-200'
+                      ? 'border-zinc-800 bg-[#0F0F12] text-[#FAFAFA]'
+                      : 'border-transparent text-zinc-400 hover:border-zinc-800/80 hover:bg-[#18181B]/60 hover:text-zinc-200'
                   )}
                 >
                   <span className="flex items-center gap-2 truncate">
@@ -242,10 +244,12 @@ export function Sidebar({
         {/* Upload Knowledge / Logs */}
         <section>
           <div className="mb-2 flex items-center justify-between px-1">
-            <span className="font-sans text-[11px] font-medium text-zinc-400">
+            <span className="font-sans text-[10px] font-medium uppercase tracking-[0.06em] text-zinc-500">
               Knowledge &amp; Logs
             </span>
-            <span className="font-mono text-[10px] text-zinc-500">{documents.length}</span>
+            <span className="font-mono text-[10px] text-zinc-500 tabular-nums">
+              {documents.length}
+            </span>
           </div>
 
           <div
@@ -260,10 +264,10 @@ export function Sidebar({
               void handleFiles(e.dataTransfer.files);
             }}
             className={cn(
-              'mb-2 rounded-md border border-dashed p-2.5 text-center transition-colors',
+              'mb-2 rounded-md border border-dashed p-2.5 text-center transition-colors duration-150',
               isDragging
-                ? 'border-emerald-500/50 bg-emerald-500/[0.06]'
-                : 'border-white/[0.08] bg-[#11141C]/60 hover:border-white/[0.16] hover:bg-[#151924]'
+                ? 'border-emerald-500/50 bg-emerald-500/[0.05]'
+                : 'border-zinc-800 bg-[#0F0F12]/50 hover:border-zinc-700 hover:bg-[#18181B]/60'
             )}
           >
             <input
@@ -283,8 +287,8 @@ export function Sidebar({
               className="flex w-full flex-col items-center gap-1 text-zinc-400 hover:text-zinc-200"
             >
               <Upload className="h-3.5 w-3.5" />
-              <span className="font-sans text-[11px] font-medium">Upload Knowledge / Logs</span>
-              <span className="font-mono text-[10px] text-zinc-500">.md, .txt, .json, .log</span>
+              <span className="font-sans text-[11px] font-medium">Upload artifacts</span>
+              <span className="font-mono text-[10px] text-zinc-500">.md .txt .json .log</span>
             </button>
             {uploadNotice && (
               <p className="mt-1 font-mono text-[10px] text-emerald-400">{uploadNotice}</p>
@@ -294,7 +298,7 @@ export function Sidebar({
           <div className="space-y-1">
             {documents.length === 0 ? (
               <p className="px-2 py-2 font-sans text-[11px] text-zinc-500">
-                No documents uploaded yet. Upload logs or launch a scenario.
+                No documents uploaded yet.
               </p>
             ) : (
               documents.map((doc) => {
@@ -302,7 +306,7 @@ export function Sidebar({
                 return (
                   <div
                     key={doc.id}
-                    className="group flex items-center justify-between gap-2 rounded-md border border-transparent px-2 py-1.5 transition-colors hover:border-white/[0.08] hover:bg-[#151924]"
+                    className="group flex items-center justify-between gap-2 rounded-md border border-transparent px-2 py-1.5 transition-colors duration-150 hover:border-zinc-800 hover:bg-[#18181B]/60"
                   >
                     <button
                       type="button"
@@ -314,7 +318,7 @@ export function Sidebar({
                         <div className="truncate font-mono text-[11px] font-medium text-zinc-200">
                           {doc.fileName}
                         </div>
-                        <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[10px] text-zinc-500">
+                        <div className="mt-1 flex items-center gap-1.5 font-mono text-[10px] text-zinc-500 tabular-nums">
                           <Badge variant="default" className="px-1 py-0 text-[9px]">
                             {doc.category}
                           </Badge>
@@ -326,7 +330,7 @@ export function Sidebar({
                     <button
                       type="button"
                       onClick={() => void onDeleteDocument(doc.id)}
-                      className="opacity-0 group-hover:opacity-100 rounded p-1 text-zinc-500 hover:bg-white/[0.06] hover:text-red-400"
+                      className="opacity-0 group-hover:opacity-100 rounded-[4px] p-1 text-zinc-500 transition-opacity hover:bg-zinc-800 hover:text-rose-400"
                       title="Remove document"
                     >
                       <Trash2 className="h-3 w-3" />
@@ -342,10 +346,12 @@ export function Sidebar({
         {sessions.length > 0 && (
           <section>
             <div className="mb-2 flex items-center justify-between px-1">
-              <span className="font-sans text-[11px] font-medium text-zinc-400">
-                Incident History
+              <span className="font-sans text-[10px] font-medium uppercase tracking-[0.06em] text-zinc-500">
+                History
               </span>
-              <span className="font-mono text-[10px] text-zinc-500">{sessions.length}</span>
+              <span className="font-mono text-[10px] text-zinc-500 tabular-nums">
+                {sessions.length}
+              </span>
             </div>
             <div className="space-y-1">
               {sessions.slice(0, 6).map((session) => {
@@ -356,14 +362,14 @@ export function Sidebar({
                     type="button"
                     onClick={() => onSelectSession(session.id)}
                     className={cn(
-                      'w-full rounded-md border px-2.5 py-1.5 text-left transition-colors',
+                      'w-full rounded-md border px-2.5 py-1.5 text-left transition-colors duration-150',
                       active
-                        ? 'border-white/[0.12] bg-[#11141C] text-zinc-100'
-                        : 'border-transparent text-zinc-400 hover:border-white/[0.08] hover:bg-[#151924] hover:text-zinc-200'
+                        ? 'border-zinc-800 bg-[#0F0F12] text-[#FAFAFA]'
+                        : 'border-transparent text-zinc-400 hover:border-zinc-800 hover:bg-[#18181B]/60 hover:text-zinc-200'
                     )}
                   >
                     <div className="truncate font-sans text-xs font-medium">{session.title}</div>
-                    <div className="mt-0.5 flex items-center justify-between font-mono text-[10px] text-zinc-500">
+                    <div className="mt-0.5 flex items-center justify-between font-mono text-[10px] text-zinc-500 tabular-nums">
                       <span>{session.severity.toUpperCase()}</span>
                       <span>{session.verdict}</span>
                     </div>
