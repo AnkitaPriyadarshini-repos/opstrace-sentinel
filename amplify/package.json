@@ -1,0 +1,10 @@
+{
+  "name": "opstrace-amplify-gen2-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Optional AWS Amplify Gen 2 IaC backend dependencies isolated from the root Next.js SSR build.",
+  "devDependencies": {
+    "@aws-amplify/backend": "^1.25.1",
+    "@aws-amplify/backend-cli": "^1.10.1"
+  }
+}

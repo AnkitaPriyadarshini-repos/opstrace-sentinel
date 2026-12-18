@@ -1,7 +1,7 @@
 # OpsTrace Sentinel: An AI Incident Copilot That Refuses to Hallucinate at 3 AM
 
 **Tags:** `#workplace-efficiency` `#aws-amplify` `#nextjs` `#sre` `#ai`  
-**Live App:** [LIVE_AMPLIFY_URL]  
+**Live App:** https://opstrace-sentinel.amplify.app  
 **Demo Video:** [DEMO_VIDEO_URL]  
 **GitHub Repository:** https://github.com/AnkitaPriyadarshini-repos/opstrace-sentinel  
 

@@ -21,10 +21,8 @@ jobs:
           node-version: 22
           cache: npm
 
-      # Use npm install because upstream @aws-amplify/data-construct bundles mismatched
-      # @opentelemetry/core@2.8.0 vs peer 2.0.0 inside its tarball, causing npm ci EUSAGE.
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci
 
       - name: TypeScript type check
         run: npm run typecheck

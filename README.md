@@ -46,12 +46,12 @@ npm run build       # Production Next.js App Router SSR build
 
 ## Deploy / Live Demo
 
-> **Live Demo URL:** `https://main.<app-id>.amplifyapp.com` _(paste your live AWS Amplify Hosting URL here once deployed)_
+> **Live Demo URL:** https://opstrace-sentinel.amplify.app
 
 Deploy in 3 clicks via [AWS Amplify Console](https://console.aws.amazon.com/amplify/home):
 1. Open **AWS Amplify Console** → **Deploy an app** → **GitHub** and select `AnkitaPriyadarshini-repos/opstrace-sentinel` (`main`).
-2. Keep the auto-detected `amplify.yml` SSR build settings (attach or create an Amplify Service Role if deploying the Gen 2 backend).
-3. Click **Save and deploy** — Amplify provisions Auth/Data/S3 (`ampx pipeline-deploy`), builds `.next`, and publishes `https://main.<app-id>.amplifyapp.com`.
+2. Keep the auto-detected `amplify.yml` SSR build settings (`npm ci` + `npm run build` with `.next/**/*` artifacts).
+3. Click **Save and deploy** — Amplify builds `.next` and serves the SSR Next.js App Router app at `https://opstrace-sentinel.amplify.app`.
 
 ---
 

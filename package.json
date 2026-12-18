@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@aws-amplify/data-schema": "^1.26.3",
     "aws-amplify": "^6.22.3",
     "lucide-react": "^1.94.0",
     "next": "^16.5.3",
@@ -18,8 +19,6 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@aws-amplify/backend": "^1.25.1",
-    "@aws-amplify/backend-cli": "^1.10.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",

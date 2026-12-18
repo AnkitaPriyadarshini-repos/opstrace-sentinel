@@ -1,6 +1,6 @@
 # OpsTrace Sentinel — Demo Video Script (2:40)
 
-**Target URL:** `[LIVE_AMPLIFY_URL]` (or `http://localhost:3000` fallback)  
+**Target URL:** `https://opstrace-sentinel.amplify.app` (or `http://localhost:3000` fallback)  
 **Viewport:** `1440×900` desktop dark mode · **Total Runtime:** `2:40`
 
 ---
