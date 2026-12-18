@@ -706,6 +706,7 @@ export default function OpsTraceDashboard() {
 
         <main className="flex min-h-0 flex-1 overflow-hidden">
           <IncidentChat
+            workspace={activeWorkspace}
             session={activeSession}
             messages={activeMessages}
             allCitations={allCitations}
@@ -714,6 +715,7 @@ export default function OpsTraceDashboard() {
             isDrawerOpen={isDrawerOpen}
             isAnalyzing={isAnalyzing}
             documentCount={documents.length}
+            totalLines={documents.reduce((acc, doc) => acc + doc.lineCount, 0)}
             followupPrompts={activeFollowupPrompts}
             onSendQuery={handleSendQuery}
             onUpdateStatus={handleUpdateStatus}
@@ -724,7 +726,7 @@ export default function OpsTraceDashboard() {
                 downloadPostMortemMarkdown(activeSession, activeWorkspace, allCitations);
               }
             }}
-            onRunDemo={() => void handleRunDemoIncident(selectedScenarioId)}
+            onLaunchScenario={(id) => void handleRunDemoIncident(id)}
           />
 
           <ReasoningTrace

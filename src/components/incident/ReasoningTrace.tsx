@@ -51,13 +51,13 @@ interface ReasoningTraceProps {
 
 const STAGE_META: Record<
   TraceStage,
-  { tag: string; icon: React.ComponentType<{ className?: string }> }
+  { tag: string; shortTag: string; icon: React.ComponentType<{ className?: string }> }
 > = {
-  LOG_PARSING: { tag: 'Log Parsing', icon: FileSearch },
-  RUNBOOK_RETRIEVAL: { tag: 'Runbook Retrieval', icon: BookMarked },
-  ROOT_CAUSE_HYPOTHESIS: { tag: 'Root Cause Hypothesis', icon: GitBranch },
-  VERIFICATION_CHECK: { tag: 'Verification Check', icon: ShieldCheck },
-  ACTIONABLE_MITIGATION: { tag: 'Actionable Mitigation Plan', icon: Wrench },
+  LOG_PARSING: { tag: 'Log Parsing', shortTag: 'Parse', icon: FileSearch },
+  RUNBOOK_RETRIEVAL: { tag: 'Runbook Retrieval', shortTag: 'Retrieve', icon: BookMarked },
+  ROOT_CAUSE_HYPOTHESIS: { tag: 'Root Cause Hypothesis', shortTag: 'Hypothesize', icon: GitBranch },
+  VERIFICATION_CHECK: { tag: 'Verification Check', shortTag: 'Verify', icon: ShieldCheck },
+  ACTIONABLE_MITIGATION: { tag: 'Actionable Mitigation Plan', shortTag: 'Mitigate', icon: Wrench },
 };
 
 const EMPTY_STAGES: TraceStage[] = [
@@ -150,7 +150,7 @@ export function ReasoningTrace({
 
       {/* Pipeline Bar */}
       <div className="border-b border-zinc-800 bg-zinc-900/30 px-3 py-2 xl:px-4">
-        <div className="flex items-center gap-1 font-mono text-[10px] text-zinc-500 overflow-x-auto">
+        <div className="flex items-center justify-between gap-1 font-mono text-[10px] text-zinc-500">
           {EMPTY_STAGES.map((stage, idx) => {
             const matched = steps.find((s) => s.stage === stage);
             const active = matched?.status === 'running';
@@ -159,10 +159,10 @@ export function ReasoningTrace({
             const insufficient = matched?.status === 'insufficient_evidence';
 
             return (
-              <div key={stage} className="flex items-center gap-1 shrink-0">
+              <div key={stage} className="flex items-center gap-1">
                 <span
                   className={cn(
-                    'rounded border px-1.5 py-0.5 transition-colors',
+                    'rounded border px-1.5 py-0.5 whitespace-nowrap transition-colors',
                     done
                       ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
                       : refuted
@@ -174,7 +174,7 @@ export function ReasoningTrace({
                             : 'border-zinc-800 bg-zinc-900 text-zinc-500'
                   )}
                 >
-                  {STAGE_META[stage].tag}
+                  {STAGE_META[stage].shortTag}
                 </span>
                 {idx < EMPTY_STAGES.length - 1 && <span className="text-zinc-700">→</span>}
               </div>

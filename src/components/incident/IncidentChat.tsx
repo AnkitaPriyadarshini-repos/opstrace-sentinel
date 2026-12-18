@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowUp,
   BookOpen,
   Bot,
@@ -9,7 +10,8 @@ import {
   Copy,
   Download,
   FileSearch,
-  Sparkles,
+  Play,
+  ShieldCheck,
   User,
 } from 'lucide-react';
 import {
@@ -17,16 +19,20 @@ import {
   SeverityBadge,
   VerdictBadge,
 } from '@/components/ui/Badge';
+import { DemoScenarioId } from '@/data/demoIncident';
 import { cn, formatTimeShort } from '@/lib/utils';
 import {
   CitationExcerpt,
   IncidentMessage,
   IncidentSession,
   IncidentStatus,
+  Workspace,
 } from '@/types/opstrace';
 import { CitationDrawer } from './CitationDrawer';
+import { TelemetrySparkline } from './TelemetrySparkline';
 
 interface IncidentChatProps {
+  workspace: Workspace | null;
   session: IncidentSession | null;
   messages: IncidentMessage[];
   allCitations: CitationExcerpt[];
@@ -35,13 +41,14 @@ interface IncidentChatProps {
   isDrawerOpen: boolean;
   isAnalyzing: boolean;
   documentCount: number;
+  totalLines: number;
   followupPrompts: string[];
   onSendQuery: (query: string) => Promise<void>;
   onUpdateStatus: (status: IncidentStatus) => Promise<void>;
   onOpenCitation: (citationId: string) => void;
   onToggleDrawer: () => void;
   onExportPostMortem: () => void;
-  onRunDemo: () => void;
+  onLaunchScenario: (scenarioId: DemoScenarioId) => void;
 }
 
 function CodeBlock({ code }: { code: string }) {
@@ -152,6 +159,7 @@ function MarkdownLite({ content }: { content: string }) {
 }
 
 export function IncidentChat({
+  workspace,
   session,
   messages,
   allCitations,
@@ -160,13 +168,14 @@ export function IncidentChat({
   isDrawerOpen,
   isAnalyzing,
   documentCount,
+  totalLines,
   followupPrompts,
   onSendQuery,
   onUpdateStatus,
   onOpenCitation,
   onToggleDrawer,
   onExportPostMortem,
-  onRunDemo,
+  onLaunchScenario,
 }: IncidentChatProps) {
   const [input, setInput] = useState('');
   const formRef = useRef<HTMLFormElement | null>(null);
@@ -241,51 +250,85 @@ export function IncidentChat({
       {/* Chat Messages */}
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
         {messages.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center text-center px-6">
-            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900">
-              <Sparkles className="h-4 w-4 text-emerald-400" />
-            </div>
-            <h2 className="text-sm font-semibold text-zinc-100">
-              Ready to investigate incidents across {documentCount} workspace artifact
-              {documentCount === 1 ? '' : 's'}
-            </h2>
-            <p className="mt-1.5 max-w-md text-xs leading-relaxed text-zinc-400">
-              {documentCount > 0 ? (
-                <>
-                  Ask a question about error logs, latency regressions, or runbooks — or click{' '}
-                  <strong className="font-medium text-zinc-200">Run Live Demo Incident</strong> in
-                  the sidebar to run the selected scenario.
-                </>
-              ) : (
-                <>
-                  Upload <code>.md</code>, <code>.txt</code>, <code>.json</code>, or{' '}
-                  <code>.log</code> files in the left sidebar, or launch a built-in{' '}
-                  <strong className="font-medium text-zinc-200">Live Demo Incident</strong>.
-                </>
-              )}
-            </p>
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-              <button
-                type="button"
-                onClick={onRunDemo}
-                className="rounded-md border border-emerald-500/35 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-300 hover:bg-emerald-500/20"
-              >
-                Run Live Demo Incident
-              </button>
-              {followupPrompts[0] && documentCount > 0 && (
+          <div className="flex h-full flex-col items-center justify-center px-2 py-4">
+            <div className="w-full max-w-2xl space-y-4">
+              {/* Live Workspace Status Strip */}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-zinc-800 bg-zinc-900/50 px-3 py-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="default" className="text-zinc-200">
+                    {workspace?.name ?? 'checkout-core-prod'}
+                  </Badge>
+                  <span className="font-mono text-[11px] text-zinc-400">
+                    {documentCount} artifact{documentCount === 1 ? '' : 's'} · {totalLines} indexed
+                    lines
+                  </span>
+                </div>
+                <Badge variant="emerald" className="gap-1">
+                  <ShieldCheck className="h-3 w-3" />
+                  <span>Fail-Closed Validator: ACTIVE</span>
+                </Badge>
+              </div>
+
+              {/* Two Side-by-Side Scenario Launch Cards */}
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 <button
                   type="button"
-                  onClick={() => void onSendQuery(followupPrompts[0])}
-                  className="rounded-md border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs text-zinc-300 hover:border-zinc-700"
+                  disabled={isAnalyzing}
+                  onClick={() => onLaunchScenario('checkout-502')}
+                  className="group flex flex-col justify-between rounded-lg border border-zinc-800 bg-zinc-900/40 p-3.5 text-left transition-colors hover:border-emerald-500/45 hover:bg-zinc-900/80 disabled:opacity-50"
                 >
-                  {followupPrompts[0]}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-zinc-100 group-hover:text-emerald-300">
+                        Checkout 502 &amp; PgBouncer
+                      </span>
+                      <Badge variant="emerald">SEV-1</Badge>
+                    </div>
+                    <p className="text-[11px] leading-relaxed text-zinc-400">
+                      Grounded rollout regression correlating logs, runbook &amp; telemetry (98%
+                      confidence).
+                    </p>
+                  </div>
+                  <div className="mt-3 flex items-center gap-1.5 font-mono text-[10px] text-emerald-400">
+                    <Play className="h-3 w-3 fill-current" />
+                    <span>Launch grounded trace</span>
+                  </div>
                 </button>
-              )}
+
+                <button
+                  type="button"
+                  disabled={isAnalyzing}
+                  onClick={() => onLaunchScenario('auth-timeout-ambiguous')}
+                  className="group flex flex-col justify-between rounded-lg border border-zinc-800 bg-zinc-900/40 p-3.5 text-left transition-colors hover:border-amber-500/45 hover:bg-zinc-900/80 disabled:opacity-50"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-zinc-100 group-hover:text-amber-300">
+                        Auth 504 · Refuted Hypothesis
+                      </span>
+                      <Badge variant="amber">INSUFFICIENT</Badge>
+                    </div>
+                    <p className="text-[11px] leading-relaxed text-zinc-400">
+                      Disproves DB/Redis exhaustion &amp; halts honestly when logs are missing (33%
+                      cap).
+                    </p>
+                  </div>
+                  <div className="mt-3 flex items-center gap-1.5 font-mono text-[10px] text-amber-400">
+                    <AlertTriangle className="h-3 w-3" />
+                    <span>Launch refutation trace</span>
+                  </div>
+                </button>
+              </div>
+
+              <p className="text-center font-mono text-[11px] text-zinc-500">
+                Includes live interactive Audit Proof to test fail-closed citation rejection.
+              </p>
             </div>
           </div>
         ) : (
-          messages.map((msg) => {
+          messages.map((msg, msgIdx) => {
             const isUser = msg.role === 'user';
+            const isLatestAssistant = !isUser && msgIdx === messages.length - 1;
             return (
               <div
                 key={msg.id}
@@ -322,6 +365,9 @@ export function IncidentChat({
                 ) : (
                   <>
                     <MarkdownLite content={msg.content} />
+                    {isLatestAssistant && session && !isAnalyzing && (
+                      <TelemetrySparkline session={session} />
+                    )}
                     {msg.citations.length > 0 && (
                       <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-zinc-800/80 pt-2.5">
                         <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
