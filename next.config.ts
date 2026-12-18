@@ -7,6 +7,9 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
+  outputFileTracingIncludes: {
+    '/api/health': ['./amplify_outputs.json'],
+  },
   turbopack: {
     root: path.resolve(__dirname),
   },

@@ -216,7 +216,12 @@ export default function OpsTraceDashboard() {
           const data = (await res.json()) as RuntimeHealth;
           if (!cancelled) {
             setHealth(data);
-            detectedMode = data.recommendedMode;
+            if (data.recommendedMode === 'aws') {
+              const existingAwsUser = await getBackendService('aws').getCurrentUser();
+              detectedMode = existingAwsUser ? 'aws' : 'local';
+            } else {
+              detectedMode = 'local';
+            }
           }
         }
       } catch {
