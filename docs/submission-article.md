@@ -1,120 +1,99 @@
-# OpsTrace Sentinel: Building an AI Incident Copilot That Refuses to Guess at 3 AM
+# OpsTrace Sentinel: An AI Incident Copilot That Refuses to Guess at 3 AM
 
-**Tags:** `#workplace-efficiency` `#aws-amplify` `#nextjs` `#typescript` `#sre`  
-**Live App:** https://opstrace-sentinel.amplify.app  
+*Verify every root-cause claim against exact log lines, expose the confidence math, and halt honestly when evidence is missing.*
+
+**Live Demo:** https://opstrace-sentinel.amplify.app  
+**GitHub Repo:** https://github.com/AnkitaPriyadarshini-repos/opstrace-sentinel  
 **Demo Video:** [DEMO_VIDEO_URL]  
-**GitHub Repository:** https://github.com/AnkitaPriyadarshini-repos/opstrace-sentinel  
-
-> *"During a SEV-1 outage, an AI that confidently invents a log line is worse than `grep`. OpsTrace Sentinel forces every claim to prove itself against real line numbers—or stop at `insufficient_evidence`."*
+**Tags:** `#workplace-efficiency` `#aws-amplify` `#nextjs` `#sre`  
 
 ---
 
-## Why I Built This: The 3 AM Reflex
+## The 3 AM Problem
 
-It is 3:02 AM when Maya Patel, an on-call Site Reliability Engineer, gets paged for a `sev2` outage on `auth-edge-prod`: 19.2% of `/oauth/token` requests are failing with `504 Gateway Timeout`. Half-asleep and juggling four terminal tabs, she spots a warning mentioning `auth-db-pool`. Every experienced SRE knows the most dangerous reflex in incident response: blindly restarting the database pool or rolling back a healthy service on a hunch.
+It is 3:02 AM when Maya’s phone buzzes. Customers cannot sign in, and half-asleep in front of four terminal windows, she sees a database pool warning near the top of the logs. Every on-call engineer knows the temptation in that moment: restart the database pool, roll back something quickly, and pray the alert clears.
 
-When teams paste logs into a generic AI chat box, that reflex gets **amplified**. Standard LLM wrappers love to sound authoritative—fabricating plausible line numbers, overlooking healthy baseline telemetry, and spitting out high-risk restart commands with 95% fake confidence.
+Asking a standard AI chat box only makes that gamble feel safer. Paste a messy log snippet and the model will sound completely certain, invent a line number that does not exist, and tell you to restart a healthy component. At 3 AM, **confident guesswork is worse than `grep`**.
 
-I built **OpsTrace Sentinel** for the AWS Builder Center *Amplify Your Ideas* challenge (`#workplace-efficiency`) to flip that model on its head: **an AI incident copilot that treats unverified claims as a build failure.**
-
----
-
-## A Quick Tour of OpsTrace Sentinel
-
-> `[SCREENSHOT 1: Landing view at https://opstrace-sentinel.amplify.app showing the Live Workspace Status Strip ("Fail-Closed Validator: ACTIVE") and the two Scenario Launch Cards]`
-
-When you open **[https://opstrace-sentinel.amplify.app](https://opstrace-sentinel.amplify.app)**, there is no empty marketing fluff—you land directly in an interactive SRE triage workbench with two built-in scenarios and drag-and-drop support for `.md`, `.txt`, `.json`, and `.log` files.
-
-### 1. Grounded Triage: `Checkout 502 & PgBouncer` (`SEV-1`)
-
-> `[SCREENSHOT 2: Completed checkout-502 run showing the 5-stage Reasoning Trace, inline 502 Error Rate sparkline with "v2.18.4 deploy" marker, and Cited Source Excerpts drawer]`
-
-Clicking **Checkout 502 & PgBouncer** streams a 5-stage **Reasoning Trace** (`Parse → Retrieve → Hypothesize → Verify → Mitigate`) in real time:
-- **Inline Telemetry Sparkline**: An inline SVG chart plots the sharp `502 Error Rate` surge (`0.0% → 28.4%`) right after the `v2.18.4 deploy` marker.
-- **Click-to-Highlight Multi-Source Citations**: Clicking any citation chip opens the **Cited Source Excerpts** drawer, clears conflicting category filters, highlights the exact excerpt card, and scrolls straight to lines in `checkout-ingress-502.log`, `runbook-checkout-502-latency.md`, or `telemetry-snapshot.json`.
-- **Transparent Confidence Math (`98%`)**: Instead of an arbitrary percentage, clicking **Formula** reveals the exact calculation: `0.40 diversity (3/3 types) + 0.30 citations (7/5) + 0.30 verification - 0.00 penalty = 98%`.
-
-### 2. Epistemic Restraint: `Auth 504 · Refuted Hypothesis` + Live Audit Proof
-
-> `[SCREENSHOT 3: auth-timeout-ambiguous showing flat green DB Pool (24%) and Redis (1.8ms) sparklines, REFUTED/INSUFFICIENT trace cards, and the "1 citation rejected — fail-closed" Audit Proof banner]`
-
-The second scenario tests what happens when intuition is **wrong**:
-- Logs show `504 JWKSFetchTimeout` alongside `auth-db-pool` at `24%` utilization (`4ms` wait) and `redis-session-cache` at `1.8ms` p99—shown visually as flat emerald baselines beneath the `85%` saturation threshold.
-- Stage 3 flips to **`REFUTED`**, disproving both DB and Redis bottlenecks.
-- Stages 4 & 5 halt at **`INSUFFICIENT`**, capping confidence at **`33%`** and listing the exact missing evidence (`vpc-flow-logs`, `coredns-metrics`, `idp-jwks-server-logs`) instead of guessing a restart.
-- Clicking **Audit Proof: Inject Bad Citation** in the Reasoning Trace bar injects a synthetic out-of-bounds line-`999` citation into a copy of the result and runs the live validator—immediately flagging `1 citation rejected — fail-closed`.
-
-### 3. One-Click Correction of Errors (COE) Export
-Clicking **Export COE (.md)** downloads a structured Correction of Errors report containing Impact, Root Cause (or `Status: Insufficient Evidence`), Trace Timeline, Verified Line-Range Citations, Refuted Hypotheses, and a Five Whys Action Items table.
+I built **OpsTrace Sentinel** so an on-call engineer never has to trust an unverified AI answer. Every claim must link to an exact line range in real workspace files—or the system refuses to guess.
 
 ---
 
-## Under the Hood: Architecture & Real Code
+## Live Walkthrough
+
+### 1. Zero-Clutter Triage Landing View
+
+![OpsTrace Sentinel landing screen showing the Live Workspace Status Strip with Fail-Closed Validator ACTIVE and the two Scenario Launch Cards](PASTE_SCREENSHOT_1_URL)
+
+Opening **[https://opstrace-sentinel.amplify.app](https://opstrace-sentinel.amplify.app)** drops you straight into the workbench. At the top sits the **Live Workspace Status Strip** (`checkout-core-prod`, `4 artifacts`, `123 indexed lines`, and `Fail-Closed Validator: ACTIVE`), paired with two one-click **Scenario Launch Cards** and drag-and-drop upload for `.md`, `.txt`, `.json`, and `.log` files.
+
+### 2. Grounded `checkout-502` (`0.98` Confidence + `v2.18.4` Sparkline)
+
+![Checkout 502 completed run showing 5-stage trace, inline 502 Error Rate sparkline with v2.18.4 deploy marker, Cited Source Excerpts drawer, and 98% confidence](PASTE_SCREENSHOT_2_URL)
+
+Clicking **Checkout 502 & PgBouncer** streams a 5-stage **Reasoning Trace** (`Parse → Retrieve → Hypothesize → Verify → Mitigate`) with a live stopwatch. Inside the response card, an inline SVG sparkline shows `502 Error Rate` jumping from `0.0%` to `28.4%` immediately after the vertical dashed `v2.18.4 deploy` marker.
+
+Clicking any citation chip opens the **Cited Source Excerpts** drawer, clears conflicting category filters, highlights the matching excerpt, and scrolls it into view. Clicking **Formula** reveals why confidence is **`0.98`** (`98%`): `0.40 diversity (3/3 types) + 0.30 citations (7/5) + 0.30 verification - 0.00 penalty`.
+
+### 3. Hypothesis Refutation: `auth-timeout-ambiguous` (`0.33` Cap + Flat Baselines)
+
+![Auth 504 scenario showing flat emerald DB Pool 24% and Redis 1.8ms baselines, REFUTED and INSUFFICIENT badges, and 33% capped confidence](PASTE_SCREENSHOT_3_URL)
+
+Switching to **Auth 504 · Refuted Hypothesis** shows OpsTrace saying *"no"* to a false lead. Even though `token-service` is throwing `504` timeouts, the inline sparkline plots flat emerald baselines—**`DB Pool: 24%`** and **`Redis: 1.8ms`**—well below the `85%` saturation threshold.
+
+Stage 3 flips to **`REFUTED`**, disproving both database and Redis saturation. Stages 4 and 5 stop at **`INSUFFICIENT`**, capping confidence at **`0.33`** (`33%`) and listing the exact missing logs (`vpc-flow-logs`, `coredns-metrics`, `idp-jwks-server-logs`) instead of prescribing a blind restart.
+
+### 4. Interactive Audit Proof: Catching a Bad Citation Live
+
+![Audit Proof banner showing 1 citation rejected — fail-closed for synthetic line 999](PASTE_SCREENSHOT_4_URL)
+
+Clicking **Audit Proof: Inject Bad Citation** in the Reasoning Trace bar injects a synthetic line-`999` citation into a copy of the active result and runs `src/lib/engine/validator.ts` live—immediately displaying `1 citation rejected — fail-closed` with the exact out-of-bounds reason. If zero valid citations survive validation, OpsTrace forces `insufficient_evidence`.
+
+### 5. One-Click COE Markdown Export
+
+![Exported Correction of Errors Markdown report preview showing Incident Summary, Refuted Hypotheses, and Five Whys](PASTE_SCREENSHOT_5_URL)
+
+Clicking **Export COE (.md)** downloads a structured Correction of Errors report (`Status: Insufficient Evidence` or Root Cause, Trace Timeline, Verified Citations, Refuted Hypotheses, and a Five Whys Action Items table):
+
+```markdown
+## 5. Refuted Hypotheses
+- **Auth DB connection pool exhaustion (auth_sessions)**: active_conns=12/50 (24.0% utilization), wait_ms=4.
+- **Redis session cache latency or failure**: redis-session-cache health=OK, p99_latency_ms=1.8ms.
+```
+
+---
+
+## Architecture & What Broke in Production
 
 ```mermaid
 flowchart LR
-    USER["On-Call SRE"]
-    UI["Next.js 16 App Router (Split Chat + 5-Stage Trace + SVG Sparklines)"]
-    API["/api/analyze (Engine + Fail-Closed Validator + Evidence Confidence)"]
-    SVC["OpsTraceBackendService Interface"]
-    LOCAL["LocalMockBackendAdapter (Zero-Config Demo)"]
-    AWS["Amplify Gen 2 / Gen 3 Backend (Cognito + Data + S3 + SSR Hosting)"]
-
-    USER --> UI
-    UI --> API
-    UI --> SVC
-    SVC --> LOCAL
-    SVC --> AWS
+    USER["On-Call Engineer"] --> UI["Next.js 16 App Router (Chat + 5-Stage Trace + SVG Sparklines)"]
+    UI --> API["/api/analyze (Engine + Fail-Closed Validator + Confidence Math)"]
+    UI --> SVC["OpsTraceBackendService"]
+    SVC --> LOCAL["LocalMockBackendAdapter (Zero-Config Demo)"]
+    SVC --> AWS["Amplify Gen 2 / Gen 3 (Cognito + Data + S3 + SSR Hosting)"]
 ```
 
-Every analysis payload passes through `validateSingleCitation` (`src/lib/engine/validator.ts`) before `POST /api/analyze` returns:
+When I first pushed to **AWS Amplify Gen 3**, deployment `o29ndd6txx` failed in `6 seconds` at `npm ci` with `Missing: @opentelemetry/core@2.0.0 from lock file`. Root cause: `@aws-amplify/backend` in root `devDependencies` pulled `@aws-amplify/data-construct@1.17.10`, whose published tarball bundles `@opentelemetry/core@2.8.0` alongside `@opentelemetry/resources@2.0.0`.
 
-```ts
-const lines = doc.content.split(/\r?\n/);
-if (
-  !Number.isInteger(citation.startLine) ||
-  !Number.isInteger(citation.endLine) ||
-  citation.startLine < 1 ||
-  citation.startLine > citation.endLine ||
-  citation.endLine > lines.length
-) {
-  return {
-    valid: false,
-    rejection: {
-      id: citation.id,
-      documentId: citation.documentId,
-      fileName: doc.fileName,
-      startLine: citation.startLine,
-      endLine: citation.endLine,
-      reason: `Invalid line range L${citation.startLine}-L${citation.endLine} for ${doc.fileName} (${lines.length} total lines).`,
-    },
-  };
-}
-```
-
-If zero citations pass exact line-range and excerpt verification, the pipeline **fails closed** by forcing `verdict: "insufficient_evidence"` and suppressing ungrounded claims.
+I fixed this cleanly by moving the shared schema into `src/lib/amplify/schema.ts` via lightweight `@aws-amplify/data-schema` and isolating `@aws-amplify/backend` + `@aws-amplify/backend-cli` into `amplify/package.json`. Root dependencies shrank to **489 packages with 0 vulnerabilities**, `npm ci` passed locally and in GitHub Actions (`8/8` Vitest tests passing), and Amplify Gen 3 deployed live.
 
 ---
 
-## Challenges I Ran Into (And How I Solved Them)
+## Real vs. Simulated & Estimated Cost to Run
 
-1. **The Amplify Gen 3 `npm ci` Failure (`o29ndd6txx`)**: When I first pushed to **AWS Amplify Gen 3**, deployment `o29ndd6txx` failed in `6 seconds` during `npm ci` with `Missing: @opentelemetry/core@2.0.0 from lock file`. Digging into the dependency tree revealed an upstream tarball mismatch in `@aws-amplify/data-construct@1.17.10` (pulled by `@aws-amplify/backend` in root `devDependencies`), which bundled `@opentelemetry/core@2.8.0` alongside `@opentelemetry/resources@2.0.0`.
-   - **The Fix**: I extracted the shared `a.schema(...)` definition into `src/lib/amplify/schema.ts` using lightweight `@aws-amplify/data-schema` (zero CDK or OpenTelemetry bundles) and isolated `@aws-amplify/backend` + `@aws-amplify/backend-cli` into `amplify/package.json`. Root dependencies dropped from **1,544 packages (47 vulnerabilities)** to **489 packages (0 vulnerabilities)**—and `npm ci`, GitHub Actions CI, and AWS Amplify Gen 3 SSR hosting all turned green.
-2. **React 19 Cascading Render Lint Errors**: `eslint-config-next` caught synchronous `setState` calls inside `useEffect` in the Citation Drawer filter reset and trace timer. Refactoring the filter reset into pure derived state keyed on `citationFocusSeq` eliminated the cascading render cleanly.
+| Capability | Today (Zero-Config Local / Live Demo) | Cloud / Optional Keys |
+| --- | --- | --- |
+| **Parsing, Validator & Confidence** | **Real** deterministic parser, `validator.ts`, `confidence.ts`, `8/8` Vitest tests | Optional `OPENAI_API_KEY` wrapped by same validator |
+| **Auth, Database & Storage** | **Simulated** via `LocalMockBackendAdapter` (`localStorage`) | **Real** via `AmplifyGen2BackendAdapter` when `amplify_outputs.json` is provisioned |
 
----
-
-## Real vs. Simulated & Cost Breakdown
-
-- **What Runs for Real Today**: Deterministic `.log`/`.md`/`.json`/`.txt` parsing, fail-closed citation validation, evidence-computed confidence math, both scenarios, interactive Audit Proof, COE export, and 8 Vitest unit tests (`npm test`) running in GitHub Actions CI on every push.
-- **What Is Simulated vs. Cloud-Wired**: In Local Demo Mode, workspaces and sessions persist in-browser via `LocalMockBackendAdapter`. Switching to **AWS** activates `AmplifyGen2BackendAdapter` (Cognito + AppSync/DynamoDB + S3) once `amplify_outputs.json` is provisioned, and an optional `OPENAI_API_KEY` enables LLM synthesis wrapped by the same fail-closed validator.
-- **Estimated Cost**: **$0/month** at hackathon/demo scale—Local Deterministic Mode uses zero external LLM APIs, and Next.js SSR on AWS Amplify Hosting, Cognito, DynamoDB, and S3 all fit comfortably within AWS Free Tier limits.
+| Resource | Hackathon / Demo Cost | Notes |
+| --- | --- | --- |
+| **Local Deterministic Engine** | **$0/mo** | Zero external LLM API calls required |
+| **AWS Amplify Hosting, Cognito, DynamoDB, S3** | **$0/mo** (AWS Free Tier) | Covered under standard free-tier quotas at demo scale |
 
 ---
 
 ## What's Next
 
-Next, I want to pair **AWS Amplify Gen 3** managed PostgreSQL + SQL migrations with an automated CloudWatch/S3 log ingestion pipeline so incident workspaces are pre-populated the moment a PagerDuty alert fires at 3 AM.
-
-**Try it live:** https://opstrace-sentinel.amplify.app  
-**Inspect the code & tests:** https://github.com/AnkitaPriyadarshini-repos/opstrace-sentinel
+Next, I plan to connect **AWS Amplify Gen 3** managed PostgreSQL and SQL migrations for persistent cross-incident search, paired with S3-triggered log ingestion so CloudWatch and Envoy telemetry land in OpsTrace automatically before the 3 AM page hits.
