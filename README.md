@@ -1,38 +1,50 @@
 # OpsTrace Sentinel
 
-> **Live Demo:** _[Paste your AWS Amplify Hosting URL here after deployment]_
-
 ![Next.js](https://img.shields.io/badge/Next.js-16_App_Router-09090B?style=flat-square&logo=next.js&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5_Strict-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
 ![AWS Amplify Gen 2](https://img.shields.io/badge/AWS_Amplify-Gen_2-FF9900?style=flat-square&logo=awsamplify&logoColor=white)
+[![CI](https://github.com/AnkitaPriyadarshini-repos/opstrace-sentinel/actions/workflows/ci.yml/badge.svg)](https://github.com/AnkitaPriyadarshini-repos/opstrace-sentinel/actions/workflows/ci.yml)
 
-**OpsTrace Sentinel** is an AI Incident & Knowledge Copilot featuring a live 5-stage **Reasoning Trace** (`Log Parsing → Runbook Retrieval → Root Cause Hypothesis → Verification Check → Actionable Mitigation Plan`) with per-stage latency (`ms`) and confidence scoring. It correlates multi-source grounded citations across raw logs, operational runbooks, and telemetry diffs, and exports structured incident reports via **one-click Markdown post-mortem export**.
+**OpsTrace Sentinel** is an AI Incident & Knowledge Copilot featuring a live 5-stage **Reasoning Trace** (`Log Parsing → Runbook Retrieval → Root Cause Hypothesis → Verification Check → Actionable Mitigation Plan`) with per-stage latency (`ms`), confidence rollup, multi-source grounded citations across logs/runbooks/telemetry, and one-click Markdown post-mortem export.
+
+## Deploy / Live Demo
+
+> **Live Demo URL:** `https://main.<app-id>.amplifyapp.com` _(paste your live AWS Amplify Hosting URL here once deployed)_
+
+Deploy in 3 clicks via [AWS Amplify Console](https://console.aws.amazon.com/amplify/home):
+1. Open **AWS Amplify Console** → **Deploy an app** → **GitHub** and select `AnkitaPriyadarshini-repos/opstrace-sentinel` (`main`).
+2. Keep the auto-detected `amplify.yml` SSR build settings (attach or create an Amplify Service Role if deploying the Gen 2 backend).
+3. Click **Save and deploy** — Amplify provisions Auth/Data/S3 (`ampx pipeline-deploy`), builds `.next`, and publishes `https://main.<app-id>.amplifyapp.com`.
+
+---
+
+## Submission Highlights
+
+- **5-Stage Live Reasoning Trace**: Streams `Log Parsing → Runbook Retrieval → Root Cause Hypothesis → Verification Check → Actionable Mitigation Plan` sequentially with a live elapsed stopwatch (`ms`) and rolling confidence score.
+- **Multi-Source Grounded Citations**: Correlates raw service error logs, operational runbooks, and telemetry/deployment diffs (`3+` distinct sources) with clickable citation chips that open the drawer, clear conflicting category filters, highlight the excerpt, and scroll it into view.
+- **One-Click Markdown Post-Mortem Export**: Generates and downloads a structured incident report (`opstrace-postmortem-*.md`) containing executive summary, root cause & verification signals, trace timeline, cited evidence, action items, and LP notes.
+- **Zero-Setup Local Demo Mode + Swappable AWS Amplify Gen 2 Backend**: Automatically boots in Local Demo Engine when AWS/LLM keys are absent, while isolating Cognito Auth, AppSync/DynamoDB Data, and S3 Storage behind a single `OpsTraceBackendService` interface (`src/lib/backend/interface.ts`).
+- **Amazon Leadership Principles Alignment**: Built around **Customer Obsession** (faster SEV-1 MTTR with verified rollback commands), **Dive Deep** (line-level citations & rule-out checks before declaring root cause), and **Operational Excellence** (repeatable, observable 5-stage diagnostic runbooks).
 
 ---
 
 ## Architecture
 
-OpsTrace decouples UI and reasoning pipelines from persistence behind a single `OpsTraceBackendService` interface (`src/lib/backend/interface.ts`), enabling seamless switching between **Local Demo Mode** (zero-config `localhost` execution) and **AWS Amplify Gen 2** (or future **Amplify Gen 3** managed PostgreSQL/Auth adapters).
-
 ```mermaid
 flowchart LR
-    UI["OpsTrace Dashboard (Next.js App Router)"]
-    SVC["OpsTraceBackendService (Unified Interface)"]
-    LOCAL["LocalMockBackendAdapter (localStorage + Demo Seed)"]
-    GEN2["AmplifyGen2BackendAdapter (Cognito + Data + S3)"]
-    GEN3["Amplify Gen 3 Adapter (Managed PostgreSQL + Auth)"]
-    API["/api/analyze (5-Stage Reasoning Engine)"]
-    LLM["Optional OpenAI / Anthropic LLM"]
-    DET["Deterministic Log & Runbook Analyzer"]
+    USER["User (On-Call SRE)"]
+    UI["Next.js App Router UI (Chat + 5-Stage Streaming Trace + Citation Drawer)"]
+    API["/api/analyze & /api/health (LLM + Deterministic Fallback)"]
+    SVC["OpsTraceBackendService Adapter"]
+    LOCAL["Local Demo Engine (localStorage + Pre-loaded Checkout 502 Scenario)"]
+    AWS["AWS Amplify Gen 2 (Cognito + DynamoDB/AppSync + S3 + Hosting)"]
 
+    USER --> UI
+    UI --> API
     UI --> SVC
     SVC --> LOCAL
-    SVC --> GEN2
-    SVC -.-> GEN3
-    UI --> API
-    API --> LLM
-    API --> DET
+    SVC --> AWS
 ```
 
 ### Core Data Models (`amplify/data/resource.ts`)
@@ -45,7 +57,7 @@ flowchart LR
 
 ## Local Setup (Zero-Config Demo Mode)
 
-OpsTrace automatically detects whether `amplify_outputs.json` and LLM API keys (`OPENAI_API_KEY` / `ANTHROPIC_API_KEY`) are present. If neither is configured, it activates **Local Mode** and the **Local Deterministic Analyzer** so the entire workflow runs immediately on `localhost`.
+OpsTrace automatically detects whether `amplify_outputs.json` and LLM API keys (`OPENAI_API_KEY` / `ANTHROPIC_API_KEY`) are present. If neither is configured, it activates **Local Demo Engine** so the entire workflow runs immediately on `localhost`.
 
 ```bash
 # 1. Install dependencies
@@ -58,7 +70,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) and click **Run Live Demo Incident** in the left sidebar to trace a pre-loaded `checkout-api` `502 Bad Gateway` & PgBouncer pool-saturation incident, or drag-and-drop your own `.md`, `.txt`, `.json`, or `.log` files.
+Open [http://localhost:3000](http://localhost:3000) and click **Run Live Demo Incident** in the left sidebar to trace the pre-loaded `checkout-api` `502 Bad Gateway` & PgBouncer pool-saturation incident, or drag-and-drop your own `.md`, `.txt`, `.json`, or `.log` files.
 
 ### Verification Scripts
 ```bash
@@ -78,23 +90,7 @@ Ensure your AWS CLI profile is configured, then start an Amplify Gen 2 sandbox t
 npx ampx sandbox
 ```
 
-Once `amplify_outputs.json` is generated in the project root, refresh OpsTrace (`GET /api/health` detects `amplify_outputs.json` automatically) and toggle **AWS Amplify** in the top bar to authenticate via Amazon Cognito.
+Once `amplify_outputs.json` is generated in the project root, refresh OpsTrace (`GET /api/health` detects `amplify_outputs.json` automatically) and toggle **AWS** in the top bar to authenticate via Amazon Cognito.
 
-### 2. Deploy to AWS Amplify Hosting (CI/CD SSR)
-1. Push this repository to GitHub, GitLab, or AWS CodeCommit.
-2. Open the **AWS Amplify Console** → **Create new app** → **Host web app** and connect your repository.
-3. Amplify automatically detects `amplify.yml`, which runs:
-   - `npx ampx pipeline-deploy --branch $AWS_BRANCH --app-id $AWS_APP_ID` for backend Auth, Data, and S3 provisioning.
-   - `npm run build` with `.next/**/*` SSR artifacts for Next.js App Router hosting.
-4. (Optional) Add `OPENAI_API_KEY` in **Hosting → Environment variables** to enable live LLM synthesis alongside the deterministic fallback engine.
-
-### Extending to AWS Amplify (Gen 3)
+### 2. Extending to AWS Amplify (Gen 3)
 To adopt Amplify Gen 3 managed PostgreSQL & Auth APIs without touching UI components, implement `OpsTraceBackendService` (`src/lib/backend/interface.ts`) in a new adapter and register it inside `src/lib/backend/index.ts`.
-
----
-
-## Amazon Leadership Principles Alignment
-
-- **Operational Excellence**: Standardizes incident triage into a repeatable 5-stage diagnostic pipeline (`Log Parsing → Runbook Retrieval → Root Cause Hypothesis → Verification Check → Actionable Mitigation Plan`) with measurable per-stage latency (`ms`) and explicit runbook adherence.
-- **Customer Obsession**: Cuts Mean Time to Resolution (MTTR) during customer-facing `502`/latency outages by surfacing exact rollback commands and verified root causes rather than forcing engineers to grep across fragmented logs during high-stress SEV-1 pages.
-- **Dive Deep**: Rejects opaque AI black-box answers—every hypothesis and mitigation step is backed by confidence scoring, rule-out verification checks (e.g., isolating PgBouncer saturation from healthy downstream payment gateways), and line-numbered citations in the **Cited Source Excerpts** drawer.
