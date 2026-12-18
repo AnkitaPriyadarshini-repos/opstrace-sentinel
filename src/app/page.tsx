@@ -14,6 +14,7 @@ import {
   DEMO_WORKSPACE_ID,
   DemoScenarioId,
 } from '@/data/demoIncident';
+import { CustomLogSample } from '@/data/sampleLogs';
 import { getBackendService } from '@/lib/backend';
 import {
   inferDocumentCategory,
@@ -625,6 +626,50 @@ export default function OpsTraceDashboard() {
     await runIncidentAnalysis(scenario.defaultQuery, targetDocs, targetWs, true);
   }
 
+  async function handleRunCustomSample(sample: CustomLogSample) {
+    if (isAnalyzing) return;
+
+    setActiveSessionId(null);
+    setLiveSteps([]);
+
+    const sampleWsName = `sample-${sample.id}`;
+    const existingWs = workspaces.find((w) => w.slug === sampleWsName);
+    let targetWs: Workspace;
+    if (existingWs) {
+      targetWs = existingWs;
+    } else {
+      targetWs = await backend.createWorkspace({
+        name: sampleWsName,
+        environment: 'staging',
+      });
+      setWorkspaces((prev) => [...prev, targetWs]);
+    }
+
+    setActiveWorkspaceId(targetWs.id);
+    const existingDocs = await backend.listDocuments(targetWs.id);
+    let targetDoc = existingDocs.find((d) => d.fileName === sample.fileName);
+
+    if (!targetDoc) {
+      const summary = summarizeDocument(sample.fileName, sample.category, sample.content);
+      targetDoc = await backend.uploadDocument({
+        workspaceId: targetWs.id,
+        title: sample.label,
+        fileName: sample.fileName,
+        fileType: sample.fileType,
+        category: sample.category,
+        content: sample.content,
+        summary,
+      });
+    }
+
+    const nextDocs = existingDocs.some((d) => d.id === targetDoc.id)
+      ? existingDocs
+      : [targetDoc, ...existingDocs];
+    setDocuments(nextDocs);
+
+    await runIncidentAnalysis(sample.query, nextDocs, targetWs, true);
+  }
+
   async function handleSendQuery(query: string) {
     if (!activeWorkspace) return;
     await runIncidentAnalysis(query, documents, activeWorkspace, false);
@@ -732,6 +777,7 @@ export default function OpsTraceDashboard() {
               }
             }}
             onLaunchScenario={(id) => void handleRunDemoIncident(id)}
+            onRunSampleLog={(sample) => void handleRunCustomSample(sample)}
           />
 
           <ReasoningTrace

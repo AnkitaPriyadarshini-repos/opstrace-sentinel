@@ -6,7 +6,9 @@ import {
   ArrowUp,
   BookOpen,
   Check,
+  Copy,
   Download,
+  FileText,
   Loader2,
   Send,
   Terminal,
@@ -20,6 +22,7 @@ import {
 } from '@/components/ui/Badge';
 import { TelemetrySparkline } from '@/components/incident/TelemetrySparkline';
 import { DemoScenarioId } from '@/data/demoIncident';
+import { CUSTOM_LOG_SAMPLES, CustomLogSample } from '@/data/sampleLogs';
 import { buildPostMortemMarkdown } from '@/lib/exportPostMortem';
 import { cn, formatTimeShort } from '@/lib/utils';
 import {
@@ -48,6 +51,7 @@ interface IncidentChatProps {
   onToggleDrawer: () => void;
   onExportPostMortem: () => void;
   onLaunchScenario: (scenarioId: DemoScenarioId) => void;
+  onRunSampleLog: (sample: CustomLogSample) => void;
 }
 
 const STATUS_OPTIONS: IncidentStatus[] = ['investigating', 'mitigated', 'resolved'];
@@ -70,8 +74,11 @@ export function IncidentChat({
   onToggleDrawer,
   onExportPostMortem,
   onLaunchScenario,
+  onRunSampleLog,
 }: IncidentChatProps) {
   const [input, setInput] = useState('');
+  const [coePreviewOpen, setCoePreviewOpen] = useState(false);
+  const [coeCopied, setCoeCopied] = useState(false);
   const [webhookOpen, setWebhookOpen] = useState(false);
   const [webhookUrl, setWebhookUrl] = useState('');
   const [webhookFormat, setWebhookFormat] = useState<'auto' | 'slack' | 'discord' | 'telegram' | 'generic'>('auto');
@@ -85,6 +92,27 @@ export function IncidentChat({
   useEffect(() => {
     endOfMessagesRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length, isAnalyzing, citationFocusSeq]);
+
+  useEffect(() => {
+    if (!coePreviewOpen) return;
+    function handleEsc(e: globalThis.KeyboardEvent) {
+      if (e.key === 'Escape') {
+        setCoePreviewOpen(false);
+      }
+    }
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [coePreviewOpen]);
+
+  async function handleCopyCoe(markdown: string) {
+    try {
+      await navigator.clipboard.writeText(markdown);
+      setCoeCopied(true);
+      window.setTimeout(() => setCoeCopied(false), 1800);
+    } catch {
+      // Ignore clipboard failures in restricted contexts
+    }
+  }
 
   async function handleSubmit(e?: FormEvent) {
     if (e) e.preventDefault();
@@ -187,6 +215,18 @@ export function IncidentChat({
                 </button>
               ))}
             </div>
+          )}
+
+          {session && (
+            <button
+              type="button"
+              onClick={() => setCoePreviewOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded border border-zinc-800 bg-[#0F0F12] px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-zinc-300 transition-colors duration-150 hover:border-zinc-700 hover:bg-[#18181B] hover:text-zinc-100"
+              title="Preview generated Correction of Errors (COE) Markdown"
+            >
+              <FileText className="h-3 w-3 text-zinc-400" />
+              <span className="hidden sm:inline">Preview COE</span>
+            </button>
           )}
 
           {session && (
@@ -613,7 +653,24 @@ export function IncidentChat({
       </div>
 
       {/* Prompt Composer */}
-      <div className="shrink-0 border-t border-zinc-800/80 bg-[#09090B] px-4 py-3">
+      <div className="shrink-0 border-t border-zinc-800/80 bg-[#09090B] px-4 py-2.5">
+        <div className="mx-auto mb-2 flex max-w-3xl flex-wrap items-center gap-1.5">
+          <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-500">
+            Sample logs:
+          </span>
+          {CUSTOM_LOG_SAMPLES.map((sample) => (
+            <button
+              key={sample.id}
+              type="button"
+              disabled={isAnalyzing}
+              onClick={() => onRunSampleLog(sample)}
+              className="rounded-[4px] border border-zinc-800 bg-[#0F0F12] px-2 py-0.5 font-mono text-[11px] text-zinc-400 transition-colors duration-150 hover:border-zinc-600 hover:bg-[#18181B] hover:text-zinc-100 disabled:opacity-50"
+            >
+              {sample.label}
+            </button>
+          ))}
+        </div>
+
         <form
           onSubmit={handleSubmit}
           className="mx-auto flex max-w-3xl items-end gap-2 rounded-md border border-zinc-800 bg-[#0F0F12] px-3 py-2 transition-colors duration-150 focus-within:border-zinc-600"
@@ -647,6 +704,77 @@ export function IncidentChat({
           </div>
         </form>
       </div>
+
+      {coePreviewOpen && session && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          onClick={() => setCoePreviewOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Correction of Errors Markdown Preview"
+        >
+          <div
+            className="flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-md border border-zinc-800 bg-[#0F0F12] shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 px-4 py-3">
+              <div className="flex items-center gap-2.5">
+                <FileText className="h-4 w-4 text-zinc-400" />
+                <span className="font-sans text-xs font-semibold text-zinc-100">
+                  Correction of Errors (COE) Preview
+                </span>
+                <VerdictBadge verdict={session.verdict} />
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    void handleCopyCoe(buildPostMortemMarkdown(session, workspace, allCitations))
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-[4px] border border-zinc-700 bg-[#18181B] px-2.5 py-1 font-mono text-[10px] font-medium text-zinc-100 transition-colors duration-150 hover:border-zinc-500"
+                >
+                  {coeCopied ? (
+                    <>
+                      <Check className="h-3 w-3 text-emerald-400" />
+                      <span className="text-emerald-400">Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3 w-3 text-zinc-400" />
+                      <span>Copy Markdown</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onExportPostMortem}
+                  className="inline-flex items-center gap-1.5 rounded-[4px] border border-zinc-800 bg-[#09090B] px-2.5 py-1 font-mono text-[10px] font-medium text-zinc-300 transition-colors duration-150 hover:border-zinc-600 hover:text-zinc-100"
+                >
+                  <Download className="h-3 w-3 text-zinc-400" />
+                  <span>Download .md</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setCoePreviewOpen(false)}
+                  className="rounded p-1 text-zinc-500 hover:bg-[#18181B] hover:text-zinc-200"
+                  aria-label="Close COE preview modal"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto bg-[#09090B] p-4">
+              <pre className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-zinc-200">
+                {buildPostMortemMarkdown(session, workspace, allCitations)}
+              </pre>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
