@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { verifyApiAccess } from '@/lib/security/authGuard';
+import { readBoundedJsonBody, sanitizeLogText } from '@/lib/security/validation';
 import {
   buildWebhookPayload,
   isDisallowedHostname,
@@ -16,16 +18,27 @@ interface DispatchRequestBody {
 }
 
 export async function POST(request: NextRequest) {
-  let body: DispatchRequestBody;
-  try {
-    body = (await request.json()) as DispatchRequestBody;
-  } catch {
-    return NextResponse.json({ ok: false, error: 'Invalid JSON request body.' }, { status: 400 });
+  const auth = verifyApiAccess(request, { allowSimulatedDemo: false });
+  if (!auth.ok) {
+    return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status });
   }
 
+  const parsedJson = await readBoundedJsonBody(request, 64 * 1024);
+  if (!parsedJson.ok) {
+    return NextResponse.json({ ok: false, error: parsedJson.error }, { status: parsedJson.status });
+  }
+
+  if (!parsedJson.data || typeof parsedJson.data !== 'object' || Array.isArray(parsedJson.data)) {
+    return NextResponse.json({ ok: false, error: 'Request payload must be a JSON object.' }, { status: 400 });
+  }
+
+  const body = parsedJson.data as DispatchRequestBody;
   const webhookUrl = typeof body.webhookUrl === 'string' ? body.webhookUrl.trim() : '';
-  const title = typeof body.title === 'string' ? body.title.trim() : 'OpsTrace Incident COE';
-  const markdown = typeof body.markdown === 'string' ? body.markdown.trim() : '';
+  const title =
+    typeof body.title === 'string' && body.title.trim()
+      ? sanitizeLogText(body.title).trim().slice(0, 200)
+      : 'OpsTrace Incident COE';
+  const markdown = typeof body.markdown === 'string' ? sanitizeLogText(body.markdown).trim() : '';
   const requestedFormat =
     typeof body.format === 'string' &&
     ['auto', 'slack', 'discord', 'telegram', 'generic'].includes(body.format)

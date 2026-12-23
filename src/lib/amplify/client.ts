@@ -1,4 +1,5 @@
 import { Amplify, type ResourcesConfig } from 'aws-amplify';
+import { fetchAuthSession } from 'aws-amplify/auth';
 import { generateClient } from 'aws-amplify/data';
 import type { Schema } from './schema';
 
@@ -7,7 +8,7 @@ let configureAttempted = false;
 let cachedOutputs: ResourcesConfig | Record<string, unknown> | null = null;
 
 /**
- * Safely hydrates Amplify Gen 2 configuration from `/api/health?includeAmplifyOutputs=1`
+ * Safely hydrates Amplify Gen 2 configuration from `/api/health?includeOutputs=1`
  * so builds never fail when `amplify_outputs.json` has not been generated yet.
  */
 export async function ensureAmplifyConfigured(): Promise<boolean> {
@@ -34,6 +35,20 @@ export async function ensureAmplifyConfigured(): Promise<boolean> {
   }
 
   return false;
+}
+
+export async function getClientAuthHeaders(): Promise<Record<string, string>> {
+  const ready = await ensureAmplifyConfigured();
+  if (!ready) return {};
+
+  try {
+    const session = await fetchAuthSession();
+    const token =
+      session.tokens?.idToken?.toString() ?? session.tokens?.accessToken?.toString();
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  } catch {
+    return {};
+  }
 }
 
 export function isAmplifyReady(): boolean {

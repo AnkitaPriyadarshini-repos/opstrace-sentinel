@@ -25,7 +25,7 @@ I built **OpsTrace Sentinel** so an on-call engineer never has to trust an unver
 
 ![OpsTrace Sentinel Swiss-grid landing screen showing Deterministic Incident Forensics and the two hairline Scenario Grid cards](PASTE_SCREENSHOT_1_URL)
 
-Opening **[https://opstrace-sentinel.amplify.app](https://opstrace-sentinel.amplify.app)** drops you straight into the obsidian Swiss-grid workbench (`Deterministic Incident Forensics.`) with two one-click **Scenario Grid** cards (`01 / Checkout 502 · PgBouncer Saturation` and `02 / Auth 504 · Insufficient Evidence`), System Guarantees, and drag-and-drop upload for `.md`, `.txt`, `.json`, and `.log` files—including key-free forensics for Kubernetes (`OOMKilled`, `CrashLoopBackOff`), AWS CloudWatch Lambda/DynamoDB logs, Aurora/Postgres deadlocks, and Envoy `5xx` flags.
+Opening **[https://opstrace-sentinel.amplify.app](https://opstrace-sentinel.amplify.app)** drops you straight into the obsidian Swiss-grid workbench (`Deterministic Incident Forensics.`) with an explicit **`SIMULATED` / `LIVE`** top-bar status indicator, two one-click **Scenario Grid** cards (`01 / Checkout 502 · PgBouncer Saturation` and `02 / Auth 504 · Insufficient Evidence`), System Guarantees, drag-and-drop upload for `.md`, `.txt`, `.json`, and `.log` files, plus **3 one-click sample log chips** (`K8s OOMKilled`, `Lambda Timeout`, `Envoy 502 UC`) right above the composer—delivering key-free forensics with deterministic `line_id` + `snippetHash` provenance and a React render `DashboardErrorBoundary`.
 
 ### 2. Grounded `checkout-502` (`0.98` Confidence + `v2.18.4` Sparkline)
 
@@ -49,11 +49,11 @@ Stage 3 flips to **`REFUTED`**, disproving both database and Redis saturation. S
 
 Clicking **Audit Proof: Inject Bad Citation** in the Reasoning Trace bar injects a synthetic line-`999` citation into a copy of the active result and runs `src/lib/engine/validator.ts` live—immediately displaying `1 citation rejected — fail-closed` with the exact out-of-bounds reason. If zero valid citations survive validation, OpsTrace forces `insufficient_evidence`.
 
-### 5. One-Click COE Export & Live Webhook Dispatch
+### 5. In-App COE Preview Modal, Export & Live Webhook Dispatch
 
 ![Exported Correction of Errors Markdown report preview showing Incident Summary, Refuted Hypotheses, and Five Whys](PASTE_SCREENSHOT_5_URL)
 
-Clicking **Export COE** downloads a structured Correction of Errors report (`Status: Insufficient Evidence` or Root Cause, Trace Timeline, Verified Citations, Refuted Hypotheses, and a Five Whys Action Items table), and **Send COE to Webhook** (`POST /api/dispatch`) posts the report directly to Slack, Discord, Telegram, or any HTTPS incident channel:
+Clicking **Preview COE** opens an obsidian in-app Markdown modal with one-click **Copy Markdown** and **Download .md** (`Esc` to close), **Export COE** downloads the file immediately (`Status: Insufficient Evidence` or Root Cause, Trace Timeline, Verified Citations, Refuted Hypotheses, and Five Whys Action Items), and **Send COE to Webhook** (`POST /api/dispatch`) enforces `https://`-only SSRF guards and posts directly to Slack, Discord, Telegram, or any HTTPS incident channel:
 
 ```markdown
 ## 5. Refuted Hypotheses
@@ -76,7 +76,7 @@ flowchart LR
 
 When I first pushed to **AWS Amplify Gen 3**, deployment `o29ndd6txx` failed in `6 seconds` at `npm ci` with `Missing: @opentelemetry/core@2.0.0 from lock file`. Root cause: `@aws-amplify/backend` in root `devDependencies` pulled `@aws-amplify/data-construct@1.17.10`, whose published tarball bundles `@opentelemetry/core@2.8.0` alongside `@opentelemetry/resources@2.0.0`.
 
-I fixed this cleanly by moving the shared schema into `src/lib/amplify/schema.ts` via lightweight `@aws-amplify/data-schema` and isolating `@aws-amplify/backend` + `@aws-amplify/backend-cli` into `amplify/package.json`. Root dependencies shrank to **489 packages with 0 vulnerabilities**, `npm ci` passed locally and in GitHub Actions (`11/11` Vitest tests passing), and Amplify Gen 3 deployed live.
+I fixed this cleanly by moving the shared schema into `src/lib/amplify/schema.ts` via lightweight `@aws-amplify/data-schema` and isolating `@aws-amplify/backend` + `@aws-amplify/backend-cli` into `amplify/package.json`. Root dependencies stayed lean (**489 packages with 0 vulnerabilities**), `npm ci` passed locally and in GitHub Actions (**19 Vitest unit & integration tests passing**), and Amplify deployed live.
 
 ---
 
@@ -84,8 +84,8 @@ I fixed this cleanly by moving the shared schema into `src/lib/amplify/schema.ts
 
 | Capability | Today (Zero-Config Local / Live Demo) | Cloud / Optional Keys |
 | --- | --- | --- |
-| **Parsing, Forensics, Validator & Confidence** | **Real** deterministic parser + K8s/CloudWatch/Envoy forensics, `validator.ts`, `confidence.ts`, `11/11` Vitest tests | Optional `BEDROCK_MODEL_ID` / `OPENAI_API_KEY` wrapped by same validator |
-| **Auth, Database & Storage** | **Simulated** via `LocalMockBackendAdapter` (`localStorage`) | **Real** via `AmplifyGen2BackendAdapter` when `AMPLIFY_OUTPUTS_JSON` / `amplify_outputs.json` is wired |
+| **Parsing, Forensics, Validator & Confidence** | **Real** deterministic parser + `line_id` / `snippetHash` verification, `SIMULATED` CloudWatch fallback, `400`/`413` bounds, and K8s/CloudWatch/Envoy forensics | **LIVE** CloudWatch `FilterLogEvents` pull (`CLOUDWATCH_LOG_GROUP` + AWS creds) + optional `BEDROCK_MODEL_ID` / `OPENAI_API_KEY` |
+| **Auth, Database & Storage** | **Simulated** via `LocalMockBackendAdapter` (`NEXT_PUBLIC_ALLOW_DEMO_MODE=true` keeps triage open to judges) | **Real** Cognito JWT fail-closed guards (`401`/`403` on `/api/dispatch` & live ingest), AppSync/DynamoDB `allow.owner()`, and S3 when `AMPLIFY_OUTPUTS_JSON` is wired |
 
 | Resource | Hackathon / Demo Cost | Notes |
 | --- | --- | --- |

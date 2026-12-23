@@ -25,6 +25,8 @@ export function TopBar({
   onSignOut,
 }: TopBarProps) {
   const amplifyReady = Boolean(health?.amplifyConfigured);
+  const ingestionMode = health?.ingestionMode ?? 'SIMULATED';
+  const isLiveFeed = ingestionMode === 'LIVE';
 
   return (
     <header className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-zinc-800/80 bg-[#09090B] px-4 overflow-hidden">
@@ -44,13 +46,21 @@ export function TopBar({
       </div>
 
       <div className="flex shrink-0 items-center gap-3">
-        <div className="hidden md:flex items-center gap-1.5 text-[11px] text-zinc-400">
+        <Badge
+          variant={isLiveFeed ? 'emerald' : 'amber'}
+          className="hidden sm:inline-flex"
+        >
           <span
             className={cn(
               'h-1.5 w-1.5 rounded-full',
-              mode === 'aws' ? 'bg-emerald-500' : 'bg-emerald-500'
+              isLiveFeed ? 'bg-emerald-400' : 'bg-amber-400'
             )}
           />
+          <span>{ingestionMode}</span>
+        </Badge>
+
+        <div className="hidden lg:flex items-center gap-1.5 text-[11px] text-zinc-400">
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
           <span className="font-sans">
             Audit Engine:{' '}
             <span className="text-zinc-200">

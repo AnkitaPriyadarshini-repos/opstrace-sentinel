@@ -1,31 +1,51 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { analyzeIncident } from '@/lib/engine/analyzer';
-import { AnalyzeIncidentRequest } from '@/types/opstrace';
+import { ingestIncidentLogs } from '@/lib/ingestion/cloudwatch';
+import { verifyApiAccess } from '@/lib/security/authGuard';
+import { readBoundedJsonBody, validateAnalyzePayload } from '@/lib/security/validation';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
   try {
-    const payload = (await request.json()) as Partial<AnalyzeIncidentRequest>;
-
-    if (!payload.query || typeof payload.query !== 'string' || !payload.query.trim()) {
-      return NextResponse.json(
-        { error: 'Incident query is required.' },
-        { status: 400 }
-      );
+    const parsedJson = await readBoundedJsonBody(request);
+    if (!parsedJson.ok) {
+      return NextResponse.json({ error: parsedJson.error }, { status: parsedJson.status });
     }
 
-    const sanitizedRequest: AnalyzeIncidentRequest = {
-      workspaceId: payload.workspaceId || 'ws_default',
-      workspaceName: payload.workspaceName || 'default-workspace',
-      query: payload.query.trim(),
-      documents: Array.isArray(payload.documents) ? payload.documents : [],
-      history: Array.isArray(payload.history) ? payload.history : [],
-      preferLocalEngine: Boolean(payload.preferLocalEngine),
-    };
+    const validated = validateAnalyzePayload(parsedJson.data);
+    if (!validated.ok) {
+      return NextResponse.json({ error: validated.error }, { status: validated.status });
+    }
 
-    const result = await analyzeIncident(sanitizedRequest);
-    return NextResponse.json(result);
+    const sanitizedRequest = validated.data;
+    const requestsLiveCloudWatch = Boolean(sanitizedRequest.useLiveCloudWatch);
+
+    const auth = verifyApiAccess(request, {
+      allowSimulatedDemo: !requestsLiveCloudWatch,
+    });
+    if (!auth.ok) {
+      return NextResponse.json({ error: auth.error }, { status: auth.status });
+    }
+
+    const ingested = await ingestIncidentLogs({
+      workspaceName: sanitizedRequest.workspaceName,
+      query: sanitizedRequest.query,
+      documents: sanitizedRequest.documents,
+      preferLive: requestsLiveCloudWatch,
+      logGroupOverride: sanitizedRequest.cloudWatchLogGroup,
+    });
+
+    const result = await analyzeIncident({
+      ...sanitizedRequest,
+      documents: ingested.documents,
+    });
+
+    return NextResponse.json({
+      ...result,
+      ingestionMode: ingested.mode,
+      ...(ingested.warning ? { ingestionWarning: ingested.warning } : {}),
+    });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unexpected analysis error';
     return NextResponse.json({ error: message }, { status: 500 });

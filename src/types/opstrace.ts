@@ -29,6 +29,8 @@ export type BackendProviderId = 'local' | 'amplify-gen2' | 'amplify-gen3';
 
 export type ExecutionMode = 'local' | 'aws';
 
+export type IngestionMode = 'LIVE' | 'SIMULATED';
+
 export interface Workspace {
   id: string;
   name: string;
@@ -56,6 +58,8 @@ export interface KnowledgeDocument {
 
 export interface CitationExcerpt {
   id: string;
+  line_id?: string;
+  snippetHash?: string;
   documentId: string;
   documentTitle: string;
   fileName: string;
@@ -150,6 +154,9 @@ export interface RuntimeHealth {
   amplifyConfigured: boolean;
   llmConfigured: boolean;
   llmProvider: 'bedrock' | 'openai' | 'anthropic' | 'local-engine';
+  cloudwatchConfigured: boolean;
+  ingestionMode: IngestionMode;
+  allowDemoMode: boolean;
   forceLocalMode: boolean;
   recommendedMode: ExecutionMode;
 }
@@ -164,12 +171,16 @@ export interface AnalyzeIncidentRequest {
   >[];
   history: Pick<IncidentMessage, 'role' | 'content'>[];
   preferLocalEngine?: boolean;
+  useLiveCloudWatch?: boolean;
+  cloudWatchLogGroup?: string;
 }
 
 export interface AnalyzeIncidentResponse {
   sessionTitle: string;
   severity: IncidentSeverity;
   verdict: AnalysisVerdict;
+  ingestionMode?: IngestionMode;
+  ingestionWarning?: string;
   answer: string;
   summary: string;
   totalLatencyMs: number;

@@ -87,8 +87,10 @@ export function buildPostMortemMarkdown(
     lines.push('_Zero citations passed fail-closed verification._', '');
   } else {
     for (const cit of citations) {
+      const hashTag = cit.snippetHash ? ` · \`${cit.snippetHash}\`` : '';
+      const lineIdTag = cit.line_id ? ` (\`${cit.line_id}\`)` : '';
       lines.push(
-        `### \`${cit.fileName}\` (L${cit.startLine}–L${cit.endLine} · ${cit.category} · ${formatConfidence(cit.relevanceScore)} match)`
+        `### \`${cit.fileName}\` (L${cit.startLine}–L${cit.endLine}${lineIdTag} · ${cit.category} · ${formatConfidence(cit.relevanceScore)} match${hashTag})`
       );
       lines.push(`> ${cit.reason}`);
       lines.push('```text');

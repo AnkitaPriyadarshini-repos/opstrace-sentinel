@@ -8,6 +8,7 @@ import {
   TraceStep,
 } from '@/types/opstrace';
 import { computeEvidenceConfidence } from './confidence';
+import { computeLineId, computeSnippetHash, normalizeSnippetText } from './hash';
 
 export type SourceDocumentInput = Pick<
   KnowledgeDocument,
@@ -18,10 +19,6 @@ export interface ValidationOutcome {
   validCitations: CitationExcerpt[];
   validatedSteps: Omit<TraceStep, 'id' | 'sessionId'>[];
   rejectedCitations: RejectedCitation[];
-}
-
-function normalizeText(value: string): string {
-  return value.replace(/\r\n/g, '\n').trim();
 }
 
 export function validateSingleCitation(
@@ -66,8 +63,25 @@ export function validateSingleCitation(
     };
   }
 
-  const actualSlice = normalizeText(lines.slice(citation.startLine - 1, citation.endLine).join('\n'));
-  const claimedExcerpt = normalizeText(citation.excerpt);
+  const expectedLineId = computeLineId(doc.id, citation.startLine, citation.endLine);
+  if (citation.line_id !== undefined && citation.line_id !== expectedLineId) {
+    return {
+      valid: false,
+      rejection: {
+        id: citation.id,
+        documentId: citation.documentId,
+        fileName: doc.fileName,
+        startLine: citation.startLine,
+        endLine: citation.endLine,
+        reason: `Invalid line_id "${citation.line_id}" (expected "${expectedLineId}").`,
+      },
+    };
+  }
+
+  const actualSlice = normalizeSnippetText(
+    lines.slice(citation.startLine - 1, citation.endLine).join('\n')
+  );
+  const claimedExcerpt = normalizeSnippetText(citation.excerpt);
 
   if (!claimedExcerpt || actualSlice !== claimedExcerpt) {
     return {
@@ -83,10 +97,27 @@ export function validateSingleCitation(
     };
   }
 
+  const expectedHash = computeSnippetHash(actualSlice);
+  if (citation.snippetHash !== undefined && citation.snippetHash !== expectedHash) {
+    return {
+      valid: false,
+      rejection: {
+        id: citation.id,
+        documentId: citation.documentId,
+        fileName: doc.fileName,
+        startLine: citation.startLine,
+        endLine: citation.endLine,
+        reason: `Snippet hash mismatch for ${expectedLineId} (expected ${expectedHash}, got ${citation.snippetHash}).`,
+      },
+    };
+  }
+
   return {
     valid: true,
     citation: {
       ...citation,
+      line_id: expectedLineId,
+      snippetHash: expectedHash,
       documentTitle: doc.title,
       fileName: doc.fileName,
       category: doc.category,
@@ -188,15 +219,18 @@ export function runCitationAuditProof(params: {
   missingEvidence: string[];
 }): CitationAuditProofResult {
   const targetDoc = params.documents[0];
+  const syntheticExcerpt = 'Synthetic fabricated error at line 999: OOMKilled container restart';
   const injectedCitation: CitationExcerpt = {
     id: 'audit_bad_cit_999',
+    line_id: computeLineId(targetDoc?.id ?? 'audit_missing_doc', 999, 999),
+    snippetHash: computeSnippetHash(syntheticExcerpt),
     documentId: targetDoc?.id ?? 'audit_missing_doc',
     documentTitle: targetDoc?.title ?? 'Synthetic Unverified Source',
     fileName: targetDoc?.fileName ?? 'unverified-log.log',
     category: targetDoc?.category ?? 'log',
     startLine: 999,
     endLine: 999,
-    excerpt: 'Synthetic fabricated error at line 999: OOMKilled container restart',
+    excerpt: syntheticExcerpt,
     relevanceScore: 0.99,
     reason: 'Interactive validator test: synthetic out-of-bounds line 999',
   };

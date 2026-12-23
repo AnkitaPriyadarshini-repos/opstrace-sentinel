@@ -23,6 +23,7 @@ import {
 import { TelemetrySparkline } from '@/components/incident/TelemetrySparkline';
 import { DemoScenarioId } from '@/data/demoIncident';
 import { CUSTOM_LOG_SAMPLES, CustomLogSample } from '@/data/sampleLogs';
+import { getClientAuthHeaders } from '@/lib/amplify/client';
 import { buildPostMortemMarkdown } from '@/lib/exportPostMortem';
 import { cn, formatTimeShort } from '@/lib/utils';
 import {
@@ -137,9 +138,13 @@ export function IncidentChat({
     setDispatchResult(null);
     try {
       const markdown = buildPostMortemMarkdown(session, workspace, allCitations);
+      const authHeaders = await getClientAuthHeaders();
       const res = await fetch('/api/dispatch', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...authHeaders,
+        },
         body: JSON.stringify({
           webhookUrl: webhookUrl.trim(),
           title: session.title,

@@ -6,6 +6,7 @@ import { IncidentChat } from '@/components/incident/IncidentChat';
 import { ReasoningTrace } from '@/components/incident/ReasoningTrace';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { TopBar } from '@/components/layout/TopBar';
+import { DashboardErrorBoundary } from '@/components/ui/ErrorBoundary';
 import {
   AUTH_WORKSPACE_ID,
   DEMO_DOCUMENTS,
@@ -15,6 +16,7 @@ import {
   DemoScenarioId,
 } from '@/data/demoIncident';
 import { CustomLogSample } from '@/data/sampleLogs';
+import { getClientAuthHeaders } from '@/lib/amplify/client';
 import { getBackendService } from '@/lib/backend';
 import {
   inferDocumentCategory,
@@ -80,7 +82,7 @@ function DashboardSkeleton() {
   );
 }
 
-export default function OpsTraceDashboard() {
+function OpsTraceDashboardInner() {
   const [isBootstrapping, setIsBootstrapping] = useState(true);
   const [mode, setMode] = useState<ExecutionMode>('local');
   const [health, setHealth] = useState<RuntimeHealth | null>(null);
@@ -489,9 +491,13 @@ export default function OpsTraceDashboard() {
     setLiveConfidence(0);
 
     try {
+      const authHeaders = await getClientAuthHeaders();
       const response = await fetch('/api/analyze', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...authHeaders,
+        },
         body: JSON.stringify({
           workspaceId: targetWorkspace.id,
           workspaceName: targetWorkspace.name,
@@ -506,11 +512,13 @@ export default function OpsTraceDashboard() {
           })),
           history: existingMessages.map((m) => ({ role: m.role, content: m.content })),
           preferLocalEngine: mode === 'local' && !health?.llmConfigured,
+          useLiveCloudWatch: mode === 'aws' && health?.ingestionMode === 'LIVE',
         }),
       });
 
       if (!response.ok) {
-        throw new Error('Analysis endpoint failed');
+        const errPayload = (await response.json().catch(() => ({}))) as { error?: string };
+        throw new Error(errPayload.error || `Analysis endpoint failed (HTTP ${response.status})`);
       }
 
       const result = (await response.json()) as AnalyzeIncidentResponse;
@@ -579,6 +587,7 @@ export default function OpsTraceDashboard() {
         setSelectedCitationId(result.citations[0].id);
       }
     } catch (err) {
+      setLiveSteps([]);
       const errorMsg: IncidentMessage = {
         id: createId('msg'),
         role: 'assistant',
@@ -821,5 +830,13 @@ export default function OpsTraceDashboard() {
         }}
       />
     </div>
+  );
+}
+
+export default function OpsTraceDashboard() {
+  return (
+    <DashboardErrorBoundary>
+      <OpsTraceDashboardInner />
+    </DashboardErrorBoundary>
   );
 }

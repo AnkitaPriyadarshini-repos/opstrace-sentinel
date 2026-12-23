@@ -163,8 +163,14 @@ export function CitationDrawer({
                   </div>
                 </div>
 
-                <div className="border-b border-zinc-800/60 bg-[#09090B]/70 px-3 py-1 font-mono text-[10px] text-zinc-400">
-                  {citation.reason}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/60 bg-[#09090B]/70 px-3 py-1 font-mono text-[10px] text-zinc-400">
+                  <span>{citation.reason}</span>
+                  {(citation.line_id || citation.snippetHash) && (
+                    <span className="text-zinc-500 tabular-nums">
+                      {citation.line_id ? `${citation.line_id}` : ''}
+                      {citation.snippetHash ? ` · ${citation.snippetHash}` : ''}
+                    </span>
+                  )}
                 </div>
 
                 <div className="overflow-x-auto bg-[#09090B] px-3 py-2 font-mono text-[11px] leading-relaxed">

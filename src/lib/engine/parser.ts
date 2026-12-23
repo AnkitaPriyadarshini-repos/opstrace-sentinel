@@ -4,6 +4,7 @@ import {
   KnowledgeDocument,
   SupportedFileExtension,
 } from '@/types/opstrace';
+import { computeLineId, computeSnippetHash } from './hash';
 
 export interface ParsedLogSignals {
   totalLines: number;
@@ -437,6 +438,8 @@ export function retrieveRelevantCitations(
   const limit = options?.limit ?? 4;
   const toCitation = (item: (typeof scored)[number]): CitationExcerpt => ({
     id: item.chunk.id,
+    line_id: computeLineId(item.chunk.documentId, item.chunk.startLine, item.chunk.endLine),
+    snippetHash: computeSnippetHash(item.chunk.excerpt),
     documentId: item.chunk.documentId,
     documentTitle: item.chunk.documentTitle,
     fileName: item.chunk.fileName,
