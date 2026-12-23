@@ -61,9 +61,6 @@ interface IncidentChatProps {
 
 const STATUS_OPTIONS: IncidentStatus[] = ['investigating', 'mitigated', 'resolved'];
 
-const HIGHLIGHT_TOKEN_REGEX =
-  /\b(PGPoolExhaustedError|JWKSFetchTimeout|OOMKilled|502|503|504|timeout|pool|v2\.18\.4|rollback|mitigation)\b/gi;
-
 function pickHighSignalLine(doc: KnowledgeDocument): { lineNum: number; excerpt: string } {
   const lines = doc.content.split(/\r?\n/);
   const signalRx =
@@ -86,51 +83,8 @@ function pickHighSignalLine(doc: KnowledgeDocument): { lineNum: number; excerpt:
   return { lineNum: 1, excerpt: doc.summary || doc.fileName };
 }
 
-function renderHighlightedSnippet(text: string) {
-  const clipped = text.length > 108 ? `${text.slice(0, 105)}...` : text;
-  const parts = clipped.split(HIGHLIGHT_TOKEN_REGEX);
-
-  return parts.map((part, idx) => {
-    const lower = part.toLowerCase();
-    if (
-      lower === '502' ||
-      lower === '503' ||
-      lower === '504' ||
-      lower === 'pgpoolexhaustederror' ||
-      lower === 'oomkilled' ||
-      lower === 'jwksfetchtimeout'
-    ) {
-      return (
-        <span
-          key={idx}
-          className="rounded-[3px] border border-rose-500/30 bg-rose-500/15 px-1 py-0 text-rose-300"
-        >
-          {part}
-        </span>
-      );
-    }
-    if (lower === 'timeout' || lower === 'pool') {
-      return (
-        <span
-          key={idx}
-          className="rounded-[3px] border border-amber-500/30 bg-amber-500/15 px-1 py-0 text-amber-300"
-        >
-          {part}
-        </span>
-      );
-    }
-    if (lower === 'v2.18.4' || lower === 'rollback' || lower === 'mitigation') {
-      return (
-        <span
-          key={idx}
-          className="rounded-[3px] border border-sky-400/30 bg-sky-400/15 px-1 py-0 text-sky-300"
-        >
-          {part}
-        </span>
-      );
-    }
-    return <span key={idx}>{part}</span>;
-  });
+function formatSnippet(text: string): string {
+  return text.length > 108 ? `${text.slice(0, 105)}...` : text;
 }
 
 export function IncidentChat({
@@ -452,7 +406,7 @@ export function IncidentChat({
         {messages.length === 0 ? (
           <div className="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-2">
             {/* Compact Utility Workspace Header */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-400/[0.14] pb-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-400/[0.12] pb-2">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] text-slate-400 tabular-nums">
                 <span className="font-semibold text-[#f8fafc]">
                   {workspace?.name ?? 'default-workspace'}
@@ -465,43 +419,20 @@ export function IncidentChat({
               <Badge variant="emerald">Fail-closed validator</Badge>
             </div>
 
-            {/* 3-Second Clarity Flow Strip */}
-            <div className="space-y-1.5">
-              <p className="font-sans text-[11.5px] leading-snug text-slate-300">
-                Every root-cause claim is checked against exact source line IDs. If evidence is
-                missing, it stops instead of guessing.
-              </p>
-              <div className="flex flex-wrap items-center justify-between gap-1 rounded-md border border-slate-400/[0.14] bg-[#0f131a] px-2.5 py-1.5 font-mono text-[10px] text-slate-300">
-                <span className="inline-flex items-center gap-1 rounded border border-slate-400/[0.12] bg-[#090b0f] px-1.5 py-0.5">
-                  <span className="text-sky-400">1.</span>
-                  <span>Logs &amp; Runbooks</span>
-                </span>
-                <span className="text-slate-600">→</span>
-                <span className="inline-flex items-center gap-1 rounded border border-slate-400/[0.12] bg-[#090b0f] px-1.5 py-0.5">
-                  <span className="text-sky-400">2.</span>
-                  <span>5-Stage Trace</span>
-                </span>
-                <span className="text-slate-600">→</span>
-                <span className="inline-flex items-center gap-1 rounded border border-slate-400/[0.12] bg-[#090b0f] px-1.5 py-0.5">
-                  <span className="text-emerald-400">3.</span>
-                  <span>Line-Verified Citations</span>
-                </span>
-                <span className="text-slate-600">→</span>
-                <span className="inline-flex items-center gap-1 rounded border border-slate-400/[0.12] bg-[#090b0f] px-1.5 py-0.5">
-                  <span className="text-amber-400">4.</span>
-                  <span>Honest Refutation / COE</span>
-                </span>
-              </div>
-            </div>
+            {/* Single Plain-English Guidance Line */}
+            <p className="font-sans text-xs leading-relaxed text-slate-300">
+              Every root-cause claim is checked against exact source line IDs. If evidence is
+              missing, it stops instead of guessing.
+            </p>
 
             {/* 2-Column Semantic Scenario Grid */}
-            <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-              {/* Scenario 01: Grounded Checkout 502 (Primary Action + Rose Fault Bar) */}
+            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+              {/* Scenario 01: Grounded Checkout 502 */}
               <button
                 type="button"
                 disabled={isAnalyzing}
                 onClick={() => onLaunchScenario('checkout-502')}
-                className="group flex flex-col justify-between rounded-md border border-slate-400/[0.14] border-l-[3px] border-l-rose-500 bg-[#0f131a] p-2.5 text-left transition-colors duration-150 hover:border-slate-400/[0.26] hover:bg-[#151b26] disabled:opacity-50"
+                className="group flex flex-col justify-between rounded-md border border-slate-400/[0.14] border-l-[3px] border-l-rose-500 bg-[#0f131a] p-3 text-left transition-colors duration-150 hover:border-slate-400/[0.26] hover:bg-[#151b26] disabled:opacity-50"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
@@ -511,18 +442,14 @@ export function IncidentChat({
                     <Badge variant="red">SEV-1</Badge>
                   </div>
 
-                  <div className="mt-1 font-mono text-[9.5px] font-semibold uppercase tracking-[0.06em] text-emerald-400">
-                    PASS CASE · GROUNDED ROOT CAUSE
-                  </div>
-
-                  <div className="mt-1 flex items-baseline justify-between font-mono tabular-nums">
+                  <div className="mt-1.5 flex items-baseline justify-between font-mono tabular-nums">
                     <span className="text-[13px] font-semibold text-rose-400">18.4% 5xx</span>
                     <span className="text-[12px] font-semibold text-emerald-400">
                       98% evidence score
                     </span>
                   </div>
 
-                  <div className="mt-1 rounded border border-slate-400/[0.12] bg-[#090b0f] px-2 py-1">
+                  <div className="mt-1.5 rounded border border-slate-400/[0.1] bg-[#090b0f] px-2 py-1">
                     <svg
                       viewBox="0 0 220 36"
                       className="h-7 w-full overflow-visible"
@@ -559,23 +486,23 @@ export function IncidentChat({
                     </svg>
                   </div>
 
-                  <p className="mt-1 truncate font-sans text-[11px] text-slate-400">
+                  <p className="mt-1.5 truncate font-sans text-[11.5px] text-slate-400">
                     Ingress 502 timeouts, PgBouncer runbook, v2.18.4 telemetry
                   </p>
                 </div>
 
-                <div className="mt-1.5 inline-flex w-fit items-center gap-1.5 rounded-[4px] border border-sky-400/40 bg-sky-400/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-sky-300 transition-colors duration-150 group-hover:border-sky-400/65 group-hover:bg-sky-400/25 group-hover:text-sky-100">
+                <div className="mt-2 inline-flex w-fit items-center gap-1.5 rounded-[4px] border border-sky-400/50 bg-sky-400/20 px-2.5 py-1 font-mono text-[11px] font-semibold text-sky-200 transition-colors duration-150 group-hover:border-sky-400/75 group-hover:bg-sky-400/30 group-hover:text-white">
                   <span>Run trace</span>
                   <ArrowRight className="h-3 w-3 transition-transform duration-150 group-hover:translate-x-0.5" />
                 </div>
               </button>
 
-              {/* Scenario 02: Auth 504 Refuted (Amber Caution Bar) */}
+              {/* Scenario 02: Auth 504 Refuted */}
               <button
                 type="button"
                 disabled={isAnalyzing}
                 onClick={() => onLaunchScenario('auth-timeout-ambiguous')}
-                className="group flex flex-col justify-between rounded-md border border-slate-400/[0.14] border-l-[3px] border-l-amber-500 bg-[#0f131a] p-2.5 text-left transition-colors duration-150 hover:border-slate-400/[0.26] hover:bg-[#151b26] disabled:opacity-50"
+                className="group flex flex-col justify-between rounded-md border border-slate-400/[0.14] border-l-[3px] border-l-amber-500 bg-[#0f131a] p-3 text-left transition-colors duration-150 hover:border-slate-400/[0.26] hover:bg-[#151b26] disabled:opacity-50"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
@@ -585,16 +512,12 @@ export function IncidentChat({
                     <Badge variant="amber">INSUFFICIENT</Badge>
                   </div>
 
-                  <div className="mt-1 font-mono text-[9.5px] font-semibold uppercase tracking-[0.06em] text-amber-400">
-                    REFUSAL CASE · MISSING EVIDENCE
-                  </div>
-
-                  <div className="mt-1 flex items-baseline justify-between font-mono tabular-nums">
+                  <div className="mt-1.5 flex items-baseline justify-between font-mono tabular-nums">
                     <span className="text-[13px] font-semibold text-emerald-400">24% DB Pool</span>
                     <span className="text-[12px] font-semibold text-amber-400">33% cap</span>
                   </div>
 
-                  <div className="mt-1 rounded border border-slate-400/[0.12] bg-[#090b0f] px-2 py-1">
+                  <div className="mt-1.5 rounded border border-slate-400/[0.1] bg-[#090b0f] px-2 py-1">
                     <svg
                       viewBox="0 0 220 36"
                       className="h-7 w-full overflow-visible"
@@ -639,31 +562,31 @@ export function IncidentChat({
                     </svg>
                   </div>
 
-                  <p className="mt-1 truncate font-sans text-[11px] text-slate-400">
+                  <p className="mt-1.5 truncate font-sans text-[11.5px] text-slate-400">
                     Rules out DB/Redis saturation; halts on missing VPC/DNS logs
                   </p>
                 </div>
 
-                <div className="mt-1.5 inline-flex w-fit items-center gap-1.5 rounded-[4px] border border-slate-400/[0.2] bg-[#090b0f] px-2 py-0.5 font-mono text-[11px] font-medium text-slate-200 transition-colors duration-150 group-hover:border-amber-400/50 group-hover:text-amber-300">
+                <div className="mt-2 inline-flex w-fit items-center gap-1.5 rounded-[4px] border border-slate-400/[0.18] bg-[#090b0f] px-2.5 py-1 font-mono text-[11px] font-medium text-slate-300 transition-colors duration-150 group-hover:border-amber-400/45 group-hover:text-amber-300">
                   <span>Run refutation</span>
                   <ArrowRight className="h-3 w-3 transition-transform duration-150 group-hover:translate-x-0.5" />
                 </div>
               </button>
             </div>
 
-            {/* Action-Driven Indexed Evidence Preview (Zero Dead Gap) */}
-            <div className="min-w-0 overflow-hidden rounded-md border border-slate-400/[0.14] bg-[#0f131a]">
-              <div className="flex items-center justify-between border-b border-slate-400/[0.14] bg-[#0f131a] px-3 py-1.5">
-                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+            {/* Quiet Indexed Artifacts Preview */}
+            <div className="min-w-0 overflow-hidden rounded-md border border-slate-400/[0.09] bg-[#0c1016]">
+              <div className="flex items-center justify-between border-b border-slate-400/[0.08] px-3 py-1.5">
+                <span className="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-slate-500">
                   Indexed Artifacts
                 </span>
-                <span className="font-mono text-[10px] text-slate-400 tabular-nums">
-                  {previewRows.length} files · {totalLines} lines ready
+                <span className="font-mono text-[10px] text-slate-500 tabular-nums">
+                  {previewRows.length} files · {totalLines} lines
                 </span>
               </div>
 
-              <div className="divide-y divide-slate-400/[0.1]">
-                {previewRows.map(({ doc, lineNum, excerpt }, idx) => (
+              <div className="divide-y divide-slate-400/[0.07]">
+                {previewRows.map(({ doc, lineNum, excerpt }) => (
                   <button
                     key={doc.id}
                     type="button"
@@ -674,20 +597,17 @@ export function IncidentChat({
                         setInput(`Analyze ${doc.fileName} around line ${lineNum}`);
                       }
                     }}
-                    className={cn(
-                      'group flex w-full min-w-0 items-center gap-2 px-3 py-1.5 text-left font-mono text-[11px] transition-colors duration-150 hover:bg-[#151b26]',
-                      idx % 2 === 1 ? 'bg-[#121721]/65' : 'bg-[#0f131a]'
-                    )}
+                    className="group flex w-full min-w-0 items-center gap-2 px-3 py-1.5 text-left font-mono text-[11px] transition-colors duration-150 hover:bg-[#131922]"
                     title={`Inspect ${doc.fileName} starting at line ${lineNum}`}
                   >
-                    <span className="w-8 shrink-0 rounded border border-slate-400/[0.16] bg-[#090b0f] px-1 py-0.5 text-center text-[10px] font-semibold text-slate-300 tabular-nums">
+                    <span className="w-7 shrink-0 text-[10px] text-slate-500 tabular-nums">
                       L{lineNum}
                     </span>
-                    <span className="w-32 lg:w-36 shrink-0 truncate text-[11px] font-medium text-[#f8fafc] group-hover:text-sky-300">
+                    <span className="w-32 lg:w-36 shrink-0 truncate text-[11px] text-slate-300 group-hover:text-slate-100">
                       {doc.fileName}
                     </span>
-                    <span className="min-w-0 flex-1 truncate text-[10.5px] text-slate-400">
-                      {renderHighlightedSnippet(excerpt)}
+                    <span className="min-w-0 flex-1 truncate text-[10.5px] text-slate-500">
+                      {formatSnippet(excerpt)}
                     </span>
                   </button>
                 ))}

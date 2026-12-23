@@ -51,8 +51,8 @@ const STREAM_DELAYS_MS = [280, 320, 360, 300, 340] as const;
 
 function DashboardSkeleton() {
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#090b0f] text-slate-100">
-      <div className="flex h-full w-64 xl:w-72 shrink-0 flex-col border-r border-slate-400/[0.14] bg-[#0f131a] p-4 space-y-4">
+    <div className="flex h-screen w-full overflow-hidden bg-[#090b0f] text-slate-100">
+      <div className="flex h-full w-52 xl:w-56 shrink-0 flex-col border-r border-slate-400/[0.14] bg-[#0f131a] p-4 space-y-4">
         <div className="h-6 w-28 animate-pulse rounded bg-[#151b26]" />
         <div className="h-9 w-full animate-pulse rounded bg-[#151b26]" />
         <div className="space-y-2 pt-2">
@@ -71,7 +71,7 @@ function DashboardSkeleton() {
             <div className="h-24 w-full animate-pulse rounded-md bg-[#0f131a]" />
             <div className="h-36 w-full animate-pulse rounded-md bg-[#0f131a]/70" />
           </div>
-          <div className="w-[42%] min-w-[320px] border-l border-slate-400/[0.14] bg-[#0f131a] p-4 space-y-3">
+          <div className="w-[272px] xl:w-[296px] border-l border-slate-400/[0.14] bg-[#0f131a] p-4 space-y-3">
             {[1, 2, 3, 4, 5].map((i) => (
               <div key={i} className="h-14 w-full animate-pulse rounded-md bg-[#151b26]/60" />
             ))}

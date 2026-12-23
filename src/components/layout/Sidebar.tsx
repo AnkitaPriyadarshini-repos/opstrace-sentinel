@@ -96,7 +96,7 @@ export function Sidebar({
   }
 
   return (
-    <aside className="flex h-full w-56 xl:w-60 shrink-0 flex-col border-r border-slate-400/[0.14] bg-[#0f131a]">
+    <aside className="flex h-full w-52 xl:w-56 shrink-0 flex-col border-r border-slate-400/[0.14] bg-[#0f131a]">
       {/* Brand */}
       <div className="flex h-10 items-center justify-between border-b border-slate-400/[0.14] px-4">
         <div className="flex items-center gap-2">
@@ -159,9 +159,9 @@ export function Sidebar({
           type="button"
           onClick={() => onRunDemoIncident(selectedScenarioId)}
           disabled={isAnalyzing}
-          className="flex w-full items-center justify-center gap-1.5 rounded-[5px] border border-sky-400/45 bg-sky-400/15 px-3 py-1.5 font-sans text-[11px] font-semibold text-sky-200 transition-colors duration-150 hover:border-sky-400/70 hover:bg-sky-400/25 hover:text-[#f8fafc] disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex w-full items-center justify-center gap-1.5 rounded-[5px] border border-slate-400/[0.18] bg-[#151b26] px-3 py-1.5 font-sans text-[11px] font-medium text-slate-200 transition-colors duration-150 hover:border-slate-400/[0.32] hover:text-[#f8fafc] disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <Play className="h-3 w-3 fill-sky-300/30 text-sky-300" />
+          <Play className="h-3 w-3 text-slate-400" />
           <span>{isAnalyzing ? 'Tracing...' : 'Run Selected'}</span>
         </button>
       </div>

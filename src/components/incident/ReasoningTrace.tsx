@@ -51,13 +51,13 @@ interface ReasoningTraceProps {
 
 const STAGE_META: Record<
   TraceStage,
-  { tag: string; shortTag: string; icon: React.ComponentType<{ className?: string }> }
+  { tag: string; icon: React.ComponentType<{ className?: string }> }
 > = {
-  LOG_PARSING: { tag: 'Log Parsing', shortTag: 'Parse', icon: FileSearch },
-  RUNBOOK_RETRIEVAL: { tag: 'Runbook Retrieval', shortTag: 'Retrieve', icon: BookMarked },
-  ROOT_CAUSE_HYPOTHESIS: { tag: 'Root Cause Hypothesis', shortTag: 'Hypothesize', icon: GitBranch },
-  VERIFICATION_CHECK: { tag: 'Verification Check', shortTag: 'Verify', icon: ShieldCheck },
-  ACTIONABLE_MITIGATION: { tag: 'Actionable Mitigation Plan', shortTag: 'Mitigate', icon: Wrench },
+  LOG_PARSING: { tag: 'Log Parsing', icon: FileSearch },
+  RUNBOOK_RETRIEVAL: { tag: 'Runbook Retrieval', icon: BookMarked },
+  ROOT_CAUSE_HYPOTHESIS: { tag: 'Root Cause Hypothesis', icon: GitBranch },
+  VERIFICATION_CHECK: { tag: 'Verification Check', icon: ShieldCheck },
+  ACTIONABLE_MITIGATION: { tag: 'Actionable Mitigation Plan', icon: Wrench },
 };
 
 const EMPTY_STAGES: TraceStage[] = [
@@ -103,9 +103,17 @@ export function ReasoningTrace({
       : overallConfidence;
 
   const displayedDurationMs = isAnalyzing ? liveElapsedMs : totalLatencyMs;
+  const isIdle = steps.length === 0 && !isAnalyzing;
 
   return (
-    <section className="flex h-full w-[38%] min-w-[300px] xl:min-w-[350px] max-w-[480px] shrink-0 flex-col border-l border-slate-400/[0.14] bg-[#0f131a] overflow-hidden">
+    <section
+      className={cn(
+        'flex h-full shrink-0 flex-col border-l border-slate-400/[0.14] bg-[#0f131a] overflow-hidden transition-[width] duration-200',
+        isIdle
+          ? 'w-[272px] xl:w-[296px]'
+          : 'w-[38%] min-w-[300px] xl:min-w-[350px] max-w-[460px]'
+      )}
+    >
       {/* Header */}
       <div className="flex h-10 min-w-0 shrink-0 items-center justify-between gap-2 border-b border-slate-400/[0.14] bg-[#0f131a] px-3">
         <div className="flex min-w-0 items-center gap-1.5">
@@ -147,48 +155,11 @@ export function ReasoningTrace({
           <Badge
             variant="default"
             className={cn(
-              displayedDurationMs > 0 ? 'hidden 2xl:inline-flex' : 'hidden xl:inline-flex'
+              displayedDurationMs > 0 ? 'hidden 2xl:inline-flex' : 'inline-flex'
             )}
           >
             {engineUsed}
           </Badge>
-        </div>
-      </div>
-
-      {/* Pipeline Bar */}
-      <div className="border-b border-slate-400/[0.14] bg-[#090b0f]/70 px-3 py-2">
-        <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-[9.5px] text-slate-500">
-          {EMPTY_STAGES.map((stage, idx) => {
-            const matched = steps.find((s) => s.stage === stage);
-            const active = matched?.status === 'running';
-            const done = matched?.status === 'completed';
-            const refuted = matched?.status === 'refuted';
-            const insufficient = matched?.status === 'insufficient_evidence';
-
-            return (
-              <div key={stage} className="flex items-center gap-0.5">
-                <span
-                  className={cn(
-                    'rounded-[4px] border px-1.5 py-0.5 whitespace-nowrap tabular-nums transition-colors duration-150',
-                    done
-                      ? 'border-emerald-500/30 bg-emerald-500/[0.10] text-emerald-400'
-                      : refuted
-                        ? 'border-rose-500/35 bg-rose-500/[0.12] text-rose-400'
-                        : insufficient
-                          ? 'border-amber-500/30 bg-amber-500/[0.10] text-amber-400'
-                          : active
-                            ? 'border-emerald-400/45 bg-emerald-400/[0.12] text-emerald-300'
-                            : 'border-slate-400/[0.14] bg-[#0f131a] text-slate-400'
-                  )}
-                >
-                  {STAGE_META[stage].shortTag}
-                </span>
-                {idx < EMPTY_STAGES.length - 1 && (
-                  <span className="hidden xl:inline text-slate-600">→</span>
-                )}
-              </div>
-            );
-          })}
         </div>
       </div>
 
