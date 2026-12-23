@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { FormEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   ArrowUp,
@@ -14,14 +14,15 @@ import {
   Terminal,
   X,
 } from 'lucide-react';
+import { CitationDrawer } from '@/components/incident/CitationDrawer';
+import { TelemetrySparkline } from '@/components/incident/TelemetrySparkline';
 import {
   Badge,
   IncidentStatusBadge,
   SeverityBadge,
   VerdictBadge,
 } from '@/components/ui/Badge';
-import { TelemetrySparkline } from '@/components/incident/TelemetrySparkline';
-import { DemoScenarioId } from '@/data/demoIncident';
+import { DEMO_DOCUMENTS, DemoScenarioId } from '@/data/demoIncident';
 import { CUSTOM_LOG_SAMPLES, CustomLogSample } from '@/data/sampleLogs';
 import { getClientAuthHeaders } from '@/lib/amplify/client';
 import { buildPostMortemMarkdown } from '@/lib/exportPostMortem';
@@ -31,6 +32,7 @@ import {
   IncidentMessage,
   IncidentSession,
   IncidentStatus,
+  KnowledgeDocument,
   Workspace,
 } from '@/types/opstrace';
 
@@ -45,10 +47,12 @@ interface IncidentChatProps {
   isAnalyzing: boolean;
   documentCount: number;
   totalLines: number;
+  documents?: KnowledgeDocument[];
   followupPrompts: string[];
   onSendQuery: (query: string) => Promise<void>;
   onUpdateStatus: (status: IncidentStatus) => Promise<void>;
   onOpenCitation: (citationId: string) => void;
+  onInspectDocument?: (doc: KnowledgeDocument) => void;
   onToggleDrawer: () => void;
   onExportPostMortem: () => void;
   onLaunchScenario: (scenarioId: DemoScenarioId) => void;
@@ -56,6 +60,78 @@ interface IncidentChatProps {
 }
 
 const STATUS_OPTIONS: IncidentStatus[] = ['investigating', 'mitigated', 'resolved'];
+
+const HIGHLIGHT_TOKEN_REGEX =
+  /\b(PGPoolExhaustedError|JWKSFetchTimeout|OOMKilled|502|503|504|timeout|pool|v2\.18\.4|rollback|mitigation)\b/gi;
+
+function pickHighSignalLine(doc: KnowledgeDocument): { lineNum: number; excerpt: string } {
+  const lines = doc.content.split(/\r?\n/);
+  const signalRx =
+    /\b(ERROR|CRITICAL|PGPoolExhaustedError|JWKSFetchTimeout|OOMKilled|502|504|timeout|pool|v2\.18\.4|mitigation|rollback|seq_scan)\b/i;
+
+  for (let i = 0; i < lines.length; i++) {
+    const trimmed = lines[i].trim();
+    if (trimmed && signalRx.test(trimmed)) {
+      return { lineNum: i + 1, excerpt: trimmed };
+    }
+  }
+
+  for (let i = 0; i < lines.length; i++) {
+    const trimmed = lines[i].trim();
+    if (trimmed) {
+      return { lineNum: i + 1, excerpt: trimmed };
+    }
+  }
+
+  return { lineNum: 1, excerpt: doc.summary || doc.fileName };
+}
+
+function renderHighlightedSnippet(text: string) {
+  const clipped = text.length > 108 ? `${text.slice(0, 105)}...` : text;
+  const parts = clipped.split(HIGHLIGHT_TOKEN_REGEX);
+
+  return parts.map((part, idx) => {
+    const lower = part.toLowerCase();
+    if (
+      lower === '502' ||
+      lower === '503' ||
+      lower === '504' ||
+      lower === 'pgpoolexhaustederror' ||
+      lower === 'oomkilled' ||
+      lower === 'jwksfetchtimeout'
+    ) {
+      return (
+        <span
+          key={idx}
+          className="rounded-[3px] border border-rose-500/30 bg-rose-500/15 px-1 py-0 text-rose-300"
+        >
+          {part}
+        </span>
+      );
+    }
+    if (lower === 'timeout' || lower === 'pool') {
+      return (
+        <span
+          key={idx}
+          className="rounded-[3px] border border-amber-500/30 bg-amber-500/15 px-1 py-0 text-amber-300"
+        >
+          {part}
+        </span>
+      );
+    }
+    if (lower === 'v2.18.4' || lower === 'rollback' || lower === 'mitigation') {
+      return (
+        <span
+          key={idx}
+          className="rounded-[3px] border border-sky-400/30 bg-sky-400/15 px-1 py-0 text-sky-300"
+        >
+          {part}
+        </span>
+      );
+    }
+    return <span key={idx}>{part}</span>;
+  });
+}
 
 export function IncidentChat({
   workspace,
@@ -68,10 +144,12 @@ export function IncidentChat({
   isAnalyzing,
   documentCount,
   totalLines,
+  documents,
   followupPrompts,
   onSendQuery,
   onUpdateStatus,
   onOpenCitation,
+  onInspectDocument,
   onToggleDrawer,
   onExportPostMortem,
   onLaunchScenario,
@@ -82,13 +160,23 @@ export function IncidentChat({
   const [coeCopied, setCoeCopied] = useState(false);
   const [webhookOpen, setWebhookOpen] = useState(false);
   const [webhookUrl, setWebhookUrl] = useState('');
-  const [webhookFormat, setWebhookFormat] = useState<'auto' | 'slack' | 'discord' | 'telegram' | 'generic'>('auto');
+  const [webhookFormat, setWebhookFormat] = useState<
+    'auto' | 'slack' | 'discord' | 'telegram' | 'generic'
+  >('auto');
   const [isDispatching, setIsDispatching] = useState(false);
   const [dispatchResult, setDispatchResult] = useState<{
     ok: boolean;
     message: string;
   } | null>(null);
   const endOfMessagesRef = useRef<HTMLDivElement | null>(null);
+
+  const previewRows = useMemo(() => {
+    const sourceDocs = documents && documents.length > 0 ? documents : DEMO_DOCUMENTS;
+    return sourceDocs.slice(0, 4).map((doc) => ({
+      doc,
+      ...pickHighSignalLine(doc),
+    }));
+  }, [documents]);
 
   useEffect(() => {
     endOfMessagesRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -184,12 +272,12 @@ export function IncidentChat({
     .find((msg) => msg.role === 'assistant')?.id;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-[#09090B]">
+    <div className="flex min-h-0 flex-1 flex-col bg-[#090b0f]">
       {/* Sub-header */}
-      <div className="relative flex h-11 shrink-0 items-center justify-between gap-2 border-b border-zinc-800/80 bg-[#09090B] px-4">
+      <div className="relative flex h-10 shrink-0 items-center justify-between gap-2 border-b border-slate-400/[0.14] bg-[#0f131a]/65 px-4">
         <div className="flex min-w-0 items-center gap-2.5">
-          <Terminal className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
-          <span className="truncate text-xs font-medium text-zinc-100">
+          <Terminal className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+          <span className="truncate text-xs font-semibold text-[#f8fafc]">
             {session ? session.title : 'Incident Console'}
           </span>
           {session && (
@@ -203,7 +291,7 @@ export function IncidentChat({
 
         <div className="flex shrink-0 items-center gap-1.5">
           {session && (
-            <div className="hidden xl:flex items-center rounded border border-zinc-800 bg-[#0F0F12] p-0.5">
+            <div className="hidden xl:flex items-center rounded border border-slate-400/[0.14] bg-[#090b0f] p-0.5">
               {STATUS_OPTIONS.map((status) => (
                 <button
                   key={status}
@@ -212,8 +300,8 @@ export function IncidentChat({
                   className={cn(
                     'rounded-[3px] px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.06em] transition-colors duration-150',
                     session.status === status
-                      ? 'bg-[#18181B] text-zinc-100'
-                      : 'text-zinc-500 hover:text-zinc-300'
+                      ? 'bg-[#151b26] text-[#f8fafc]'
+                      : 'text-slate-400 hover:text-slate-200'
                   )}
                 >
                   {status}
@@ -226,10 +314,10 @@ export function IncidentChat({
             <button
               type="button"
               onClick={() => setCoePreviewOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded border border-zinc-800 bg-[#0F0F12] px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-zinc-300 transition-colors duration-150 hover:border-zinc-700 hover:bg-[#18181B] hover:text-zinc-100"
+              className="inline-flex items-center gap-1.5 rounded-[4px] border border-slate-400/[0.16] bg-[#0f131a] px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-slate-200 transition-colors duration-150 hover:border-slate-400/[0.3] hover:bg-[#151b26]"
               title="Preview generated Correction of Errors (COE) Markdown"
             >
-              <FileText className="h-3 w-3 text-zinc-400" />
+              <FileText className="h-3 w-3 text-slate-400" />
               <span className="hidden sm:inline">Preview COE</span>
             </button>
           )}
@@ -238,10 +326,10 @@ export function IncidentChat({
             <button
               type="button"
               onClick={onExportPostMortem}
-              className="inline-flex items-center gap-1.5 rounded border border-zinc-800 bg-[#0F0F12] px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-zinc-300 transition-colors duration-150 hover:border-zinc-700 hover:bg-[#18181B] hover:text-zinc-100"
+              className="inline-flex items-center gap-1.5 rounded-[4px] border border-slate-400/[0.16] bg-[#0f131a] px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.06em] text-slate-200 transition-colors duration-150 hover:border-slate-400/[0.3] hover:bg-[#151b26]"
               title="Export Correction of Errors (COE) Markdown report"
             >
-              <Download className="h-3 w-3 text-zinc-400" />
+              <Download className="h-3 w-3 text-slate-400" />
               <span className="hidden sm:inline">Export COE</span>
             </button>
           )}
@@ -254,14 +342,14 @@ export function IncidentChat({
                 setDispatchResult(null);
               }}
               className={cn(
-                'inline-flex items-center gap-1.5 rounded border px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.06em] transition-colors duration-150',
+                'inline-flex items-center gap-1.5 rounded-[4px] border px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.06em] transition-colors duration-150',
                 webhookOpen
-                  ? 'border-zinc-600 bg-[#18181B] text-zinc-100'
-                  : 'border-zinc-800 bg-[#0F0F12] text-zinc-300 hover:border-zinc-700 hover:bg-[#18181B] hover:text-zinc-100'
+                  ? 'border-sky-400/45 bg-[#151b26] text-sky-200'
+                  : 'border-slate-400/[0.16] bg-[#0f131a] text-slate-200 hover:border-slate-400/[0.3] hover:bg-[#151b26]'
               )}
               title="Send COE summary to Slack, Discord, Telegram, or JSON webhook"
             >
-              <Send className="h-3 w-3 text-zinc-400" />
+              <Send className="h-3 w-3 text-slate-400" />
               <span className="hidden md:inline">Send COE to Webhook</span>
               <span className="md:hidden">Webhook</span>
             </button>
@@ -271,10 +359,10 @@ export function IncidentChat({
             type="button"
             onClick={onToggleDrawer}
             className={cn(
-              'inline-flex items-center gap-1.5 rounded border px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.06em] tabular-nums transition-colors duration-150',
+              'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[4px] border px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.06em] tabular-nums transition-colors duration-150',
               isDrawerOpen
-                ? 'border-zinc-600 bg-[#18181B] text-zinc-100'
-                : 'border-zinc-800 bg-[#0F0F12] text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
+                ? 'border-sky-400/45 bg-[#151b26] text-[#f8fafc]'
+                : 'border-slate-400/[0.16] bg-[#0f131a] text-slate-300 hover:border-slate-400/[0.3] hover:bg-[#151b26] hover:text-[#f8fafc]'
             )}
           >
             <BookOpen className="h-3 w-3" />
@@ -285,16 +373,16 @@ export function IncidentChat({
         {webhookOpen && session && (
           <form
             onSubmit={handleDispatchWebhook}
-            className="absolute right-4 top-12 z-30 w-80 rounded-md border border-zinc-800 bg-[#0F0F12] p-3.5 shadow-xl space-y-2.5"
+            className="absolute right-4 top-11 z-30 w-80 rounded-md border border-slate-400/[0.2] bg-[#0f131a] p-3.5 shadow-xl space-y-2.5"
           >
             <div className="flex items-center justify-between">
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-zinc-200">
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[#f8fafc]">
                 Send COE to Webhook
               </span>
               <button
                 type="button"
                 onClick={() => setWebhookOpen(false)}
-                className="rounded p-0.5 text-zinc-500 hover:bg-[#18181B] hover:text-zinc-200"
+                className="rounded p-0.5 text-slate-400 hover:bg-[#151b26] hover:text-slate-100"
                 aria-label="Close webhook dispatch popover"
               >
                 <X className="h-3.5 w-3.5" />
@@ -307,7 +395,7 @@ export function IncidentChat({
               value={webhookUrl}
               onChange={(e) => setWebhookUrl(e.target.value)}
               placeholder="https://hooks.slack.com/services/..."
-              className="w-full rounded border border-zinc-800 bg-[#09090B] px-2.5 py-1.5 font-mono text-[11px] text-zinc-100 placeholder:text-zinc-600 focus:border-zinc-600 focus:outline-none"
+              className="w-full rounded border border-slate-400/[0.18] bg-[#090b0f] px-2.5 py-1.5 font-mono text-[11px] text-[#f8fafc] placeholder:text-slate-500 focus:border-sky-400/50 focus:outline-none"
             />
 
             <div className="flex items-center justify-between gap-2">
@@ -319,7 +407,7 @@ export function IncidentChat({
                   )
                 }
                 aria-label="Webhook payload format"
-                className="rounded border border-zinc-800 bg-[#09090B] px-2 py-1 font-mono text-[10px] text-zinc-300 focus:border-zinc-600 focus:outline-none"
+                className="rounded border border-slate-400/[0.18] bg-[#090b0f] px-2 py-1 font-mono text-[10px] text-slate-300 focus:border-sky-400/50 focus:outline-none"
               >
                 <option value="auto">Auto-detect</option>
                 <option value="slack">Slack (text)</option>
@@ -331,7 +419,7 @@ export function IncidentChat({
               <button
                 type="submit"
                 disabled={isDispatching || !webhookUrl.trim()}
-                className="inline-flex items-center gap-1.5 rounded border border-zinc-700 bg-[#18181B] px-2.5 py-1 font-mono text-[10px] font-medium text-zinc-100 transition-colors duration-150 hover:border-zinc-500 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded border border-sky-400/45 bg-sky-400/15 px-2.5 py-1 font-mono text-[10px] font-semibold text-sky-200 transition-colors duration-150 hover:bg-sky-400/25 disabled:opacity-50"
               >
                 {isDispatching ? (
                   <Loader2 className="h-3 w-3 animate-spin" />
@@ -347,8 +435,8 @@ export function IncidentChat({
                 className={cn(
                   'flex items-center gap-1.5 rounded border px-2 py-1.5 font-mono text-[10px] tabular-nums',
                   dispatchResult.ok
-                    ? 'border-emerald-500/30 bg-emerald-500/[0.07] text-emerald-400'
-                    : 'border-rose-500/30 bg-rose-500/[0.07] text-rose-400'
+                    ? 'border-emerald-500/30 bg-emerald-500/[0.08] text-emerald-400'
+                    : 'border-rose-500/30 bg-rose-500/[0.08] text-rose-400'
                 )}
               >
                 {dispatchResult.ok && <Check className="h-3 w-3 shrink-0" />}
@@ -360,65 +448,67 @@ export function IncidentChat({
       </div>
 
       {/* Main Content Area */}
-      <div className="flex-1 overflow-y-auto px-4 py-3 lg:px-6 lg:py-4">
+      <div className="flex-1 overflow-y-auto px-4 py-2 lg:px-6">
         {messages.length === 0 ? (
-          <div className="mx-auto flex max-w-3xl flex-col gap-3">
+          <div className="mx-auto flex max-w-3xl flex-col gap-2">
             {/* Compact Utility Workspace Header */}
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-b border-zinc-800/80 pb-2.5 font-mono text-[11px] text-zinc-500 tabular-nums">
-              <span className="font-medium text-zinc-200">
-                {workspace?.name ?? 'default-workspace'}
-              </span>
-              <span>·</span>
-              <span>{documentCount} artifacts</span>
-              <span>·</span>
-              <span>{totalLines} indexed lines</span>
-              <span>·</span>
-              <span className="text-zinc-400">Fail-closed validator</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-400/[0.14] pb-1.5">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] text-slate-400 tabular-nums">
+                <span className="font-semibold text-[#f8fafc]">
+                  {workspace?.name ?? 'default-workspace'}
+                </span>
+                <span className="text-slate-600">·</span>
+                <span>{documentCount} artifacts</span>
+                <span className="text-slate-600">·</span>
+                <span>{totalLines} indexed lines</span>
+              </div>
+              <Badge variant="emerald">Fail-closed validator</Badge>
             </div>
 
-            {/* 2-Column Hairline-Divided Scenario Grid */}
-            <div className="grid grid-cols-1 overflow-hidden rounded-md border border-zinc-800 bg-[#0F0F12] divide-y divide-zinc-800 md:grid-cols-2 md:divide-x md:divide-y-0">
-              {/* Scenario 01: Grounded Checkout 502 */}
+            {/* 2-Column Semantic Scenario Grid */}
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+              {/* Scenario 01: Grounded Checkout 502 (Primary Action + Rose Fault Bar) */}
               <button
                 type="button"
                 disabled={isAnalyzing}
                 onClick={() => onLaunchScenario('checkout-502')}
-                className="group flex flex-col justify-between p-3.5 text-left transition-colors duration-150 hover:bg-[#18181B] disabled:opacity-50"
+                className="group flex flex-col justify-between rounded-md border border-slate-400/[0.14] border-l-[3px] border-l-rose-500 bg-[#0f131a] p-3 text-left transition-colors duration-150 hover:border-slate-400/[0.26] hover:bg-[#151b26] disabled:opacity-50"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="truncate font-mono text-[11px] font-medium text-zinc-300 tabular-nums">
+                    <span className="truncate font-mono text-[11px] font-semibold text-[#f8fafc] tabular-nums">
                       01 / Checkout 502 · PgBouncer
                     </span>
                     <Badge variant="red">SEV-1</Badge>
                   </div>
 
-                  <div className="mt-2 flex items-baseline justify-between font-mono text-xs tabular-nums">
-                    <span className="font-medium text-rose-400">18.4% 5xx</span>
-                    <span className="text-zinc-400">98% evidence score</span>
+                  <div className="mt-1.5 flex items-baseline justify-between font-mono tabular-nums">
+                    <span className="text-[13px] font-semibold text-rose-400">18.4% 5xx</span>
+                    <span className="text-[12px] font-semibold text-emerald-400">
+                      98% evidence score
+                    </span>
                   </div>
 
-                  {/* Hairline Sparkline with v2.18.4 deploy tick */}
-                  <div className="mt-2 rounded border border-zinc-800/80 bg-[#09090B] px-2.5 py-1.5">
+                  <div className="mt-1.5 rounded border border-slate-400/[0.12] bg-[#090b0f] px-2 py-1">
                     <svg
-                      viewBox="0 0 220 42"
-                      className="h-9 w-full overflow-visible"
+                      viewBox="0 0 220 38"
+                      className="h-8 w-full overflow-visible"
                       aria-hidden="true"
                     >
-                      <line x1="4" y1="36" x2="216" y2="36" stroke="#27272A" strokeWidth="1" />
+                      <line x1="4" y1="33" x2="216" y2="33" stroke="#1e293b" strokeWidth="1" />
                       <line
                         x1="92"
-                        y1="4"
+                        y1="3"
                         x2="92"
-                        y2="36"
-                        stroke="#52525B"
+                        y2="33"
+                        stroke="#475569"
                         strokeWidth="1"
                         strokeDasharray="2.5 2"
                       />
                       <text
                         x="96"
-                        y="11"
-                        fill="#71717A"
+                        y="10"
+                        fill="#94a3b8"
                         fontSize="7.5"
                         fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
                       >
@@ -426,68 +516,67 @@ export function IncidentChat({
                       </text>
                       <polyline
                         fill="none"
-                        stroke="#EF4444"
-                        strokeWidth="1.5"
+                        stroke="#f43f5e"
+                        strokeWidth="1.6"
                         strokeLinecap="round"
                         strokeLinejoin="round"
-                        points="4,34 36,34 68,32 92,30 114,18 144,12 178,8 214,6"
+                        points="4,31 36,31 68,29 92,27 114,16 144,11 178,7 214,5"
                       />
-                      <circle cx="214" cy="6" r="2" fill="#EF4444" />
+                      <circle cx="214" cy="5" r="2.2" fill="#f43f5e" />
                     </svg>
                   </div>
 
-                  <p className="mt-2 font-sans text-xs leading-snug text-zinc-400">
-                    Ingress 502 timeouts, PgBouncer pool runbook, and v2.18.4 deploy telemetry
+                  <p className="mt-1.5 truncate font-sans text-[11.5px] text-slate-400">
+                    Ingress 502 timeouts, PgBouncer runbook, v2.18.4 telemetry
                   </p>
                 </div>
 
-                <div className="mt-2.5 flex items-center gap-1.5 font-mono text-[11px] font-medium text-zinc-300 transition-colors duration-150 group-hover:text-zinc-50">
+                <div className="mt-2 inline-flex w-fit items-center gap-1.5 rounded-[4px] border border-sky-400/40 bg-sky-400/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-sky-300 transition-colors duration-150 group-hover:border-sky-400/65 group-hover:bg-sky-400/25 group-hover:text-sky-100">
                   <span>Run trace</span>
                   <ArrowRight className="h-3 w-3 transition-transform duration-150 group-hover:translate-x-0.5" />
                 </div>
               </button>
 
-              {/* Scenario 02: Auth 504 Refuted / Insufficient Evidence */}
+              {/* Scenario 02: Auth 504 Refuted (Amber Caution Bar) */}
               <button
                 type="button"
                 disabled={isAnalyzing}
                 onClick={() => onLaunchScenario('auth-timeout-ambiguous')}
-                className="group flex flex-col justify-between p-3.5 text-left transition-colors duration-150 hover:bg-[#18181B] disabled:opacity-50"
+                className="group flex flex-col justify-between rounded-md border border-slate-400/[0.14] border-l-[3px] border-l-amber-500 bg-[#0f131a] p-3 text-left transition-colors duration-150 hover:border-slate-400/[0.26] hover:bg-[#151b26] disabled:opacity-50"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="truncate font-mono text-[11px] font-medium text-zinc-300 tabular-nums">
+                    <span className="truncate font-mono text-[11px] font-semibold text-[#f8fafc] tabular-nums">
                       02 / Auth 504 · Refuted
                     </span>
                     <Badge variant="amber">INSUFFICIENT</Badge>
                   </div>
 
-                  <div className="mt-2 flex items-baseline justify-between font-mono text-xs tabular-nums">
-                    <span className="font-medium text-emerald-400">24% DB Pool</span>
-                    <span className="text-zinc-400">33% cap</span>
+                  <div className="mt-1.5 flex items-baseline justify-between font-mono tabular-nums">
+                    <span className="text-[13px] font-semibold text-emerald-400">24% DB Pool</span>
+                    <span className="text-[12px] font-semibold text-amber-400">33% cap</span>
                   </div>
 
-                  {/* Flat Baseline Sparkline */}
-                  <div className="mt-2 rounded border border-zinc-800/80 bg-[#09090B] px-2.5 py-1.5">
+                  <div className="mt-1.5 rounded border border-slate-400/[0.12] bg-[#090b0f] px-2 py-1">
                     <svg
-                      viewBox="0 0 220 42"
-                      className="h-9 w-full overflow-visible"
+                      viewBox="0 0 220 38"
+                      className="h-8 w-full overflow-visible"
                       aria-hidden="true"
                     >
-                      <line x1="4" y1="36" x2="216" y2="36" stroke="#27272A" strokeWidth="1" />
+                      <line x1="4" y1="33" x2="216" y2="33" stroke="#1e293b" strokeWidth="1" />
                       <line
                         x1="4"
-                        y1="16"
+                        y1="14"
                         x2="216"
-                        y2="16"
-                        stroke="#27272A"
+                        y2="14"
+                        stroke="#334155"
                         strokeWidth="1"
                         strokeDasharray="2 3"
                       />
                       <text
                         x="6"
-                        y="12"
-                        fill="#71717A"
+                        y="10"
+                        fill="#94a3b8"
                         fontSize="7.5"
                         fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
                       >
@@ -495,34 +584,77 @@ export function IncidentChat({
                       </text>
                       <polyline
                         fill="none"
-                        stroke="#10B981"
+                        stroke="#10b981"
                         strokeWidth="1.5"
                         strokeLinecap="round"
                         strokeLinejoin="round"
-                        points="4,26 38,25 74,26 110,25 148,26 184,25 214,25"
+                        points="4,24 38,23 74,24 110,23 148,24 184,23 214,23"
                       />
                       <polyline
                         fill="none"
-                        stroke="#10B981"
+                        stroke="#10b981"
                         strokeOpacity="0.45"
                         strokeWidth="1.1"
                         strokeLinecap="round"
                         strokeLinejoin="round"
-                        points="4,32 38,31 74,32 110,31 148,32 184,31 214,31"
+                        points="4,29 38,28 74,29 110,28 148,29 184,28 214,28"
                       />
                     </svg>
                   </div>
 
-                  <p className="mt-2 font-sans text-xs leading-snug text-zinc-400">
-                    Rules out DB pool and Redis saturation; stops when VPC/DNS logs are missing
+                  <p className="mt-1.5 truncate font-sans text-[11.5px] text-slate-400">
+                    Rules out DB/Redis saturation; halts on missing VPC/DNS logs
                   </p>
                 </div>
 
-                <div className="mt-2.5 flex items-center gap-1.5 font-mono text-[11px] font-medium text-zinc-300 transition-colors duration-150 group-hover:text-zinc-50">
+                <div className="mt-2 inline-flex w-fit items-center gap-1.5 rounded-[4px] border border-slate-400/[0.2] bg-[#090b0f] px-2 py-0.5 font-mono text-[11px] font-medium text-slate-200 transition-colors duration-150 group-hover:border-amber-400/50 group-hover:text-amber-300">
                   <span>Run refutation</span>
                   <ArrowRight className="h-3 w-3 transition-transform duration-150 group-hover:translate-x-0.5" />
                 </div>
               </button>
+            </div>
+
+            {/* Action-Driven Indexed Evidence Preview (Zero Dead Gap) */}
+            <div className="overflow-hidden rounded-md border border-slate-400/[0.14] bg-[#0f131a]">
+              <div className="flex items-center justify-between border-b border-slate-400/[0.14] bg-[#0f131a] px-3 py-1.5">
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                  Indexed Artifacts
+                </span>
+                <span className="font-mono text-[10px] text-slate-400 tabular-nums">
+                  {previewRows.length} files · {totalLines} lines ready
+                </span>
+              </div>
+
+              <div className="divide-y divide-slate-400/[0.1]">
+                {previewRows.map(({ doc, lineNum, excerpt }, idx) => (
+                  <button
+                    key={doc.id}
+                    type="button"
+                    onClick={() => {
+                      if (onInspectDocument) {
+                        onInspectDocument(doc);
+                      } else {
+                        setInput(`Analyze ${doc.fileName} around line ${lineNum}`);
+                      }
+                    }}
+                    className={cn(
+                      'group flex w-full items-center gap-2.5 px-3 py-1.5 text-left font-mono text-[11px] transition-colors duration-150 hover:bg-[#151b26]',
+                      idx % 2 === 1 ? 'bg-[#121721]/65' : 'bg-[#0f131a]'
+                    )}
+                    title={`Inspect ${doc.fileName} starting at line ${lineNum}`}
+                  >
+                    <span className="w-8 shrink-0 rounded border border-slate-400/[0.16] bg-[#090b0f] px-1 py-0.5 text-center text-[10px] font-semibold text-slate-300 tabular-nums">
+                      L{lineNum}
+                    </span>
+                    <span className="w-40 shrink-0 truncate text-[11px] font-medium text-[#f8fafc] group-hover:text-sky-300">
+                      {doc.fileName}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-[10.5px] text-slate-400">
+                      {renderHighlightedSnippet(excerpt)}
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         ) : (
@@ -538,28 +670,28 @@ export function IncidentChat({
                   className={cn(
                     'rounded-md border p-4 transition-colors duration-150',
                     isUser
-                      ? 'border-zinc-800 bg-[#0F0F12]'
-                      : 'border-zinc-800/90 bg-[#09090B]'
+                      ? 'border-slate-400/[0.18] bg-[#0f131a]'
+                      : 'border-slate-400/[0.14] bg-[#0f131a]/60'
                   )}
                 >
                   <div className="mb-2 flex items-center justify-between gap-2">
-                    <span className="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-zinc-400">
-                      {isUser ? 'Operator Query' : 'OpsTrace Forensics'}
+                    <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+                      {isUser ? 'Operator Query' : 'OpsTrace Analysis'}
                     </span>
-                    <span className="font-mono text-[10px] text-zinc-500 tabular-nums">
+                    <span className="font-mono text-[10px] text-slate-400 tabular-nums">
                       {formatTimeShort(msg.timestamp)}
                     </span>
                   </div>
 
-                  <div className="whitespace-pre-wrap font-sans text-[13px] leading-relaxed text-zinc-200">
+                  <div className="whitespace-pre-wrap font-sans text-[13px] leading-relaxed text-slate-200">
                     {msg.content}
                   </div>
 
                   {showSparkline && session && <TelemetrySparkline session={session} />}
 
                   {msg.citations.length > 0 && (
-                    <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-zinc-800/80 pt-3">
-                      <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-500">
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-slate-400/[0.12] pt-3">
+                      <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-slate-400">
                         Citations:
                       </span>
                       {msg.citations.map((cit, idx) => {
@@ -572,11 +704,11 @@ export function IncidentChat({
                             className={cn(
                               'inline-flex items-center gap-1.5 rounded-[4px] border px-2 py-0.5 font-mono text-[10px] tabular-nums transition-colors duration-150',
                               isSelected
-                                ? 'border-zinc-400 bg-[#18181B] text-zinc-50'
-                                : 'border-zinc-800 bg-[#0F0F12] text-zinc-400 hover:border-zinc-600 hover:text-zinc-200'
+                                ? 'border-sky-400/60 bg-[#151b26] text-sky-200'
+                                : 'border-slate-400/[0.16] bg-[#090b0f] text-slate-300 hover:border-sky-400/40 hover:bg-[#151b26] hover:text-[#f8fafc]'
                             )}
                           >
-                            <span className="text-zinc-500">[{idx + 1}]</span>
+                            <span className="text-slate-500">[{idx + 1}]</span>
                             <span>
                               {cit.fileName}:L{cit.startLine}-{cit.endLine}
                             </span>
@@ -590,8 +722,8 @@ export function IncidentChat({
             })}
 
             {isAnalyzing && (
-              <div className="flex items-center gap-2.5 rounded-md border border-zinc-800 bg-[#0F0F12] px-4 py-3 font-mono text-xs text-zinc-300">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-zinc-400" />
+              <div className="flex items-center gap-2.5 rounded-md border border-slate-400/[0.18] bg-[#0f131a] px-4 py-3 font-mono text-xs text-slate-200">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-400" />
                 <span>Running 5-stage log correlation and citation verification...</span>
               </div>
             )}
@@ -603,7 +735,7 @@ export function IncidentChat({
                     key={prompt}
                     type="button"
                     onClick={() => void onSendQuery(prompt)}
-                    className="rounded-[4px] border border-zinc-800 bg-[#0F0F12] px-2.5 py-1 text-left font-sans text-[11px] text-zinc-400 transition-colors duration-150 hover:border-zinc-700 hover:bg-[#18181B] hover:text-zinc-200"
+                    className="rounded-[4px] border border-slate-400/[0.16] bg-[#0f131a] px-2.5 py-1 text-left font-sans text-[11px] text-slate-300 transition-colors duration-150 hover:border-sky-400/40 hover:bg-[#151b26] hover:text-[#f8fafc]"
                   >
                     {prompt}
                   </button>
@@ -616,10 +748,20 @@ export function IncidentChat({
         )}
       </div>
 
+      {/* Cited Source Excerpts Drawer */}
+      <CitationDrawer
+        isOpen={isDrawerOpen}
+        citations={allCitations}
+        selectedCitationId={selectedCitationId}
+        citationFocusSeq={citationFocusSeq}
+        onSelectCitation={onOpenCitation}
+        onClose={onToggleDrawer}
+      />
+
       {/* Prompt Composer */}
-      <div className="shrink-0 border-t border-zinc-800/80 bg-[#09090B] px-4 py-2">
+      <div className="shrink-0 border-t border-slate-400/[0.14] bg-[#0f131a]/65 px-4 py-2">
         <div className="mx-auto mb-1.5 flex max-w-3xl flex-wrap items-center gap-1.5">
-          <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-zinc-500">
+          <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-400">
             Sample logs:
           </span>
           {CUSTOM_LOG_SAMPLES.map((sample) => (
@@ -628,7 +770,7 @@ export function IncidentChat({
               type="button"
               disabled={isAnalyzing}
               onClick={() => onRunSampleLog(sample)}
-              className="rounded-[4px] border border-zinc-800 bg-[#0F0F12] px-2 py-0.5 font-mono text-[11px] text-zinc-400 transition-colors duration-150 hover:border-zinc-600 hover:bg-[#18181B] hover:text-zinc-100 disabled:opacity-50"
+              className="rounded-[4px] border border-slate-400/[0.2] bg-[#0f131a] px-2 py-0.5 font-mono text-[11px] font-medium text-slate-300 transition-colors duration-150 hover:border-sky-400/50 hover:bg-[#151b26] hover:text-sky-200 disabled:opacity-50"
             >
               {sample.label}
             </button>
@@ -637,7 +779,7 @@ export function IncidentChat({
 
         <form
           onSubmit={handleSubmit}
-          className="mx-auto flex max-w-3xl items-end gap-2 rounded-md border border-zinc-800 bg-[#0F0F12] px-3 py-1.5 transition-colors duration-150 focus-within:border-zinc-600"
+          className="mx-auto flex max-w-3xl items-end gap-2 rounded-md border border-slate-400/[0.18] bg-[#090b0f] px-3 py-1.5 transition-colors duration-150 focus-within:border-sky-400/60"
         >
           <textarea
             value={input}
@@ -646,18 +788,23 @@ export function IncidentChat({
             rows={1}
             disabled={isAnalyzing}
             placeholder="Query uploaded logs, verify root cause, or draft mitigation commands..."
-            className="max-h-28 min-h-[24px] flex-1 resize-none bg-transparent font-sans text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none disabled:opacity-60"
+            className="max-h-28 min-h-[24px] flex-1 resize-none bg-transparent font-sans text-xs text-[#f8fafc] placeholder:text-slate-500 focus:outline-none disabled:opacity-60"
           />
 
           <div className="flex shrink-0 items-center gap-2">
-            <span className="hidden sm:inline font-mono text-[10px] text-zinc-500 tabular-nums">
+            <span className="hidden sm:inline font-mono text-[10px] text-slate-400 tabular-nums">
               {documentCount} docs
             </span>
             <button
               type="submit"
               disabled={!input.trim() || isAnalyzing}
               aria-label="Run incident query"
-              className="flex h-7 w-7 items-center justify-center rounded border border-zinc-700 bg-[#18181B] text-zinc-100 transition-colors duration-150 hover:border-zinc-500 hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40"
+              className={cn(
+                'flex h-7 w-7 items-center justify-center rounded border transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-45',
+                input.trim() && !isAnalyzing
+                  ? 'border-sky-400/60 bg-sky-400/20 text-sky-200 hover:bg-sky-400/30 hover:text-white'
+                  : 'border-slate-400/[0.18] bg-[#0f131a] text-slate-400'
+              )}
             >
               {isAnalyzing ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -678,13 +825,13 @@ export function IncidentChat({
           aria-label="Correction of Errors Markdown Preview"
         >
           <div
-            className="flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-md border border-zinc-800 bg-[#0F0F12] shadow-2xl"
+            className="flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-md border border-slate-400/[0.2] bg-[#0f131a] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-400/[0.14] px-4 py-3">
               <div className="flex items-center gap-2.5">
-                <FileText className="h-4 w-4 text-zinc-400" />
-                <span className="font-sans text-xs font-semibold text-zinc-100">
+                <FileText className="h-4 w-4 text-sky-400" />
+                <span className="font-sans text-xs font-semibold text-[#f8fafc]">
                   Correction of Errors (COE) Preview
                 </span>
                 <VerdictBadge verdict={session.verdict} />
@@ -696,16 +843,16 @@ export function IncidentChat({
                   onClick={() =>
                     void handleCopyCoe(buildPostMortemMarkdown(session, workspace, allCitations))
                   }
-                  className="inline-flex items-center gap-1.5 rounded-[4px] border border-zinc-700 bg-[#18181B] px-2.5 py-1 font-mono text-[10px] font-medium text-zinc-100 transition-colors duration-150 hover:border-zinc-500"
+                  className="inline-flex items-center gap-1.5 rounded-[4px] border border-sky-400/45 bg-sky-400/15 px-2.5 py-1 font-mono text-[10px] font-semibold text-sky-200 transition-colors duration-150 hover:border-sky-400/70 hover:bg-sky-400/25"
                 >
                   {coeCopied ? (
                     <>
                       <Check className="h-3 w-3 text-emerald-400" />
-                      <span className="text-emerald-400">Copied</span>
+                      <span className="text-emerald-300">Copied</span>
                     </>
                   ) : (
                     <>
-                      <Copy className="h-3 w-3 text-zinc-400" />
+                      <Copy className="h-3 w-3 text-sky-300" />
                       <span>Copy Markdown</span>
                     </>
                   )}
@@ -714,16 +861,16 @@ export function IncidentChat({
                 <button
                   type="button"
                   onClick={onExportPostMortem}
-                  className="inline-flex items-center gap-1.5 rounded-[4px] border border-zinc-800 bg-[#09090B] px-2.5 py-1 font-mono text-[10px] font-medium text-zinc-300 transition-colors duration-150 hover:border-zinc-600 hover:text-zinc-100"
+                  className="inline-flex items-center gap-1.5 rounded-[4px] border border-slate-400/[0.18] bg-[#090b0f] px-2.5 py-1 font-mono text-[10px] font-medium text-slate-200 transition-colors duration-150 hover:border-slate-400/[0.3] hover:bg-[#151b26]"
                 >
-                  <Download className="h-3 w-3 text-zinc-400" />
+                  <Download className="h-3 w-3 text-slate-400" />
                   <span>Download .md</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setCoePreviewOpen(false)}
-                  className="rounded p-1 text-zinc-500 hover:bg-[#18181B] hover:text-zinc-200"
+                  className="rounded p-1 text-slate-400 hover:bg-[#151b26] hover:text-slate-100"
                   aria-label="Close COE preview modal"
                 >
                   <X className="h-4 w-4" />
@@ -731,8 +878,8 @@ export function IncidentChat({
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto bg-[#09090B] p-4">
-              <pre className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-zinc-200">
+            <div className="flex-1 overflow-y-auto bg-[#090b0f] p-4">
+              <pre className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-slate-200">
                 {buildPostMortemMarkdown(session, workspace, allCitations)}
               </pre>
             </div>

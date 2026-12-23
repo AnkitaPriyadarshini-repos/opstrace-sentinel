@@ -51,29 +51,29 @@ const STREAM_DELAYS_MS = [280, 320, 360, 300, 340] as const;
 
 function DashboardSkeleton() {
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#09090B] text-zinc-100">
-      <div className="flex h-full w-64 xl:w-72 shrink-0 flex-col border-r border-zinc-800/80 bg-[#09090B] p-4 space-y-4">
-        <div className="h-6 w-28 animate-pulse rounded bg-[#0F0F12]" />
-        <div className="h-9 w-full animate-pulse rounded bg-[#0F0F12]" />
+    <div className="flex h-screen w-screen overflow-hidden bg-[#090b0f] text-slate-100">
+      <div className="flex h-full w-64 xl:w-72 shrink-0 flex-col border-r border-slate-400/[0.14] bg-[#0f131a] p-4 space-y-4">
+        <div className="h-6 w-28 animate-pulse rounded bg-[#151b26]" />
+        <div className="h-9 w-full animate-pulse rounded bg-[#151b26]" />
         <div className="space-y-2 pt-2">
-          <div className="h-3 w-20 animate-pulse rounded bg-[#0F0F12]" />
-          <div className="h-8 w-full animate-pulse rounded bg-[#0F0F12]/70" />
-          <div className="h-8 w-full animate-pulse rounded bg-[#0F0F12]/50" />
+          <div className="h-3 w-20 animate-pulse rounded bg-[#151b26]" />
+          <div className="h-8 w-full animate-pulse rounded bg-[#151b26]/70" />
+          <div className="h-8 w-full animate-pulse rounded bg-[#151b26]/50" />
         </div>
       </div>
       <div className="flex flex-1 flex-col min-w-0">
-        <div className="h-12 border-b border-zinc-800/80 px-4 flex items-center justify-between">
-          <div className="h-4 w-48 animate-pulse rounded bg-[#0F0F12]" />
-          <div className="h-6 w-44 animate-pulse rounded bg-[#0F0F12]" />
+        <div className="h-10 border-b border-slate-400/[0.14] bg-[#0f131a] px-4 flex items-center justify-between">
+          <div className="h-4 w-48 animate-pulse rounded bg-[#151b26]" />
+          <div className="h-6 w-44 animate-pulse rounded bg-[#151b26]" />
         </div>
         <div className="flex flex-1 min-h-0">
-          <div className="flex-1 border-r border-zinc-800/80 p-6 space-y-4">
-            <div className="h-24 w-full animate-pulse rounded-md bg-[#0F0F12]/60" />
-            <div className="h-36 w-full animate-pulse rounded-md bg-[#0F0F12]/40" />
+          <div className="flex-1 p-6 space-y-4">
+            <div className="h-24 w-full animate-pulse rounded-md bg-[#0f131a]" />
+            <div className="h-36 w-full animate-pulse rounded-md bg-[#0f131a]/70" />
           </div>
-          <div className="w-[42%] min-w-[320px] p-4 space-y-3">
+          <div className="w-[42%] min-w-[320px] border-l border-slate-400/[0.14] bg-[#0f131a] p-4 space-y-3">
             {[1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="h-20 w-full animate-pulse rounded-md bg-[#0F0F12]/50" />
+              <div key={i} className="h-14 w-full animate-pulse rounded-md bg-[#151b26]/60" />
             ))}
           </div>
         </div>
@@ -724,7 +724,7 @@ function OpsTraceDashboardInner() {
   }
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#09090B] text-zinc-100">
+    <div className="flex h-screen w-screen overflow-hidden bg-[#090b0f] text-[#f8fafc]">
       <Sidebar
         workspaces={workspaces}
         activeWorkspaceId={activeWorkspaceId}
@@ -775,10 +775,12 @@ function OpsTraceDashboardInner() {
             isAnalyzing={isAnalyzing}
             documentCount={documents.length}
             totalLines={documents.reduce((acc, doc) => acc + doc.lineCount, 0)}
+            documents={documents}
             followupPrompts={activeFollowupPrompts}
             onSendQuery={handleSendQuery}
             onUpdateStatus={handleUpdateStatus}
             onOpenCitation={handleOpenCitation}
+            onInspectDocument={handleInspectDocument}
             onToggleDrawer={() => setIsDrawerOpen((o) => !o)}
             onExportPostMortem={() => {
               if (activeSession) {

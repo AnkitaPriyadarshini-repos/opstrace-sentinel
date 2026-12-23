@@ -7,13 +7,17 @@
 
 :root {
   color-scheme: dark;
+  --bg-obsidian: #090b0f;
+  --bg-elevated: #0f131a;
+  --bg-hover: #151b26;
+  --border-subtle: rgba(148, 163, 184, 0.14);
 }
 
 html,
 body {
   height: 100%;
-  background-color: #09090B;
-  color: #FAFAFA;
+  background-color: #090b0f;
+  color: #f8fafc;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -22,7 +26,7 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Crisp monochrome scrollbars */
+/* Restrained slate scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -33,10 +37,10 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #27272A;
+  background: #1e293b;
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #3F3F46;
+  background: #334155;
 }

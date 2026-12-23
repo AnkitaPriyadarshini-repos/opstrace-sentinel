@@ -13,11 +13,11 @@ interface BadgeProps {
 }
 
 const VARIANT_CLASSES: Record<NonNullable<BadgeProps['variant']>, string> = {
-  default: 'border-zinc-800 bg-[#0F0F12] text-zinc-400',
-  emerald: 'border-emerald-500/25 bg-emerald-500/[0.07] text-emerald-400',
-  amber: 'border-amber-500/25 bg-amber-500/[0.07] text-amber-400',
-  red: 'border-rose-500/25 bg-rose-500/[0.07] text-rose-400',
-  sky: 'border-zinc-700 bg-[#18181B] text-zinc-200',
+  default: 'border-slate-400/[0.16] bg-[#0f131a] text-slate-300',
+  emerald: 'border-emerald-500/30 bg-emerald-500/[0.10] text-emerald-400',
+  amber: 'border-amber-500/30 bg-amber-500/[0.10] text-amber-400',
+  red: 'border-rose-500/35 bg-rose-500/[0.12] text-rose-400',
+  sky: 'border-sky-400/35 bg-sky-400/[0.12] text-sky-300',
 };
 
 export function Badge({ children, variant = 'default', className }: BadgeProps) {
@@ -36,7 +36,7 @@ export function Badge({ children, variant = 'default', className }: BadgeProps) 
 
 export function LatencyBadge({ ms }: { ms: number }) {
   return (
-    <Badge variant="default" className="text-zinc-400">
+    <Badge variant="default" className="text-slate-300">
       {formatLatency(ms)}
     </Badge>
   );
@@ -50,7 +50,7 @@ export function ConfidenceBadge({ score }: { score: number }) {
 
   return (
     <Badge variant={variant} className="gap-1.5">
-      <span className="h-1 w-5 overflow-hidden rounded-[2px] bg-zinc-800">
+      <span className="h-1 w-5 overflow-hidden rounded-[2px] bg-slate-800">
         <span
           className={cn('block h-full', barColor)}
           style={{ width: `${Math.round(Math.max(0, Math.min(1, score)) * 100)}%` }}
