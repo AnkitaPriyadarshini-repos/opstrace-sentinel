@@ -272,9 +272,9 @@ export function IncidentChat({
     .find((msg) => msg.role === 'assistant')?.id;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-[#090b0f]">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[#090b0f]">
       {/* Sub-header */}
-      <div className="relative flex h-10 shrink-0 items-center justify-between gap-2 border-b border-slate-400/[0.14] bg-[#0f131a]/65 px-4">
+      <div className="relative flex h-10 min-w-0 shrink-0 items-center justify-between gap-2 border-b border-slate-400/[0.14] bg-[#0f131a]/65 px-3 lg:px-4">
         <div className="flex min-w-0 items-center gap-2.5">
           <Terminal className="h-3.5 w-3.5 shrink-0 text-slate-400" />
           <span className="truncate text-xs font-semibold text-[#f8fafc]">
@@ -448,9 +448,9 @@ export function IncidentChat({
       </div>
 
       {/* Main Content Area */}
-      <div className="flex-1 overflow-y-auto px-4 py-2 lg:px-6">
+      <div className="min-w-0 flex-1 overflow-y-auto px-4 py-2 lg:px-5">
         {messages.length === 0 ? (
-          <div className="mx-auto flex max-w-3xl flex-col gap-2">
+          <div className="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-2">
             {/* Compact Utility Workspace Header */}
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-400/[0.14] pb-1.5">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] text-slate-400 tabular-nums">
@@ -615,7 +615,7 @@ export function IncidentChat({
             </div>
 
             {/* Action-Driven Indexed Evidence Preview (Zero Dead Gap) */}
-            <div className="overflow-hidden rounded-md border border-slate-400/[0.14] bg-[#0f131a]">
+            <div className="min-w-0 overflow-hidden rounded-md border border-slate-400/[0.14] bg-[#0f131a]">
               <div className="flex items-center justify-between border-b border-slate-400/[0.14] bg-[#0f131a] px-3 py-1.5">
                 <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">
                   Indexed Artifacts
@@ -638,7 +638,7 @@ export function IncidentChat({
                       }
                     }}
                     className={cn(
-                      'group flex w-full items-center gap-2.5 px-3 py-1.5 text-left font-mono text-[11px] transition-colors duration-150 hover:bg-[#151b26]',
+                      'group flex w-full min-w-0 items-center gap-2 px-3 py-1.5 text-left font-mono text-[11px] transition-colors duration-150 hover:bg-[#151b26]',
                       idx % 2 === 1 ? 'bg-[#121721]/65' : 'bg-[#0f131a]'
                     )}
                     title={`Inspect ${doc.fileName} starting at line ${lineNum}`}
@@ -646,7 +646,7 @@ export function IncidentChat({
                     <span className="w-8 shrink-0 rounded border border-slate-400/[0.16] bg-[#090b0f] px-1 py-0.5 text-center text-[10px] font-semibold text-slate-300 tabular-nums">
                       L{lineNum}
                     </span>
-                    <span className="w-40 shrink-0 truncate text-[11px] font-medium text-[#f8fafc] group-hover:text-sky-300">
+                    <span className="w-32 lg:w-36 shrink-0 truncate text-[11px] font-medium text-[#f8fafc] group-hover:text-sky-300">
                       {doc.fileName}
                     </span>
                     <span className="min-w-0 flex-1 truncate text-[10.5px] text-slate-400">

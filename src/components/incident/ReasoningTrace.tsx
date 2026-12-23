@@ -105,9 +105,9 @@ export function ReasoningTrace({
   const displayedDurationMs = isAnalyzing ? liveElapsedMs : totalLatencyMs;
 
   return (
-    <section className="flex h-full w-[42%] min-w-[320px] xl:min-w-[380px] max-w-[560px] shrink-0 flex-col border-l border-slate-400/[0.14] bg-[#0f131a] overflow-hidden">
+    <section className="flex h-full w-[38%] min-w-[300px] xl:min-w-[350px] max-w-[480px] shrink-0 flex-col border-l border-slate-400/[0.14] bg-[#0f131a] overflow-hidden">
       {/* Header */}
-      <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-slate-400/[0.14] bg-[#0f131a] px-3 xl:px-4">
+      <div className="flex h-10 min-w-0 shrink-0 items-center justify-between gap-2 border-b border-slate-400/[0.14] bg-[#0f131a] px-3">
         <div className="flex min-w-0 items-center gap-1.5">
           <Cpu
             className={cn(
@@ -151,8 +151,8 @@ export function ReasoningTrace({
       </div>
 
       {/* Pipeline Bar */}
-      <div className="border-b border-slate-400/[0.14] bg-[#090b0f]/70 px-3 py-2 xl:px-4">
-        <div className="flex items-center justify-between gap-1 font-mono text-[10px] text-slate-500">
+      <div className="border-b border-slate-400/[0.14] bg-[#090b0f]/70 px-3 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-[9.5px] text-slate-500">
           {EMPTY_STAGES.map((stage, idx) => {
             const matched = steps.find((s) => s.stage === stage);
             const active = matched?.status === 'running';
@@ -161,7 +161,7 @@ export function ReasoningTrace({
             const insufficient = matched?.status === 'insufficient_evidence';
 
             return (
-              <div key={stage} className="flex items-center gap-1">
+              <div key={stage} className="flex items-center gap-0.5">
                 <span
                   className={cn(
                     'rounded-[4px] border px-1.5 py-0.5 whitespace-nowrap tabular-nums transition-colors duration-150',
@@ -178,7 +178,9 @@ export function ReasoningTrace({
                 >
                   {STAGE_META[stage].shortTag}
                 </span>
-                {idx < EMPTY_STAGES.length - 1 && <span className="text-slate-600">→</span>}
+                {idx < EMPTY_STAGES.length - 1 && (
+                  <span className="hidden xl:inline text-slate-600">→</span>
+                )}
               </div>
             );
           })}

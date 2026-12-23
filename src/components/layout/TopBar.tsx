@@ -30,7 +30,7 @@ export function TopBar({
   const isLocalSession = !user || mode === 'local' || user.provider === 'local';
 
   return (
-    <header className="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-slate-400/[0.14] bg-[#0f131a] px-4 overflow-hidden">
+    <header className="flex h-10 w-full min-w-0 shrink-0 items-center justify-between gap-2 border-b border-slate-400/[0.14] bg-[#0f131a] px-3 lg:px-4 overflow-hidden">
       <div className="flex min-w-0 items-center gap-1.5 text-xs">
         <span className="hidden sm:inline font-mono text-[11px] text-slate-400">workspace /</span>
         <span className="truncate font-mono text-xs font-semibold text-[#f8fafc]">

@@ -724,7 +724,7 @@ function OpsTraceDashboardInner() {
   }
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#090b0f] text-[#f8fafc]">
+    <div className="flex h-screen w-full overflow-hidden bg-[#090b0f] text-[#f8fafc]">
       <Sidebar
         workspaces={workspaces}
         activeWorkspaceId={activeWorkspaceId}
@@ -763,7 +763,7 @@ function OpsTraceDashboardInner() {
           }}
         />
 
-        <main className="flex min-h-0 flex-1 overflow-hidden">
+        <main className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
           <IncidentChat
             workspace={activeWorkspace}
             session={activeSession}

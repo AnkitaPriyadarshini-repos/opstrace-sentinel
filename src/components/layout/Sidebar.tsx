@@ -96,7 +96,7 @@ export function Sidebar({
   }
 
   return (
-    <aside className="flex h-full w-64 xl:w-72 shrink-0 flex-col border-r border-slate-400/[0.14] bg-[#0f131a]">
+    <aside className="flex h-full w-56 xl:w-60 shrink-0 flex-col border-r border-slate-400/[0.14] bg-[#0f131a]">
       {/* Brand */}
       <div className="flex h-10 items-center justify-between border-b border-slate-400/[0.14] px-4">
         <div className="flex items-center gap-2">
