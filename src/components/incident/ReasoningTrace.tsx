@@ -144,7 +144,12 @@ export function ReasoningTrace({
             </button>
           )}
 
-          <Badge variant="default" className="hidden 2xl:inline-flex">
+          <Badge
+            variant="default"
+            className={cn(
+              displayedDurationMs > 0 ? 'hidden 2xl:inline-flex' : 'hidden xl:inline-flex'
+            )}
+          >
             {engineUsed}
           </Badge>
         </div>

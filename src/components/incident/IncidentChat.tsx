@@ -465,6 +465,35 @@ export function IncidentChat({
               <Badge variant="emerald">Fail-closed validator</Badge>
             </div>
 
+            {/* 3-Second Clarity Flow Strip */}
+            <div className="space-y-1.5">
+              <p className="font-sans text-[11.5px] leading-snug text-slate-300">
+                Every root-cause claim is checked against exact source line IDs. If evidence is
+                missing, it stops instead of guessing.
+              </p>
+              <div className="flex flex-wrap items-center justify-between gap-1 rounded-md border border-slate-400/[0.14] bg-[#0f131a] px-2.5 py-1.5 font-mono text-[10px] text-slate-300">
+                <span className="inline-flex items-center gap-1 rounded border border-slate-400/[0.12] bg-[#090b0f] px-1.5 py-0.5">
+                  <span className="text-sky-400">1.</span>
+                  <span>Logs &amp; Runbooks</span>
+                </span>
+                <span className="text-slate-600">→</span>
+                <span className="inline-flex items-center gap-1 rounded border border-slate-400/[0.12] bg-[#090b0f] px-1.5 py-0.5">
+                  <span className="text-sky-400">2.</span>
+                  <span>5-Stage Trace</span>
+                </span>
+                <span className="text-slate-600">→</span>
+                <span className="inline-flex items-center gap-1 rounded border border-slate-400/[0.12] bg-[#090b0f] px-1.5 py-0.5">
+                  <span className="text-emerald-400">3.</span>
+                  <span>Line-Verified Citations</span>
+                </span>
+                <span className="text-slate-600">→</span>
+                <span className="inline-flex items-center gap-1 rounded border border-slate-400/[0.12] bg-[#090b0f] px-1.5 py-0.5">
+                  <span className="text-amber-400">4.</span>
+                  <span>Honest Refutation / COE</span>
+                </span>
+              </div>
+            </div>
+
             {/* 2-Column Semantic Scenario Grid */}
             <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
               {/* Scenario 01: Grounded Checkout 502 (Primary Action + Rose Fault Bar) */}
@@ -472,7 +501,7 @@ export function IncidentChat({
                 type="button"
                 disabled={isAnalyzing}
                 onClick={() => onLaunchScenario('checkout-502')}
-                className="group flex flex-col justify-between rounded-md border border-slate-400/[0.14] border-l-[3px] border-l-rose-500 bg-[#0f131a] p-3 text-left transition-colors duration-150 hover:border-slate-400/[0.26] hover:bg-[#151b26] disabled:opacity-50"
+                className="group flex flex-col justify-between rounded-md border border-slate-400/[0.14] border-l-[3px] border-l-rose-500 bg-[#0f131a] p-2.5 text-left transition-colors duration-150 hover:border-slate-400/[0.26] hover:bg-[#151b26] disabled:opacity-50"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
@@ -482,25 +511,29 @@ export function IncidentChat({
                     <Badge variant="red">SEV-1</Badge>
                   </div>
 
-                  <div className="mt-1.5 flex items-baseline justify-between font-mono tabular-nums">
+                  <div className="mt-1 font-mono text-[9.5px] font-semibold uppercase tracking-[0.06em] text-emerald-400">
+                    PASS CASE · GROUNDED ROOT CAUSE
+                  </div>
+
+                  <div className="mt-1 flex items-baseline justify-between font-mono tabular-nums">
                     <span className="text-[13px] font-semibold text-rose-400">18.4% 5xx</span>
                     <span className="text-[12px] font-semibold text-emerald-400">
                       98% evidence score
                     </span>
                   </div>
 
-                  <div className="mt-1.5 rounded border border-slate-400/[0.12] bg-[#090b0f] px-2 py-1">
+                  <div className="mt-1 rounded border border-slate-400/[0.12] bg-[#090b0f] px-2 py-1">
                     <svg
-                      viewBox="0 0 220 38"
-                      className="h-8 w-full overflow-visible"
+                      viewBox="0 0 220 36"
+                      className="h-7 w-full overflow-visible"
                       aria-hidden="true"
                     >
-                      <line x1="4" y1="33" x2="216" y2="33" stroke="#1e293b" strokeWidth="1" />
+                      <line x1="4" y1="31" x2="216" y2="31" stroke="#1e293b" strokeWidth="1" />
                       <line
                         x1="92"
                         y1="3"
                         x2="92"
-                        y2="33"
+                        y2="31"
                         stroke="#475569"
                         strokeWidth="1"
                         strokeDasharray="2.5 2"
@@ -520,18 +553,18 @@ export function IncidentChat({
                         strokeWidth="1.6"
                         strokeLinecap="round"
                         strokeLinejoin="round"
-                        points="4,31 36,31 68,29 92,27 114,16 144,11 178,7 214,5"
+                        points="4,29 36,29 68,27 92,25 114,15 144,10 178,7 214,5"
                       />
                       <circle cx="214" cy="5" r="2.2" fill="#f43f5e" />
                     </svg>
                   </div>
 
-                  <p className="mt-1.5 truncate font-sans text-[11.5px] text-slate-400">
+                  <p className="mt-1 truncate font-sans text-[11px] text-slate-400">
                     Ingress 502 timeouts, PgBouncer runbook, v2.18.4 telemetry
                   </p>
                 </div>
 
-                <div className="mt-2 inline-flex w-fit items-center gap-1.5 rounded-[4px] border border-sky-400/40 bg-sky-400/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-sky-300 transition-colors duration-150 group-hover:border-sky-400/65 group-hover:bg-sky-400/25 group-hover:text-sky-100">
+                <div className="mt-1.5 inline-flex w-fit items-center gap-1.5 rounded-[4px] border border-sky-400/40 bg-sky-400/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-sky-300 transition-colors duration-150 group-hover:border-sky-400/65 group-hover:bg-sky-400/25 group-hover:text-sky-100">
                   <span>Run trace</span>
                   <ArrowRight className="h-3 w-3 transition-transform duration-150 group-hover:translate-x-0.5" />
                 </div>
@@ -542,7 +575,7 @@ export function IncidentChat({
                 type="button"
                 disabled={isAnalyzing}
                 onClick={() => onLaunchScenario('auth-timeout-ambiguous')}
-                className="group flex flex-col justify-between rounded-md border border-slate-400/[0.14] border-l-[3px] border-l-amber-500 bg-[#0f131a] p-3 text-left transition-colors duration-150 hover:border-slate-400/[0.26] hover:bg-[#151b26] disabled:opacity-50"
+                className="group flex flex-col justify-between rounded-md border border-slate-400/[0.14] border-l-[3px] border-l-amber-500 bg-[#0f131a] p-2.5 text-left transition-colors duration-150 hover:border-slate-400/[0.26] hover:bg-[#151b26] disabled:opacity-50"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
@@ -552,23 +585,27 @@ export function IncidentChat({
                     <Badge variant="amber">INSUFFICIENT</Badge>
                   </div>
 
-                  <div className="mt-1.5 flex items-baseline justify-between font-mono tabular-nums">
+                  <div className="mt-1 font-mono text-[9.5px] font-semibold uppercase tracking-[0.06em] text-amber-400">
+                    REFUSAL CASE · MISSING EVIDENCE
+                  </div>
+
+                  <div className="mt-1 flex items-baseline justify-between font-mono tabular-nums">
                     <span className="text-[13px] font-semibold text-emerald-400">24% DB Pool</span>
                     <span className="text-[12px] font-semibold text-amber-400">33% cap</span>
                   </div>
 
-                  <div className="mt-1.5 rounded border border-slate-400/[0.12] bg-[#090b0f] px-2 py-1">
+                  <div className="mt-1 rounded border border-slate-400/[0.12] bg-[#090b0f] px-2 py-1">
                     <svg
-                      viewBox="0 0 220 38"
-                      className="h-8 w-full overflow-visible"
+                      viewBox="0 0 220 36"
+                      className="h-7 w-full overflow-visible"
                       aria-hidden="true"
                     >
-                      <line x1="4" y1="33" x2="216" y2="33" stroke="#1e293b" strokeWidth="1" />
+                      <line x1="4" y1="31" x2="216" y2="31" stroke="#1e293b" strokeWidth="1" />
                       <line
                         x1="4"
-                        y1="14"
+                        y1="13"
                         x2="216"
-                        y2="14"
+                        y2="13"
                         stroke="#334155"
                         strokeWidth="1"
                         strokeDasharray="2 3"
@@ -588,7 +625,7 @@ export function IncidentChat({
                         strokeWidth="1.5"
                         strokeLinecap="round"
                         strokeLinejoin="round"
-                        points="4,24 38,23 74,24 110,23 148,24 184,23 214,23"
+                        points="4,22 38,21 74,22 110,21 148,22 184,21 214,21"
                       />
                       <polyline
                         fill="none"
@@ -597,17 +634,17 @@ export function IncidentChat({
                         strokeWidth="1.1"
                         strokeLinecap="round"
                         strokeLinejoin="round"
-                        points="4,29 38,28 74,29 110,28 148,29 184,28 214,28"
+                        points="4,27 38,26 74,27 110,26 148,27 184,26 214,26"
                       />
                     </svg>
                   </div>
 
-                  <p className="mt-1.5 truncate font-sans text-[11.5px] text-slate-400">
+                  <p className="mt-1 truncate font-sans text-[11px] text-slate-400">
                     Rules out DB/Redis saturation; halts on missing VPC/DNS logs
                   </p>
                 </div>
 
-                <div className="mt-2 inline-flex w-fit items-center gap-1.5 rounded-[4px] border border-slate-400/[0.2] bg-[#090b0f] px-2 py-0.5 font-mono text-[11px] font-medium text-slate-200 transition-colors duration-150 group-hover:border-amber-400/50 group-hover:text-amber-300">
+                <div className="mt-1.5 inline-flex w-fit items-center gap-1.5 rounded-[4px] border border-slate-400/[0.2] bg-[#090b0f] px-2 py-0.5 font-mono text-[11px] font-medium text-slate-200 transition-colors duration-150 group-hover:border-amber-400/50 group-hover:text-amber-300">
                   <span>Run refutation</span>
                   <ArrowRight className="h-3 w-3 transition-transform duration-150 group-hover:translate-x-0.5" />
                 </div>
