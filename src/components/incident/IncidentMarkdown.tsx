@@ -33,15 +33,15 @@ function CopyableCodeBlock({
   }
 
   return (
-    <div className="my-3 w-full min-w-0 max-w-full overflow-hidden rounded-md border border-[#26262a] bg-[#0c0c0d]">
-      <div className="flex items-center justify-between border-b border-[#26262a] bg-[#141416] px-3 py-1.5">
-        <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#71717a]">
+    <div className="my-3 w-full min-w-0 max-w-full overflow-hidden rounded-lg bg-[#0b0b0d]">
+      <div className="flex items-center justify-between border-b border-white/[0.06] px-3.5 py-1.5">
+        <span className="font-sans text-[11px] font-medium uppercase tracking-[0.04em] text-[#71717a]">
           {language || 'command'}
         </span>
         <button
           type="button"
           onClick={() => void handleCopy()}
-          className="inline-flex items-center gap-1 rounded-[4px] px-1.5 py-0.5 font-sans text-[11px] text-[#a1a1aa] transition-colors hover:bg-[#1c1c20] hover:text-[#f4f4f5]"
+          className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-sans text-[11px] text-[#a1a1aa] transition-colors hover:bg-white/[0.06] hover:text-[#f4f4f5]"
         >
           {copied ? (
             <>
@@ -56,7 +56,7 @@ function CopyableCodeBlock({
           )}
         </button>
       </div>
-      <pre className="overflow-x-auto p-3 font-mono text-[12px] leading-relaxed text-[#e4e4e7]">
+      <pre className="overflow-x-auto px-3.5 py-3 font-mono text-[12px] leading-relaxed text-[#e4e4e7]">
         <code>{code}</code>
       </pre>
     </div>

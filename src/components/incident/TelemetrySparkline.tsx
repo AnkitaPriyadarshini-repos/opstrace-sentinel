@@ -30,18 +30,18 @@ export function TelemetrySparkline({ session }: TelemetrySparklineProps) {
     const areaPoints = `8,54 ${points} 232,54`;
 
     return (
-      <div className="rounded-md border border-[#26262a] bg-[#0c0c0d] p-3">
+      <div className="rounded-lg bg-white/[0.025] px-4 py-3">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
             <span className="font-sans text-xs font-medium text-[#a1a1aa]">
               502 Error Rate
             </span>
-            <span className="font-mono text-[11px] font-medium text-[#f4f4f5] tabular-nums">
+            <span className="font-sans text-xs font-medium text-[#f4f4f5] tabular-nums">
               0.0% → 28.4%
             </span>
           </div>
-          <span className="font-mono text-[11px] text-[#71717a] tabular-nums">
+          <span className="font-sans text-[11px] text-[#71717a] tabular-nums">
             05:45–05:53 UTC
           </span>
         </div>
@@ -90,18 +90,18 @@ export function TelemetrySparkline({ session }: TelemetrySparklineProps) {
   }
 
   return (
-    <div className="rounded-md border border-[#26262a] bg-[#0c0c0d] p-3">
+    <div className="rounded-lg bg-white/[0.025] px-4 py-3">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
           <span className="font-sans text-xs font-medium text-[#a1a1aa]">
             Refuted Baselines
           </span>
-          <span className="font-mono text-[11px] font-medium text-[#f4f4f5] tabular-nums">
+          <span className="font-sans text-xs font-medium text-[#f4f4f5] tabular-nums">
             DB Pool: 24% · Redis: 1.8ms
           </span>
         </div>
-        <span className="font-mono text-[11px] text-amber-400 tabular-nums">
+        <span className="font-sans text-[11px] text-amber-400 tabular-nums">
           504 JWKS: 19.2%
         </span>
       </div>

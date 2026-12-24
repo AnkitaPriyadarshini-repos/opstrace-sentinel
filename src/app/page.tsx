@@ -89,6 +89,7 @@ function OpsTraceDashboardInner() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
   const [selectedScenarioId, setSelectedScenarioId] = useState<DemoScenarioId>('checkout-502');
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isTraceOpen, setIsTraceOpen] = useState(false);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([DEMO_WORKSPACE]);
   const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>(DEMO_WORKSPACE_ID);
@@ -96,6 +97,7 @@ function OpsTraceDashboardInner() {
   const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(
     DEMO_DOCUMENTS[0]?.id ?? null
   );
+  const [inspectedDocId, setInspectedDocId] = useState<string | null>(null);
   const [sessions, setSessions] = useState<IncidentSession[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
 
@@ -296,6 +298,7 @@ function OpsTraceDashboardInner() {
     ]);
     setDocuments(docs);
     setSelectedDocumentId(docs[0]?.id ?? null);
+    setInspectedDocId(null);
     setSessions(sess);
     setActiveSessionId(sess[0]?.id ?? null);
     setIsTraceOpen(false);
@@ -349,6 +352,7 @@ function OpsTraceDashboardInner() {
   function handleInspectDocument(doc: KnowledgeDocument) {
     setSelectedDocumentId(doc.id);
     if (activeMessages.length === 0) {
+      setInspectedDocId(doc.id);
       return;
     }
 
@@ -385,6 +389,7 @@ function OpsTraceDashboardInner() {
     reuseSession?: IncidentSession | null
   ) {
     setIsAnalyzing(true);
+    setInspectedDocId(null);
     setLiveElapsedMs(0);
     setLiveBreakdown(undefined);
     setLiveRefuted(undefined);
@@ -767,28 +772,31 @@ function OpsTraceDashboardInner() {
 
   return (
     <div className="flex h-screen w-full overflow-hidden bg-[#0c0c0d] text-[#f4f4f5]">
-      <Sidebar
-        workspaces={workspaces}
-        activeWorkspaceId={activeWorkspaceId}
-        documents={documents}
-        selectedDocumentId={selectedDocumentId}
-        sessions={sessions}
-        activeSessionId={activeSessionId}
-        onSelectWorkspace={(id) => void handleSelectWorkspace(id)}
-        onCreateWorkspace={handleCreateWorkspace}
-        onUploadFiles={handleUploadFiles}
-        onDeleteDocument={handleDeleteDocument}
-        onSelectDocument={handleInspectDocument}
-        onSelectSession={(id) => {
-          setActiveSessionId(id);
-          setIsTraceOpen(false);
-          setLiveSteps([]);
-          setLiveBreakdown(undefined);
-          setLiveRefuted(undefined);
-          setLiveMissing(undefined);
-          setAuditProofResult(null);
-        }}
-      />
+      {isSidebarOpen && (
+        <Sidebar
+          workspaces={workspaces}
+          activeWorkspaceId={activeWorkspaceId}
+          documents={documents}
+          selectedDocumentId={inspectedDocId ?? (activeMessages.length > 0 ? selectedDocumentId : null)}
+          sessions={sessions}
+          activeSessionId={activeSessionId}
+          onSelectWorkspace={(id) => void handleSelectWorkspace(id)}
+          onCreateWorkspace={handleCreateWorkspace}
+          onUploadFiles={handleUploadFiles}
+          onDeleteDocument={handleDeleteDocument}
+          onSelectDocument={handleInspectDocument}
+          onSelectSession={(id) => {
+            setActiveSessionId(id);
+            setInspectedDocId(null);
+            setIsTraceOpen(false);
+            setLiveSteps([]);
+            setLiveBreakdown(undefined);
+            setLiveRefuted(undefined);
+            setLiveMissing(undefined);
+            setAuditProofResult(null);
+          }}
+        />
+      )}
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden overflow-x-hidden">
         <TopBar
@@ -796,6 +804,8 @@ function OpsTraceDashboardInner() {
           mode={mode}
           health={health}
           user={user}
+          isSidebarOpen={isSidebarOpen}
+          onToggleSidebar={() => setIsSidebarOpen((v) => !v)}
           onToggleMode={(next) => void handleToggleMode(next)}
           onOpenAuthModal={() => setAuthModalOpen(true)}
           onSignOut={() => {
@@ -816,7 +826,7 @@ function OpsTraceDashboardInner() {
             isAnalyzing={isAnalyzing}
             documentCount={documents.length}
             documents={documents}
-            selectedDocumentId={selectedDocumentId}
+            selectedDocumentId={inspectedDocId}
             dependencyChain={activeDependencyChain}
             episodicRecall={activeEpisodicRecall}
             controlVerification={activeControlVerification}
@@ -826,6 +836,7 @@ function OpsTraceDashboardInner() {
             onOpenCitation={handleOpenCitation}
             onReturnToLogs={() => {
               setActiveSessionId(null);
+              setInspectedDocId(null);
               setLiveSteps([]);
               setIsTraceOpen(false);
               setIsDrawerOpen(false);
