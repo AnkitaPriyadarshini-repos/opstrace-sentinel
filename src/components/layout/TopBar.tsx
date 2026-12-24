@@ -29,8 +29,8 @@ export function TopBar({
   const isLocalSession = !user || mode === 'local' || user.provider === 'local';
 
   return (
-    <header className="flex h-11 w-full min-w-0 shrink-0 items-center justify-between gap-2 border-b border-[#26262a] bg-[#141416] px-3 lg:px-4 overflow-hidden">
-      <div className="flex min-w-0 flex-1 items-center gap-2 text-xs">
+    <header className="flex h-11 w-full min-w-0 shrink-0 items-center justify-between gap-2 border-b border-[#26262a] bg-[#141416] px-2.5 sm:px-3 lg:px-4 overflow-hidden">
+      <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2 text-xs">
         <span className="shrink-0 font-sans text-[13px] font-semibold tracking-[-0.01em] text-[#f4f4f5]">
           OpsTrace
         </span>
@@ -40,10 +40,10 @@ export function TopBar({
         </span>
       </div>
 
-      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+      <div className="flex shrink-0 items-center gap-1.5">
         <span
           className={cn(
-            'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[4px] border border-[#26262a] bg-[#0c0c0d] px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.06em]',
+            'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[4px] border border-[#26262a] bg-[#0c0c0d] px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.05em]',
             isLiveFeed ? 'text-emerald-400' : 'text-[#a1a1aa]'
           )}
         >
@@ -63,7 +63,7 @@ export function TopBar({
             type="button"
             onClick={() => onToggleMode('local')}
             className={cn(
-              'whitespace-nowrap rounded-[4px] px-2 py-0.5 font-sans text-[11px] font-medium transition-colors duration-150',
+              'whitespace-nowrap rounded-[4px] px-1.5 sm:px-2 py-0.5 font-sans text-[11px] font-medium transition-colors duration-150',
               mode === 'local'
                 ? 'bg-[#1c1c20] text-[#f4f4f5]'
                 : 'text-[#71717a] hover:text-[#a1a1aa]'
@@ -75,7 +75,7 @@ export function TopBar({
             type="button"
             onClick={() => onToggleMode('aws')}
             className={cn(
-              'whitespace-nowrap rounded-[4px] px-2 py-0.5 font-sans text-[11px] font-medium transition-colors duration-150',
+              'whitespace-nowrap rounded-[4px] px-1.5 sm:px-2 py-0.5 font-sans text-[11px] font-medium transition-colors duration-150',
               mode === 'aws'
                 ? 'bg-[#1c1c20] text-[#f4f4f5]'
                 : 'text-[#71717a] hover:text-[#a1a1aa]'
@@ -86,12 +86,12 @@ export function TopBar({
         </div>
 
         {isLocalSession ? (
-          <span className="inline-flex shrink-0 whitespace-nowrap rounded-[4px] border border-[#26262a] bg-[#0c0c0d] px-2.5 py-1 font-sans text-[11px] font-medium text-[#a1a1aa]">
+          <span className="inline-flex shrink-0 whitespace-nowrap rounded-[4px] border border-[#26262a] bg-[#0c0c0d] px-2 py-0.5 font-sans text-[11px] font-medium text-[#a1a1aa]">
             Demo Session
           </span>
         ) : user ? (
-          <div className="flex shrink-0 items-center gap-1.5 rounded-[4px] border border-[#26262a] bg-[#0c0c0d] px-2.5 py-1">
-            <span className="max-w-[140px] truncate font-mono text-[11px] text-[#f4f4f5]">
+          <div className="flex shrink-0 items-center gap-1.5 rounded-[4px] border border-[#26262a] bg-[#0c0c0d] px-2 py-0.5">
+            <span className="max-w-[110px] sm:max-w-[140px] truncate font-mono text-[11px] text-[#f4f4f5]">
               {user.email}
             </span>
             <button
@@ -107,7 +107,7 @@ export function TopBar({
           <button
             type="button"
             onClick={onOpenAuthModal}
-            className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[4px] border border-[#26262a] bg-[#1c1c20] px-2.5 py-1 font-sans text-[11px] font-medium text-[#f4f4f5] transition-colors duration-150 hover:border-[#3f3f46]"
+            className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[4px] border border-[#26262a] bg-[#1c1c20] px-2 py-0.5 font-sans text-[11px] font-medium text-[#f4f4f5] transition-colors duration-150 hover:border-[#3f3f46]"
           >
             <Lock className="h-3 w-3 text-[#a1a1aa]" />
             <span>Sign In</span>
