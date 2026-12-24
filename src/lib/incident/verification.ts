@@ -122,7 +122,10 @@ export function buildDependencyChain(
   }
 
   // Extract explicit service / function / pod names present in logs
-  const podMatch = /\bpod=([a-z0-9._-]+)/i.exec(corpus);
+  const podMatch =
+    /\bpod=([a-z0-9._-]+)/i.exec(corpus) ??
+    /\bin pod ([a-z0-9][a-z0-9._-]*-[a-z0-9._-]*)/i.exec(corpus) ??
+    /\bcontainer ([a-z0-9][a-z0-9._-]*)/i.exec(corpus);
   const serviceMatch = /\bservice=([a-z0-9._-]+)/i.exec(corpus);
   const fnMatch = /\bfunction(?:Name)?[=:]\s*["']?([a-z0-9._-]+)/i.exec(corpus);
 

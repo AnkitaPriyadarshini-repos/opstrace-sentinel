@@ -99,7 +99,8 @@ Open [http://localhost:3000](http://localhost:3000) and select either built-in s
 ```bash
 npm run typecheck   # Strict TypeScript check (noImplicitAny, strictNullChecks)
 npm run lint        # ESLint verification
-npm test            # Vitest unit/integration tests (26 tests: validator, parser, CloudWatch, auth, dependency chain & control verification)
+npm test            # Vitest unit/integration tests (validator, parser, CloudWatch, auth, guardrail, eval harness)
+npm run eval        # Golden eval suite (4 scenarios: precision, refusal recall, custom logs, adversarial guardrail)
 npm run build       # Production Next.js App Router SSR build
 ```
 
@@ -162,6 +163,18 @@ At hackathon and low-traffic demo scale, **OpsTrace Sentinel** runs at **$0/mont
 | **Optional LLM Mode (`BEDROCK_MODEL_ID` / `OPENAI_API_KEY`)** | Pay-per-token (only if env vars are set) | Disabled by default; falls back to Local Deterministic Engine if omitted |
 | **AWS Amplify Hosting (SSR)** | **$0** within AWS Free Tier | 12-month free tier covers 1,000 build minutes/month & 15 GB served |
 | **Amazon Cognito + AppSync/DynamoDB + S3** | **$0** within AWS Free Tier | Cognito MAUs (up to 50k), DynamoDB 25 GB / 25 WCU+RCU always-free tier, S3 5 GB |
+
+---
+
+## Production Roadmap
+
+Beyond the v1 deterministic + Amplify Gen 2 copilot, scaling **OpsTrace Sentinel** for multi-team production fleets centers on five pillars:
+
+1. **Event-Driven Ingestion:** Replace manual/on-demand log pulls with an OpenTelemetry Collector / AWS CloudWatch Logs Subscription → SQS deduplication pipeline so alerts automatically assemble workspace bundles within seconds of page firing.
+2. **Dynamic Baseline Queries:** Upgrade `runControlVerification` from static SLO fixtures to live Prometheus PromQL / CloudWatch Metric Math queries comparing canary vs. control time windows automatically.
+3. **Real Service Dependency Graph:** Hydrate `buildDependencyChain` dynamically from OpenTelemetry / AWS X-Ray distributed trace spans and Kubernetes service manifests instead of text extraction alone.
+4. **Execution-Boundary Guardrails:** Expand `enforceGroundedOutput` (`src/lib/incident/guardrail.ts`) with Cognito group RBAC, audit logging, and human approval gates before mutating remediation commands execute.
+5. **Continuous Golden Eval Harness:** Run the 4-scenario CI gate (`npm run eval`) against every prompt, parser, and model upgrade to enforce 100% citation precision, refusal recall, and root-cause accuracy before release.
 
 ---
 

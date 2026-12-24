@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { analyzeIncident } from '@/lib/engine/analyzer';
+import { enforceGroundedOutput } from '@/lib/incident/guardrail';
 import { ingestIncidentLogs } from '@/lib/ingestion/cloudwatch';
 import { verifyApiAccess } from '@/lib/security/authGuard';
 import { readBoundedJsonBody, validateAnalyzePayload } from '@/lib/security/validation';
@@ -41,8 +42,10 @@ export async function POST(request: NextRequest) {
       documents: ingested.documents,
     });
 
+    const gated = enforceGroundedOutput(result, ingested.documents);
+
     return NextResponse.json({
-      ...result,
+      ...gated.safeResponse,
       ingestionMode: ingested.mode,
       ...(ingested.warning ? { ingestionWarning: ingested.warning } : {}),
     });
