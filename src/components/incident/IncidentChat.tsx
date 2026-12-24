@@ -23,6 +23,11 @@ import { DemoScenarioId } from '@/data/demoIncident';
 import { CUSTOM_LOG_SAMPLES, CustomLogSample } from '@/data/sampleLogs';
 import { getClientAuthHeaders } from '@/lib/amplify/client';
 import { buildPostMortemMarkdown } from '@/lib/exportPostMortem';
+import {
+  ControlVerificationResult,
+  DependencyNode,
+  DependencyNodeStatus,
+} from '@/lib/incident/verification';
 import { cn, formatTimeShort } from '@/lib/utils';
 import {
   CitationExcerpt,
@@ -46,6 +51,8 @@ interface IncidentChatProps {
   documentCount: number;
   documents?: KnowledgeDocument[];
   selectedDocumentId?: string | null;
+  dependencyChain?: DependencyNode[];
+  controlVerification?: ControlVerificationResult | null;
   followupPrompts: string[];
   onSendQuery: (query: string) => Promise<void>;
   onUpdateStatus: (status: IncidentStatus) => Promise<void>;
@@ -53,6 +60,7 @@ interface IncidentChatProps {
   onReturnToLogs?: () => void;
   onToggleDrawer: () => void;
   onToggleTrace: () => void;
+  onRunBaselineCheck?: () => void;
   onExportPostMortem: () => void;
   onLaunchScenario: (scenarioId: DemoScenarioId) => void;
   onRunSampleLog: (sample: CustomLogSample) => void;
@@ -77,7 +85,115 @@ function isInitialCheckoutBrief(content: string): boolean {
   return content.includes('### Incident Assessment: SEV-1 — Checkout API 502');
 }
 
-function CheckoutExecutiveBrief() {
+function dependencyDotClass(status: DependencyNodeStatus): string {
+  if (status === 'healthy') return 'bg-emerald-400';
+  if (status === 'saturated') return 'bg-rose-400';
+  return 'bg-amber-400';
+}
+
+function DependencyChainStrip({ nodes }: { nodes: DependencyNode[] }) {
+  if (nodes.length === 0) return null;
+
+  return (
+    <div className="rounded-md border border-[#26262a] bg-[#0c0c0d] px-3.5 py-2.5 space-y-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-sans text-[11px] font-medium uppercase tracking-[0.06em] text-[#71717a]">
+          Dependency Path
+        </span>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 font-mono text-xs text-[#e4e4e7]">
+        {nodes.map((node, idx) => (
+          <div key={`${node.name}-${idx}`} className="inline-flex items-center gap-1.5">
+            <span
+              className={cn('h-1.5 w-1.5 shrink-0 rounded-full', dependencyDotClass(node.status))}
+              title={node.status}
+            />
+            <span className="font-medium text-[#f4f4f5]">{node.name}</span>
+            {node.status === 'unknown' && (
+              <span className="text-[11px] text-[#71717a]">(missing logs)</span>
+            )}
+            {idx < nodes.length - 1 && (
+              <span aria-hidden="true" className="pl-0.5 text-[#52525b]">
+                →
+              </span>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ControlVerificationPanel({ result }: { result: ControlVerificationResult }) {
+  const isPass = result.verdict.startsWith('PASS');
+  const isBlocked = result.verdict.startsWith('BLOCKED');
+  const verdictDot = isPass ? 'bg-emerald-400' : isBlocked ? 'bg-amber-400' : 'bg-[#a1a1aa]';
+  const verdictLabel = isPass
+    ? 'Safe to Promote'
+    : isBlocked
+      ? 'Blocked — Missing Evidence'
+      : 'Hold — Verify Manually';
+
+  return (
+    <div className="mt-3 rounded-md border border-[#26262a] bg-[#0c0c0d] overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#26262a] bg-[#141416] px-3 py-2">
+        <div className="flex items-center gap-2">
+          <span className={cn('h-2 w-2 rounded-full', verdictDot)} />
+          <span className="font-sans text-xs font-medium text-[#f4f4f5]">{verdictLabel}</span>
+        </div>
+        <span className="font-mono text-[11px] text-[#71717a]">{result.verdict}</span>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-left font-mono text-[11px] tabular-nums">
+          <thead>
+            <tr className="border-b border-[#26262a] text-[#71717a]">
+              <th className="px-3 py-1.5 font-medium">Metric</th>
+              <th className="px-3 py-1.5 font-medium">Current</th>
+              <th className="px-3 py-1.5 font-medium">Post-Fix Control</th>
+              <th className="px-3 py-1.5 font-medium">Target</th>
+              <th className="px-3 py-1.5 font-medium text-right">Status</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#26262a] text-[#d4d4d8]">
+            {result.checks.map((item) => (
+              <tr key={item.metric}>
+                <td className="px-3 py-2 font-medium text-[#f4f4f5]">{item.metric}</td>
+                <td className="px-3 py-2 text-[#a1a1aa]">{item.current}</td>
+                <td className="px-3 py-2 text-[#f4f4f5]">{item.postFixControl}</td>
+                <td className="px-3 py-2 text-[#71717a]">{item.target}</td>
+                <td className="px-3 py-2 text-right">
+                  <span
+                    className={cn(
+                      'uppercase',
+                      item.status === 'pass'
+                        ? 'text-emerald-400'
+                        : item.status === 'blocked'
+                          ? 'text-amber-400'
+                          : 'text-[#a1a1aa]'
+                    )}
+                  >
+                    {item.status}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function CheckoutExecutiveBrief({
+  dependencyChain,
+  controlVerification,
+  onRunBaselineCheck,
+}: {
+  dependencyChain?: DependencyNode[];
+  controlVerification?: ControlVerificationResult | null;
+  onRunBaselineCheck?: () => void;
+}) {
   return (
     <div className="space-y-5">
       <div className="space-y-1.5">
@@ -96,6 +212,10 @@ function CheckoutExecutiveBrief() {
           probes while external payment-gateway traffic remained healthy (64ms p95, 0.02% errors).
         </p>
       </div>
+
+      {dependencyChain && dependencyChain.length > 0 && (
+        <DependencyChainStrip nodes={dependencyChain} />
+      )}
 
       <div className="space-y-2.5">
         <h3 className="font-sans text-xs font-medium uppercase tracking-[0.06em] text-[#71717a]">
@@ -129,9 +249,20 @@ function CheckoutExecutiveBrief() {
       </div>
 
       <div className="space-y-2">
-        <h3 className="font-sans text-xs font-medium uppercase tracking-[0.06em] text-[#71717a]">
-          Verify Recovery
-        </h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-sans text-xs font-medium uppercase tracking-[0.06em] text-[#71717a]">
+            Verify Recovery
+          </h3>
+          {onRunBaselineCheck && (
+            <button
+              type="button"
+              onClick={onRunBaselineCheck}
+              className="inline-flex items-center rounded-[5px] border border-[#26262a] bg-[#0c0c0d] px-2.5 py-1 font-sans text-xs font-medium text-[#f4f4f5] transition-colors hover:border-[#3f3f46] hover:bg-[#1c1c20]"
+            >
+              {controlVerification ? 'Re-run Baseline Check' : 'Run Baseline Check'}
+            </button>
+          )}
+        </div>
         <ul className="space-y-1.5 font-sans text-[13.5px] text-[#d4d4d8]">
           <li className="flex items-center justify-between rounded-[5px] border border-[#26262a] bg-[#0c0c0d] px-3 py-2">
             <span>PgBouncer waiting clients (cl_waiting)</span>
@@ -148,6 +279,8 @@ function CheckoutExecutiveBrief() {
             <span className="font-mono text-xs font-medium text-[#f4f4f5] tabular-nums">~42ms</span>
           </li>
         </ul>
+
+        {controlVerification && <ControlVerificationPanel result={controlVerification} />}
       </div>
     </div>
   );
@@ -166,6 +299,8 @@ export function IncidentChat({
   documentCount,
   documents,
   selectedDocumentId,
+  dependencyChain,
+  controlVerification,
   followupPrompts,
   onSendQuery,
   onUpdateStatus,
@@ -173,6 +308,7 @@ export function IncidentChat({
   onReturnToLogs,
   onToggleDrawer,
   onToggleTrace,
+  onRunBaselineCheck,
   onExportPostMortem,
   onLaunchScenario,
   onRunSampleLog,
@@ -269,7 +405,10 @@ export function IncidentChat({
     setIsDispatching(true);
     setDispatchResult(null);
     try {
-      const markdown = buildPostMortemMarkdown(session, workspace, allCitations);
+      const markdown = buildPostMortemMarkdown(session, workspace, allCitations, {
+        dependencyChain,
+        controlVerification,
+      });
       const authHeaders = await getClientAuthHeaders();
       const res = await fetch('/api/dispatch', {
         method: 'POST',
@@ -596,9 +735,47 @@ export function IncidentChat({
 
                   {/* Readable Executive Brief or Cleanly Rendered Markdown */}
                   {isInitialCheckoutBrief(msg.content) ? (
-                    <CheckoutExecutiveBrief />
+                    <CheckoutExecutiveBrief
+                      dependencyChain={msg.id === lastAssistantId ? dependencyChain : undefined}
+                      controlVerification={
+                        msg.id === lastAssistantId ? controlVerification : undefined
+                      }
+                      onRunBaselineCheck={
+                        msg.id === lastAssistantId ? onRunBaselineCheck : undefined
+                      }
+                    />
                   ) : (
-                    <IncidentMarkdown content={msg.content} />
+                    <div className="space-y-4">
+                      {msg.id === lastAssistantId &&
+                        dependencyChain &&
+                        dependencyChain.length > 0 && (
+                          <DependencyChainStrip nodes={dependencyChain} />
+                        )}
+
+                      <IncidentMarkdown content={msg.content} />
+
+                      {msg.id === lastAssistantId && onRunBaselineCheck && (
+                        <div className="space-y-2 border-t border-[#26262a] pt-4">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-sans text-xs font-medium uppercase tracking-[0.06em] text-[#71717a]">
+                              Verify Before Promote
+                            </span>
+                            <button
+                              type="button"
+                              onClick={onRunBaselineCheck}
+                              className="inline-flex items-center rounded-[5px] border border-[#26262a] bg-[#0c0c0d] px-2.5 py-1 font-sans text-xs font-medium text-[#f4f4f5] transition-colors hover:border-[#3f3f46] hover:bg-[#1c1c20]"
+                            >
+                              {controlVerification
+                                ? 'Re-run Baseline Check'
+                                : 'Run Baseline Check'}
+                            </button>
+                          </div>
+                          {controlVerification && (
+                            <ControlVerificationPanel result={controlVerification} />
+                          )}
+                        </div>
+                      )}
+                    </div>
                   )}
 
                   {/* Telemetry Sparkline */}
@@ -768,7 +945,12 @@ export function IncidentChat({
                 <button
                   type="button"
                   onClick={() =>
-                    void handleCopyCoe(buildPostMortemMarkdown(session, workspace, allCitations))
+                    void handleCopyCoe(
+                      buildPostMortemMarkdown(session, workspace, allCitations, {
+                        dependencyChain,
+                        controlVerification,
+                      })
+                    )
                   }
                   className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#f4f4f5] px-2.5 py-1 font-sans text-[11px] font-medium text-[#0c0c0d] transition-colors duration-150 hover:bg-white"
                 >
@@ -807,7 +989,10 @@ export function IncidentChat({
 
             <div className="flex-1 overflow-y-auto bg-[#0c0c0d] p-4">
               <pre className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-[#d4d4d8]">
-                {buildPostMortemMarkdown(session, workspace, allCitations)}
+                {buildPostMortemMarkdown(session, workspace, allCitations, {
+                  dependencyChain,
+                  controlVerification,
+                })}
               </pre>
             </div>
           </div>

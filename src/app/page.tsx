@@ -25,6 +25,11 @@ import {
 } from '@/lib/engine/parser';
 import { CitationAuditProofResult, runCitationAuditProof } from '@/lib/engine/validator';
 import { downloadPostMortemMarkdown } from '@/lib/exportPostMortem';
+import {
+  buildDependencyChain,
+  ControlVerificationResult,
+  runControlVerification,
+} from '@/lib/incident/verification';
 import { createId } from '@/lib/utils';
 import {
   AnalyzeIncidentResponse,
@@ -103,6 +108,9 @@ function OpsTraceDashboardInner() {
   const [engineUsed, setEngineUsed] = useState<string>('local-engine');
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
   const [auditProofResult, setAuditProofResult] = useState<CitationAuditProofResult | null>(null);
+  const [controlVerifications, setControlVerifications] = useState<
+    Record<string, ControlVerificationResult>
+  >({});
 
   const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false);
   const [selectedCitationId, setSelectedCitationId] = useState<string | null>(null);
@@ -151,6 +159,15 @@ function OpsTraceDashboardInner() {
     }
     return DEMO_SCENARIOS[selectedScenarioId].followupPrompts;
   }, [activeWorkspaceId, selectedScenarioId]);
+
+  const activeDependencyChain = useMemo(() => {
+    if (!activeSession || isAnalyzing) return [];
+    return buildDependencyChain(activeSession, allCitations);
+  }, [activeSession, allCitations, isAnalyzing]);
+
+  const activeControlVerification = activeSession
+    ? (controlVerifications[activeSession.id] ?? null)
+    : null;
 
   useEffect(() => {
     if (!isAnalyzing) return;
@@ -776,6 +793,8 @@ function OpsTraceDashboardInner() {
             documentCount={documents.length}
             documents={documents}
             selectedDocumentId={selectedDocumentId}
+            dependencyChain={activeDependencyChain}
+            controlVerification={activeControlVerification}
             followupPrompts={activeFollowupPrompts}
             onSendQuery={handleSendQuery}
             onUpdateStatus={handleUpdateStatus}
@@ -788,9 +807,20 @@ function OpsTraceDashboardInner() {
             }}
             onToggleDrawer={() => setIsDrawerOpen((o) => !o)}
             onToggleTrace={() => setIsTraceOpen((o) => !o)}
+            onRunBaselineCheck={() => {
+              if (!activeSession) return;
+              const result = runControlVerification(activeSession);
+              setControlVerifications((prev) => ({
+                ...prev,
+                [activeSession.id]: result,
+              }));
+            }}
             onExportPostMortem={() => {
               if (activeSession) {
-                downloadPostMortemMarkdown(activeSession, activeWorkspace, allCitations);
+                downloadPostMortemMarkdown(activeSession, activeWorkspace, allCitations, {
+                  dependencyChain: activeDependencyChain,
+                  controlVerification: activeControlVerification,
+                });
               }
             }}
             onLaunchScenario={(id) => void handleRunDemoIncident(id)}
@@ -806,6 +836,7 @@ function OpsTraceDashboardInner() {
                 auditProofResult?.confidenceBreakdown.finalScore ??
                 (liveConfidence || activeSession?.overallConfidence || 0)
               }
+              verdict={activeSession?.verdict}
               confidenceBreakdown={
                 auditProofResult?.confidenceBreakdown ??
                 liveBreakdown ??

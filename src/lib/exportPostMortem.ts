@@ -1,10 +1,17 @@
+import { ControlVerificationResult, DependencyNode } from '@/lib/incident/verification';
 import { formatConfidence, formatLatency, slugify } from '@/lib/utils';
 import { CitationExcerpt, IncidentSession, Workspace } from '@/types/opstrace';
+
+export interface PostMortemExportOptions {
+  dependencyChain?: DependencyNode[];
+  controlVerification?: ControlVerificationResult | null;
+}
 
 export function buildPostMortemMarkdown(
   session: IncidentSession,
   workspace: Workspace | null,
-  citations: CitationExcerpt[]
+  citations: CitationExcerpt[],
+  options?: PostMortemExportOptions
 ): string {
   const rootCauseStep = session.traceSteps.find((s) => s.stage === 'ROOT_CAUSE_HYPOTHESIS');
   const verificationStep = session.traceSteps.find((s) => s.stage === 'VERIFICATION_CHECK');
@@ -39,6 +46,35 @@ export function buildPostMortemMarkdown(
       `**Confidence Computation**: \`${session.confidenceBreakdown.rationale}\``,
       ''
     );
+  }
+
+  const dependencyChain = options?.dependencyChain ?? [];
+  if (dependencyChain.length > 0) {
+    lines.push(
+      `**Dependency Path**: ${dependencyChain
+        .map((n) => `\`${n.name}\` (${n.status})`)
+        .join(' -> ')}`,
+      ''
+    );
+  }
+
+  const controlVerification = options?.controlVerification;
+  if (controlVerification) {
+    lines.push(
+      '## 1b. Baseline Control Verification (Verify-Before-Promote)',
+      `**Verdict**: \`${controlVerification.verdict}\``,
+      '',
+      controlVerification.summary,
+      '',
+      '| Metric | Current | Post-Fix Control | Target | Status |',
+      '| --- | --- | --- | --- | --- |'
+    );
+    for (const check of controlVerification.checks) {
+      lines.push(
+        `| \`${check.metric}\` | ${check.current} | ${check.postFixControl} | ${check.target} | \`${check.status.toUpperCase()}\` |`
+      );
+    }
+    lines.push('');
   }
 
   lines.push('## 2. Root Cause');
@@ -154,9 +190,10 @@ export function buildPostMortemMarkdown(
 export function downloadPostMortemMarkdown(
   session: IncidentSession,
   workspace: Workspace | null,
-  citations: CitationExcerpt[]
+  citations: CitationExcerpt[],
+  options?: PostMortemExportOptions
 ): void {
-  const markdown = buildPostMortemMarkdown(session, workspace, citations);
+  const markdown = buildPostMortemMarkdown(session, workspace, citations, options);
   const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');

@@ -26,6 +26,7 @@ import {
 } from '@/components/ui/Badge';
 import { cn, formatLatency } from '@/lib/utils';
 import {
+  AnalysisVerdict,
   ConfidenceBreakdown,
   RefutedHypothesis,
   RejectedCitation,
@@ -38,6 +39,7 @@ interface ReasoningTraceProps {
   totalLatencyMs: number;
   liveElapsedMs: number;
   overallConfidence: number;
+  verdict?: AnalysisVerdict;
   confidenceBreakdown?: ConfidenceBreakdown;
   refutedHypotheses?: RefutedHypothesis[];
   missingEvidence?: string[];
@@ -73,6 +75,7 @@ export function ReasoningTrace({
   totalLatencyMs,
   liveElapsedMs,
   overallConfidence,
+  verdict,
   confidenceBreakdown,
   refutedHypotheses,
   missingEvidence,
@@ -159,6 +162,19 @@ export function ReasoningTrace({
       {!isAnalyzing && confidenceBreakdown && (
         <div className="border-b border-[#26262a] bg-[#0c0c0d] px-3 py-2 xl:px-4 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
+            {verdict && (
+              <span className="inline-flex items-center gap-1.5 font-sans text-[11px] font-medium text-[#d4d4d8]">
+                <span
+                  className={cn(
+                    'h-1.5 w-1.5 rounded-full',
+                    verdict === 'grounded' ? 'bg-emerald-400' : 'bg-amber-400'
+                  )}
+                />
+                <span>
+                  {verdict === 'grounded' ? 'Evidence Verified' : 'Refused — Missing Data'}
+                </span>
+              </span>
+            )}
             <button
               type="button"
               onClick={() => setShowConfidenceDetail((v) => !v)}
