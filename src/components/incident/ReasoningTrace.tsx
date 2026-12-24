@@ -103,27 +103,19 @@ export function ReasoningTrace({
       : overallConfidence;
 
   const displayedDurationMs = isAnalyzing ? liveElapsedMs : totalLatencyMs;
-  const isIdle = steps.length === 0 && !isAnalyzing;
 
   return (
-    <section
-      className={cn(
-        'flex h-full shrink-0 flex-col border-l border-slate-400/[0.14] bg-[#0f131a] overflow-hidden transition-[width] duration-200',
-        isIdle
-          ? 'w-[272px] xl:w-[296px]'
-          : 'w-[38%] min-w-[300px] xl:min-w-[350px] max-w-[460px]'
-      )}
-    >
+    <section className="flex h-full w-[38%] min-w-[300px] xl:min-w-[340px] max-w-[440px] shrink-0 flex-col overflow-hidden border-l border-[#26262a] bg-[#141416]">
       {/* Header */}
-      <div className="flex h-10 min-w-0 shrink-0 items-center justify-between gap-2 border-b border-slate-400/[0.14] bg-[#0f131a] px-3">
+      <div className="flex h-11 min-w-0 shrink-0 items-center justify-between gap-2 border-b border-[#26262a] bg-[#141416] px-3">
         <div className="flex min-w-0 items-center gap-1.5">
           <Cpu
             className={cn(
               'h-3.5 w-3.5 shrink-0',
-              isAnalyzing ? 'animate-pulse text-sky-400' : 'text-emerald-400'
+              isAnalyzing ? 'animate-pulse text-[#f4f4f5]' : 'text-[#71717a]'
             )}
           />
-          <span className="truncate font-sans text-xs font-semibold text-[#f8fafc]">
+          <span className="truncate font-sans text-xs font-medium text-[#f4f4f5]">
             Reasoning Trace
           </span>
           <Badge variant={completedCount === 5 ? 'emerald' : isAnalyzing ? 'sky' : 'default'}>
@@ -165,16 +157,16 @@ export function ReasoningTrace({
 
       {/* Evidence-Computed Confidence Breakdown Bar */}
       {!isAnalyzing && confidenceBreakdown && (
-        <div className="border-b border-slate-400/[0.14] bg-[#090b0f]/55 px-3 py-2 xl:px-4 space-y-2">
+        <div className="border-b border-[#26262a] bg-[#0c0c0d] px-3 py-2 xl:px-4 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => setShowConfidenceDetail((v) => !v)}
               className="flex min-w-0 items-center gap-2 text-left"
             >
-              <span className="truncate font-mono text-[10px] text-slate-400 tabular-nums">
+              <span className="truncate font-mono text-[10px] text-[#71717a] tabular-nums">
                 Evidence Confidence:{' '}
-                <span className="text-slate-200">
+                <span className="text-[#d4d4d8]">
                   {confidenceBreakdown.sourceDiversityCount} source types ·{' '}
                   {confidenceBreakdown.citationCount} verified citations
                   {confidenceBreakdown.contradictionPenalty > 0
@@ -182,7 +174,7 @@ export function ReasoningTrace({
                     : ''}
                 </span>
               </span>
-              <span className="shrink-0 font-mono text-[10px] text-sky-400 underline decoration-sky-400/40 underline-offset-2 hover:text-sky-300">
+              <span className="shrink-0 font-mono text-[10px] text-[#a1a1aa] underline decoration-[#3f3f46] underline-offset-2 hover:text-[#f4f4f5]">
                 {showConfidenceDetail ? 'Hide math' : 'Formula'}
               </span>
             </button>
@@ -194,8 +186,8 @@ export function ReasoningTrace({
               className={cn(
                 'inline-flex shrink-0 items-center gap-1 rounded-[4px] border px-2 py-0.5 font-mono text-[10px] font-medium transition-colors duration-150',
                 auditProofActive
-                  ? 'border-amber-500/45 bg-amber-500/15 text-amber-300'
-                  : 'border-slate-400/[0.18] bg-[#0f131a] text-slate-300 hover:border-slate-400/[0.3] hover:bg-[#151b26] hover:text-[#f8fafc]'
+                  ? 'border-amber-500/35 bg-amber-500/10 text-amber-300'
+                  : 'border-[#26262a] bg-[#141416] text-[#a1a1aa] hover:border-[#3f3f46] hover:bg-[#1c1c20] hover:text-[#f4f4f5]'
               )}
             >
               <FlaskConical className="h-3 w-3" />
@@ -206,9 +198,9 @@ export function ReasoningTrace({
           </div>
 
           {auditProofActive && auditRejectedCitations.length > 0 && (
-            <div className="rounded border border-amber-500/35 bg-amber-500/[0.08] p-2 space-y-1">
+            <div className="rounded border border-amber-500/25 bg-amber-500/[0.06] p-2 space-y-1">
               <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <span className="flex items-center gap-1.5 font-mono text-[10px] font-semibold text-amber-200">
+                <span className="flex items-center gap-1.5 font-mono text-[10px] font-semibold text-amber-300">
                   <ShieldAlert className="h-3.5 w-3.5 text-amber-400" />
                   <span>Interactive Validator Test (Live Guardrail Check)</span>
                 </span>
@@ -217,7 +209,7 @@ export function ReasoningTrace({
                 </Badge>
               </div>
               {auditRejectedCitations.map((rej, idx) => (
-                <p key={idx} className="font-mono text-[10px] text-amber-200/90 tabular-nums">
+                <p key={idx} className="font-mono text-[10px] text-amber-200/85 tabular-nums">
                   Stripped <code>{rej.id}</code>: {rej.reason}
                 </p>
               ))}
@@ -225,23 +217,23 @@ export function ReasoningTrace({
           )}
 
           {showConfidenceDetail && (
-            <div className="mt-2 rounded border border-slate-400/[0.14] bg-[#090b0f] p-2 font-mono text-[10px] text-slate-400 tabular-nums space-y-1">
+            <div className="mt-2 rounded border border-[#26262a] bg-[#141416] p-2 font-mono text-[10px] text-[#71717a] tabular-nums space-y-1">
               <div className="grid grid-cols-2 gap-1">
                 <span>
                   Diversity ({confidenceBreakdown.sourceDiversityCount}/3):{' '}
-                  <strong className="text-slate-100">
+                  <strong className="text-[#f4f4f5]">
                     +{confidenceBreakdown.diversityScore.toFixed(2)}
                   </strong>
                 </span>
                 <span>
                   Citations ({confidenceBreakdown.citationCount}/5):{' '}
-                  <strong className="text-slate-100">
+                  <strong className="text-[#f4f4f5]">
                     +{confidenceBreakdown.citationCoverageScore.toFixed(2)}
                   </strong>
                 </span>
                 <span>
                   Verification:{' '}
-                  <strong className="text-slate-100">
+                  <strong className="text-[#f4f4f5]">
                     +{confidenceBreakdown.verificationFactor.toFixed(2)}
                   </strong>
                 </span>
@@ -252,7 +244,7 @@ export function ReasoningTrace({
                   </strong>
                 </span>
               </div>
-              <div className="border-t border-slate-400/[0.14] pt-1 text-slate-300">
+              <div className="border-t border-[#26262a] pt-1 text-[#a1a1aa]">
                 {confidenceBreakdown.rationale}
               </div>
             </div>
@@ -263,14 +255,14 @@ export function ReasoningTrace({
       {/* Trace Cards */}
       <div className="flex-1 overflow-y-auto p-3 xl:p-4 space-y-3">
         {!isAnalyzing && refutedHypotheses && refutedHypotheses.length > 0 && (
-          <div className="rounded-md border border-rose-500/30 bg-rose-500/[0.06] p-2.5 space-y-1">
+          <div className="rounded-md border border-rose-500/25 bg-rose-500/[0.05] p-2.5 space-y-1">
             <div className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-rose-400">
               <XCircle className="h-3.5 w-3.5" />
               <span>Refuted Hypotheses ({refutedHypotheses.length})</span>
             </div>
             {refutedHypotheses.map((item, i) => (
-              <p key={i} className="text-[11px] leading-relaxed text-slate-300">
-                <strong className="text-[#f8fafc]">{item.hypothesis}:</strong>{' '}
+              <p key={i} className="text-[11px] leading-relaxed text-[#a1a1aa]">
+                <strong className="text-[#f4f4f5]">{item.hypothesis}:</strong>{' '}
                 {item.counterEvidence}
               </p>
             ))}
@@ -278,24 +270,24 @@ export function ReasoningTrace({
         )}
 
         {!isAnalyzing && missingEvidence && missingEvidence.length > 0 && (
-          <div className="rounded-md border border-amber-500/30 bg-amber-500/[0.06] p-2.5 space-y-1">
+          <div className="rounded-md border border-amber-500/25 bg-amber-500/[0.05] p-2.5 space-y-1">
             <div className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-amber-400">
               <AlertTriangle className="h-3.5 w-3.5" />
               <span>Missing Evidence Gate</span>
             </div>
-            <p className="font-mono text-[11px] text-amber-200/90">
+            <p className="font-mono text-[11px] text-amber-200/85">
               Required before root-cause confirmation: {missingEvidence.join(', ')}
             </p>
           </div>
         )}
 
         {steps.length === 0 ? (
-          <div className="rounded-md border border-slate-400/[0.14] bg-[#090b0f] p-3.5">
-            <div className="mb-3 flex items-center justify-between border-b border-slate-400/[0.14] pb-2">
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-slate-400">
+          <div className="rounded-md border border-[#26262a] bg-[#0c0c0d] p-3.5">
+            <div className="mb-3 flex items-center justify-between border-b border-[#26262a] pb-2">
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-[#71717a]">
                 Execution Pipeline
               </span>
-              <span className="font-mono text-[10px] text-slate-400 tabular-nums">
+              <span className="font-mono text-[10px] text-[#71717a] tabular-nums">
                 {isAnalyzing ? 'Running' : '5 stages ready'}
               </span>
             </div>
@@ -310,21 +302,21 @@ export function ReasoningTrace({
                     key={stage}
                     className={cn(
                       'group relative flex items-center gap-3 rounded-[4px] px-2 py-2 transition-colors duration-150',
-                      isStarting ? 'bg-[#151b26]' : 'hover:bg-[#151b26]/70'
+                      isStarting ? 'bg-[#1c1c20]' : 'hover:bg-[#141416]'
                     )}
                   >
                     {!isLast && (
                       <div
                         aria-hidden="true"
-                        className="absolute left-[18px] top-7 -bottom-1 w-px bg-slate-400/[0.18]"
+                        className="absolute left-[18px] top-7 -bottom-1 w-px bg-[#26262a]"
                       />
                     )}
                     <span
                       className={cn(
                         'relative z-10 flex h-5 w-5 shrink-0 items-center justify-center rounded-[4px] border font-mono text-[10px] font-semibold tabular-nums transition-colors duration-150',
                         isStarting
-                          ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-300'
-                          : 'border-slate-400/[0.2] bg-[#0f131a] text-slate-300 group-hover:border-slate-400/[0.35] group-hover:text-[#f8fafc]'
+                          ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-400'
+                          : 'border-[#26262a] bg-[#141416] text-[#a1a1aa] group-hover:border-[#3f3f46] group-hover:text-[#f4f4f5]'
                       )}
                     >
                       0{idx + 1}
@@ -333,7 +325,7 @@ export function ReasoningTrace({
                       <span
                         className={cn(
                           'truncate font-sans text-xs font-medium',
-                          isStarting ? 'text-emerald-300' : 'text-slate-200 group-hover:text-[#f8fafc]'
+                          isStarting ? 'text-emerald-300' : 'text-[#d4d4d8] group-hover:text-[#f4f4f5]'
                         )}
                       >
                         {meta.tag}
@@ -368,7 +360,7 @@ export function ReasoningTrace({
                 {idx < steps.length - 1 && (
                   <div
                     aria-hidden="true"
-                    className="absolute left-[19px] top-10 -bottom-3 w-px bg-slate-400/[0.16]"
+                    className="absolute left-[19px] top-10 -bottom-3 w-px bg-[#26262a]"
                   />
                 )}
 
@@ -376,14 +368,14 @@ export function ReasoningTrace({
                   className={cn(
                     'rounded-md border transition-colors duration-150',
                     step.status === 'running'
-                      ? 'border-emerald-400/45 bg-[#151b26]'
+                      ? 'border-[#3f3f46] bg-[#1c1c20]'
                       : step.status === 'refuted'
-                        ? 'border-rose-500/35 bg-rose-950/15'
+                        ? 'border-rose-500/25 bg-rose-950/10'
                         : step.status === 'insufficient_evidence'
-                          ? 'border-dashed border-amber-500/40 bg-amber-950/10'
+                          ? 'border-dashed border-amber-500/30 bg-amber-950/10'
                           : step.status === 'completed'
-                            ? 'border-slate-400/[0.14] bg-[#090b0f] hover:border-slate-400/[0.25]'
-                            : 'border-slate-400/[0.08] bg-[#090b0f] opacity-60'
+                            ? 'border-[#26262a] bg-[#0c0c0d] hover:border-[#3f3f46]'
+                            : 'border-[#26262a]/60 bg-[#0c0c0d] opacity-60'
                   )}
                 >
                   {/* Card Header */}
@@ -397,14 +389,14 @@ export function ReasoningTrace({
                         className={cn(
                           'flex h-6 w-6 shrink-0 items-center justify-center rounded border',
                           step.status === 'completed'
-                            ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
+                            ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-400'
                             : step.status === 'refuted'
-                              ? 'border-rose-500/30 bg-rose-500/10 text-rose-400'
+                              ? 'border-rose-500/25 bg-rose-500/10 text-rose-400'
                               : step.status === 'insufficient_evidence'
-                                ? 'border-amber-500/30 bg-amber-500/10 text-amber-400'
+                                ? 'border-amber-500/25 bg-amber-500/10 text-amber-400'
                                 : step.status === 'running'
-                                  ? 'border-emerald-400/40 bg-emerald-400/15 text-emerald-300'
-                                  : 'border-slate-400/[0.16] bg-[#0f131a] text-slate-400'
+                                  ? 'border-[#3f3f46] bg-[#141416] text-[#f4f4f5]'
+                                  : 'border-[#26262a] bg-[#141416] text-[#71717a]'
                         )}
                       >
                         {step.status === 'completed' ? (
@@ -422,10 +414,10 @@ export function ReasoningTrace({
 
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="font-mono text-[10px] text-slate-400 tabular-nums">
+                          <span className="font-mono text-[10px] text-[#71717a] tabular-nums">
                             0{step.stepOrder}
                           </span>
-                          <span className="truncate font-sans text-xs font-semibold text-[#f8fafc]">
+                          <span className="truncate font-sans text-xs font-medium text-[#f4f4f5]">
                             {step.title}
                           </span>
                         </div>
@@ -446,27 +438,27 @@ export function ReasoningTrace({
                         <StepStatusBadge status={step.status} />
                       )}
                       {isExpanded ? (
-                        <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+                        <ChevronDown className="h-3.5 w-3.5 text-[#71717a]" />
                       ) : (
-                        <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
+                        <ChevronRight className="h-3.5 w-3.5 text-[#71717a]" />
                       )}
                     </div>
                   </button>
 
                   {/* Card Summary */}
-                  <div className="border-t border-slate-400/[0.12] px-3 py-2 font-sans text-xs leading-relaxed text-slate-300">
+                  <div className="border-t border-[#26262a] px-3 py-2 font-sans text-xs leading-relaxed text-[#a1a1aa]">
                     {step.summary}
                   </div>
 
                   {/* Expanded Evidence & Findings */}
                   {isExpanded && isFinished && (
-                    <div className="border-t border-slate-400/[0.12] bg-[#0f131a]/70 px-3 py-2.5 space-y-2.5">
+                    <div className="border-t border-[#26262a] bg-[#141416] px-3 py-2.5 space-y-2.5">
                       {step.findings.length > 0 && (
                         <ul className="space-y-1">
                           {step.findings.map((finding, fIdx) => (
                             <li
                               key={fIdx}
-                              className="flex items-start gap-2 font-mono text-[11px] text-slate-300"
+                              className="flex items-start gap-2 font-mono text-[11px] text-[#d4d4d8]"
                             >
                               <span
                                 className={
@@ -486,14 +478,14 @@ export function ReasoningTrace({
                       )}
 
                       {step.details && (
-                        <pre className="overflow-x-auto rounded border border-slate-400/[0.14] bg-[#090b0f] p-2 font-mono text-[10.5px] leading-relaxed text-slate-300 whitespace-pre-wrap">
+                        <pre className="overflow-x-auto rounded border border-[#26262a] bg-[#0c0c0d] p-2 font-mono text-[10.5px] leading-relaxed text-[#a1a1aa] whitespace-pre-wrap">
                           {step.details}
                         </pre>
                       )}
 
                       {step.citations.length > 0 && (
                         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                          <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-slate-400">
+                          <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#71717a]">
                             Evidence:
                           </span>
                           {step.citations.map((cit) => (
@@ -501,7 +493,7 @@ export function ReasoningTrace({
                               key={cit.id}
                               type="button"
                               onClick={() => onOpenCitation(cit.id)}
-                              className="rounded-[4px] border border-slate-400/[0.18] bg-[#0f131a] px-1.5 py-0.5 font-mono text-[10px] text-slate-200 tabular-nums transition-colors duration-150 hover:border-sky-400/50 hover:bg-[#151b26] hover:text-sky-200"
+                              className="rounded-[4px] border border-[#26262a] bg-[#0c0c0d] px-1.5 py-0.5 font-mono text-[10px] text-[#d4d4d8] tabular-nums transition-colors duration-150 hover:border-[#3f3f46] hover:bg-[#1c1c20] hover:text-[#f4f4f5]"
                             >
                               {cit.fileName}:L{cit.startLine}-{cit.endLine}
                             </button>

@@ -51,31 +51,24 @@ const STREAM_DELAYS_MS = [280, 320, 360, 300, 340] as const;
 
 function DashboardSkeleton() {
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-[#090b0f] text-slate-100">
-      <div className="flex h-full w-52 xl:w-56 shrink-0 flex-col border-r border-slate-400/[0.14] bg-[#0f131a] p-4 space-y-4">
-        <div className="h-6 w-28 animate-pulse rounded bg-[#151b26]" />
-        <div className="h-9 w-full animate-pulse rounded bg-[#151b26]" />
+    <div className="flex h-screen w-full overflow-hidden bg-[#0c0c0d] text-[#f4f4f5]">
+      <div className="flex h-full w-60 shrink-0 flex-col border-r border-[#26262a] bg-[#141416] p-4 space-y-4">
+        <div className="h-6 w-28 animate-pulse rounded bg-[#1c1c20]" />
+        <div className="h-9 w-full animate-pulse rounded bg-[#1c1c20]" />
         <div className="space-y-2 pt-2">
-          <div className="h-3 w-20 animate-pulse rounded bg-[#151b26]" />
-          <div className="h-8 w-full animate-pulse rounded bg-[#151b26]/70" />
-          <div className="h-8 w-full animate-pulse rounded bg-[#151b26]/50" />
+          <div className="h-3 w-20 animate-pulse rounded bg-[#1c1c20]" />
+          <div className="h-8 w-full animate-pulse rounded bg-[#1c1c20]/70" />
+          <div className="h-8 w-full animate-pulse rounded bg-[#1c1c20]/50" />
         </div>
       </div>
       <div className="flex flex-1 flex-col min-w-0">
-        <div className="h-10 border-b border-slate-400/[0.14] bg-[#0f131a] px-4 flex items-center justify-between">
-          <div className="h-4 w-48 animate-pulse rounded bg-[#151b26]" />
-          <div className="h-6 w-44 animate-pulse rounded bg-[#151b26]" />
+        <div className="h-10 border-b border-[#26262a] bg-[#141416] px-4 flex items-center justify-between">
+          <div className="h-4 w-48 animate-pulse rounded bg-[#1c1c20]" />
+          <div className="h-6 w-44 animate-pulse rounded bg-[#1c1c20]" />
         </div>
-        <div className="flex flex-1 min-h-0">
-          <div className="flex-1 p-6 space-y-4">
-            <div className="h-24 w-full animate-pulse rounded-md bg-[#0f131a]" />
-            <div className="h-36 w-full animate-pulse rounded-md bg-[#0f131a]/70" />
-          </div>
-          <div className="w-[272px] xl:w-[296px] border-l border-slate-400/[0.14] bg-[#0f131a] p-4 space-y-3">
-            {[1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="h-14 w-full animate-pulse rounded-md bg-[#151b26]/60" />
-            ))}
-          </div>
+        <div className="flex flex-1 min-h-0 flex-col p-6 space-y-3">
+          <div className="h-10 w-full animate-pulse rounded-md bg-[#141416]" />
+          <div className="h-64 w-full animate-pulse rounded-md bg-[#141416]/70" />
         </div>
       </div>
     </div>
@@ -90,9 +83,13 @@ function OpsTraceDashboardInner() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
   const [selectedScenarioId, setSelectedScenarioId] = useState<DemoScenarioId>('checkout-502');
+  const [isTraceOpen, setIsTraceOpen] = useState(false);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([DEMO_WORKSPACE]);
   const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>(DEMO_WORKSPACE_ID);
   const [documents, setDocuments] = useState<KnowledgeDocument[]>(DEMO_DOCUMENTS);
+  const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(
+    DEMO_DOCUMENTS[0]?.id ?? null
+  );
   const [sessions, setSessions] = useState<IncidentSession[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
 
@@ -197,13 +194,17 @@ function OpsTraceDashboardInner() {
           svc.listSessions(selectedWsId),
         ]);
         setDocuments(docs);
+        setSelectedDocumentId(docs[0]?.id ?? null);
         setSessions(sess);
         setActiveSessionId(sess[0]?.id ?? null);
+        setIsTraceOpen(sess.length > 0);
         setLiveSteps([]);
       } else {
         setDocuments([]);
+        setSelectedDocumentId(null);
         setSessions([]);
         setActiveSessionId(null);
+        setIsTraceOpen(false);
       }
     },
     []
@@ -271,22 +272,10 @@ function OpsTraceDashboardInner() {
       backend.listSessions(workspaceId),
     ]);
     setDocuments(docs);
+    setSelectedDocumentId(docs[0]?.id ?? null);
     setSessions(sess);
     setActiveSessionId(sess[0]?.id ?? null);
-  }
-
-  async function handleSelectScenario(scenarioId: DemoScenarioId) {
-    setSelectedScenarioId(scenarioId);
-    const scenario = DEMO_SCENARIOS[scenarioId];
-    if (workspaces.some((w) => w.id === scenario.workspace.id)) {
-      await handleSelectWorkspace(scenario.workspace.id);
-    } else {
-      setActiveWorkspaceId(scenario.workspace.id);
-      setDocuments(scenario.documents);
-      setSessions([]);
-      setActiveSessionId(null);
-      setLiveSteps([]);
-    }
+    setIsTraceOpen(sess.length > 0);
   }
 
   async function handleCreateWorkspace(name: string, env: EnvironmentTier) {
@@ -322,15 +311,24 @@ function OpsTraceDashboardInner() {
     }
 
     setDocuments((prev) => [...uploadedDocs, ...prev]);
+    if (uploadedDocs[0]) {
+      setSelectedDocumentId(uploadedDocs[0].id);
+    }
   }
 
   async function handleDeleteDocument(documentId: string) {
     if (!activeWorkspaceId) return;
     await backend.deleteDocument(activeWorkspaceId, documentId);
     setDocuments((prev) => prev.filter((d) => d.id !== documentId));
+    setSelectedDocumentId((curr) => (curr === documentId ? null : curr));
   }
 
   function handleInspectDocument(doc: KnowledgeDocument) {
+    setSelectedDocumentId(doc.id);
+    if (activeMessages.length === 0) {
+      return;
+    }
+
     const lines = doc.content.split(/\r?\n/);
     const previewCit: CitationExcerpt = {
       id: `preview_${doc.id}`,
@@ -363,6 +361,7 @@ function OpsTraceDashboardInner() {
     forceFreshSession = false
   ) {
     setIsAnalyzing(true);
+    setIsTraceOpen(true);
     setLiveElapsedMs(0);
     setLiveBreakdown(undefined);
     setLiveRefuted(undefined);
@@ -627,9 +626,11 @@ function OpsTraceDashboardInner() {
       const loaded = await backend.listDocuments(targetWs.id);
       targetDocs = loaded.length > 0 ? loaded : scenario.documents;
       setDocuments(targetDocs);
+      setSelectedDocumentId(targetDocs[0]?.id ?? null);
     } else if (targetDocs.length === 0) {
       targetDocs = scenario.documents;
       setDocuments(scenario.documents);
+      setSelectedDocumentId(scenario.documents[0]?.id ?? null);
     }
 
     await runIncidentAnalysis(scenario.defaultQuery, targetDocs, targetWs, true);
@@ -675,6 +676,7 @@ function OpsTraceDashboardInner() {
       ? existingDocs
       : [targetDoc, ...existingDocs];
     setDocuments(nextDocs);
+    setSelectedDocumentId(targetDoc.id);
 
     await runIncidentAnalysis(sample.query, nextDocs, targetWs, true);
   }
@@ -724,24 +726,22 @@ function OpsTraceDashboardInner() {
   }
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-[#090b0f] text-[#f8fafc]">
+    <div className="flex h-screen w-full overflow-hidden bg-[#0c0c0d] text-[#f4f4f5]">
       <Sidebar
         workspaces={workspaces}
         activeWorkspaceId={activeWorkspaceId}
-        selectedScenarioId={selectedScenarioId}
         documents={documents}
+        selectedDocumentId={selectedDocumentId}
         sessions={sessions}
         activeSessionId={activeSessionId}
-        isAnalyzing={isAnalyzing}
         onSelectWorkspace={(id) => void handleSelectWorkspace(id)}
         onCreateWorkspace={handleCreateWorkspace}
-        onSelectScenario={(id) => void handleSelectScenario(id)}
-        onRunDemoIncident={(id) => void handleRunDemoIncident(id)}
         onUploadFiles={handleUploadFiles}
         onDeleteDocument={handleDeleteDocument}
         onSelectDocument={handleInspectDocument}
         onSelectSession={(id) => {
           setActiveSessionId(id);
+          setIsTraceOpen(true);
           setLiveSteps([]);
           setLiveBreakdown(undefined);
           setLiveRefuted(undefined);
@@ -756,7 +756,17 @@ function OpsTraceDashboardInner() {
           mode={mode}
           health={health}
           user={user}
+          isTraceOpen={isTraceOpen}
+          traceCompletedCount={
+            displayedSteps.filter(
+              (s) =>
+                s.status === 'completed' ||
+                s.status === 'refuted' ||
+                s.status === 'insufficient_evidence'
+            ).length
+          }
           onToggleMode={(next) => void handleToggleMode(next)}
+          onToggleTrace={() => setIsTraceOpen((o) => !o)}
           onOpenAuthModal={() => setAuthModalOpen(true)}
           onSignOut={() => {
             void backend.signOut().then(() => setUser(null));
@@ -774,13 +784,17 @@ function OpsTraceDashboardInner() {
             isDrawerOpen={isDrawerOpen}
             isAnalyzing={isAnalyzing}
             documentCount={documents.length}
-            totalLines={documents.reduce((acc, doc) => acc + doc.lineCount, 0)}
             documents={documents}
+            selectedDocumentId={selectedDocumentId}
             followupPrompts={activeFollowupPrompts}
             onSendQuery={handleSendQuery}
             onUpdateStatus={handleUpdateStatus}
             onOpenCitation={handleOpenCitation}
-            onInspectDocument={handleInspectDocument}
+            onReturnToLogs={() => {
+              setActiveSessionId(null);
+              setLiveSteps([]);
+              setIsTraceOpen(false);
+            }}
             onToggleDrawer={() => setIsDrawerOpen((o) => !o)}
             onExportPostMortem={() => {
               if (activeSession) {
@@ -791,28 +805,30 @@ function OpsTraceDashboardInner() {
             onRunSampleLog={(sample) => void handleRunCustomSample(sample)}
           />
 
-          <ReasoningTrace
-            steps={displayedSteps}
-            totalLatencyMs={liveLatencyMs || activeSession?.totalLatencyMs || 0}
-            liveElapsedMs={liveElapsedMs}
-            overallConfidence={
-              auditProofResult?.confidenceBreakdown.finalScore ??
-              (liveConfidence || activeSession?.overallConfidence || 0)
-            }
-            confidenceBreakdown={
-              auditProofResult?.confidenceBreakdown ??
-              liveBreakdown ??
-              activeSession?.confidenceBreakdown
-            }
-            refutedHypotheses={liveRefuted ?? activeSession?.refutedHypotheses}
-            missingEvidence={liveMissing ?? activeSession?.missingEvidence}
-            auditProofActive={Boolean(auditProofResult)}
-            auditRejectedCitations={auditProofResult?.rejectedCitations ?? []}
-            engineUsed={engineUsed}
-            isAnalyzing={isAnalyzing}
-            onToggleAuditProof={handleToggleAuditProof}
-            onOpenCitation={handleOpenCitation}
-          />
+          {isTraceOpen && (
+            <ReasoningTrace
+              steps={displayedSteps}
+              totalLatencyMs={liveLatencyMs || activeSession?.totalLatencyMs || 0}
+              liveElapsedMs={liveElapsedMs}
+              overallConfidence={
+                auditProofResult?.confidenceBreakdown.finalScore ??
+                (liveConfidence || activeSession?.overallConfidence || 0)
+              }
+              confidenceBreakdown={
+                auditProofResult?.confidenceBreakdown ??
+                liveBreakdown ??
+                activeSession?.confidenceBreakdown
+              }
+              refutedHypotheses={liveRefuted ?? activeSession?.refutedHypotheses}
+              missingEvidence={liveMissing ?? activeSession?.missingEvidence}
+              auditProofActive={Boolean(auditProofResult)}
+              auditRejectedCitations={auditProofResult?.rejectedCitations ?? []}
+              engineUsed={engineUsed}
+              isAnalyzing={isAnalyzing}
+              onToggleAuditProof={handleToggleAuditProof}
+              onOpenCitation={handleOpenCitation}
+            />
+          )}
         </main>
       </div>
 
