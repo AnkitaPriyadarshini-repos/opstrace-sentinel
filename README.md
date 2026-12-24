@@ -7,7 +7,73 @@
 [![MIT License](https://img.shields.io/badge/License-MIT-10B981?style=flat-square)](LICENSE)
 [![CI](https://github.com/AnkitaPriyadarshini-repos/opstrace-sentinel/actions/workflows/ci.yml/badge.svg)](https://github.com/AnkitaPriyadarshini-repos/opstrace-sentinel/actions/workflows/ci.yml)
 
-**OpsTrace Sentinel** is an AI Incident & Knowledge Copilot featuring a live 5-stage **Reasoning Trace** (`Parse → Retrieve → Hypothesize → Verify → Mitigate`), deep key-free **Kubernetes / AWS CloudWatch / DynamoDB / Envoy log forensics** with **3 one-click sample log chips** (`K8s OOMKilled`, `Lambda Timeout`, `Envoy 502 UC`), a **fail-closed citation validator**, an **evidence-computed confidence model**, hypothesis refutation & `insufficient_evidence` gating, an **In-App COE Preview Modal** (`Copy Markdown` / `Download .md`), and **SSRF-guarded Webhook COE Dispatch** (`POST /api/dispatch` for Slack / Discord / Telegram).
+**OpsTrace Sentinel** is an AI Incident & Knowledge Copilot featuring a live 5-stage **Reasoning Trace** (`Parse → Retrieve → Hypothesize → Verify → Mitigate`), **Dependency Path & Matched Runbook/Change Recall**, a **Verify-Before-Promote Baseline Control Check**, deep key-free **Kubernetes / AWS CloudWatch / DynamoDB / Envoy log forensics** with **3 one-click sample log chips** (`K8s OOMKilled`, `Lambda Timeout`, `Envoy 502 UC`), a **fail-closed citation validator**, an **evidence-computed confidence model**, hypothesis refutation & `insufficient_evidence` gating, an **In-App COE Preview Modal** (`Copy Markdown` / `Download .md`), and **SSRF-guarded Webhook COE Dispatch** (`POST /api/dispatch` for Slack / Discord / Telegram).
+
+## A Recorded Run
+
+Every finding is tied to exact 1-based line citations, workspace context, and a deterministic **Verify-Before-Promote** control check before resolving an incident.
+
+### 1. Grounded Incident & Safe Promotion (`checkout-502`)
+
+```text
+> Analyze the 502 Bad Gateway spike and p99 latency surge in checkout-api over the last 15 minutes.
+  workspace: checkout-core-prod (4 artifacts · 73 indexed lines · SIMULATED mode)
+
+  ● SEV-1 · Verified Root Cause                                        98% confidence
+  ───────────────────────────────────────────────────────────────────────────────────
+  Dependency Path:
+    envoy-ingress (degraded) -> checkout-api v2.18.4 (degraded)
+      -> pgbouncer (saturated) -> checkout_primary DB (degraded)
+
+  Matched Runbook & Change Context:
+    · runbook-checkout-502-latency.md — Envoy 502 triage & ArgoCD rollback SOP
+    · recent-deploy-changelog.txt — v2.18.4 PR #4821 query + skipped index migration
+
+  Root Cause:
+    Unindexed query in checkout-api v2.18.4 saturated PgBouncer and triggered 502 errors.
+    External payment-gateway remained healthy (64ms p95, 0.02% errors).
+
+  Recommended Fix:
+    $ kubectl argo rollouts undo checkout-api -n prod-checkout
+    SQL> SET default_pool_size = 40; RELOAD;
+    SQL> ALTER DATABASE checkout_primary SET statement_timeout = '1500ms';
+
+  > Run Baseline Check (Verify-Before-Promote)
+    metric       | current  | post-fix control | target  | status
+    -------------+----------+------------------+---------+-------
+    cl_waiting   | 148      | 0                | 0       | PASS
+    5xx rate     | 18.4%    | 0.14%            | < 0.2%  | PASS
+    p99 latency  | 15004ms  | 44ms             | ~42ms   | PASS
+
+  ✓ Verdict: PASS — Safe to Promote
+```
+
+### 2. Refuted Hypothesis & Blocked Promotion (`auth-timeout-ambiguous`)
+
+```text
+> Investigate the token-service 504 Gateway Timeout surge in auth-edge-prod.
+  workspace: auth-edge-prod (3 artifacts · SIMULATED mode)
+
+  ● Insufficient Evidence — Initial Hypotheses Refuted               33% confidence (capped)
+  ──────────────────────────────────────────────────────────────────────────────────────────
+  Dependency Path:
+    auth-edge (degraded) -> vpc-dns (missing logs) -> db-pool (healthy) -> redis (healthy)
+
+  Refuted Hypotheses:
+    ✕ Auth DB pool exhaustion — active_conns=12/50 (24.0% < 85% threshold)
+    ✕ Redis session cache failure — p99=1.8ms, 0.00% error rate
+
+  > Run Baseline Check (Verify-Before-Promote)
+    metric             | current | post-fix control | target               | status
+    -------------------+---------+------------------+----------------------+--------
+    vpc/dns telemetry  | missing | unavailable      | present & correlated | BLOCKED
+
+  ! Verdict: BLOCKED — Missing Evidence
+    Required before confirmation: vpc-flow-logs, coredns-metrics, idp-jwks-server-logs
+
+  > Audit Proof: Inject Bad Citation (Live Guardrail Test)
+    Stripped audit_bad_cit_999 (L999-L999 out of bounds) — 1 citation rejected — fail-closed
+```
 
 ## 60-Second Local Run
 
@@ -33,7 +99,7 @@ Open [http://localhost:3000](http://localhost:3000) and select either built-in s
 ```bash
 npm run typecheck   # Strict TypeScript check (noImplicitAny, strictNullChecks)
 npm run lint        # ESLint verification
-npm test            # Vitest unit/integration tests (validator + line_id/snippetHash, parser edge cases, CloudWatch LIVE/SIMULATED, fail-closed auth, COE export)
+npm test            # Vitest unit/integration tests (26 tests: validator, parser, CloudWatch, auth, dependency chain & control verification)
 npm run build       # Production Next.js App Router SSR build
 ```
 
@@ -76,6 +142,7 @@ flowchart LR
 
 ### Engineering Rigor Highlights
 - **Fail-Closed Citation Validator (`src/lib/engine/validator.ts`)**: Verifies every citation's `documentId`, 1-based line range, `line_id`, `snippetHash`, and normalized excerpt text (`rejectedCitations`). If zero valid citations survive, overrides verdict to `insufficient_evidence`.
+- **Service Dependency Path, Episodic Recall & Baseline Control Check (`src/lib/incident/verification.ts`)**: Extracts ordered service blast-radius topology (`envoy-ingress -> checkout-api -> pgbouncer -> checkout_primary DB`), surfaces matched workspace runbook/changelog context, and executes deterministic verify-before-promote SLO checks (`PASS — Safe to Promote` vs `BLOCKED — Missing Evidence`) included in COE exports.
 - **CloudWatch `LIVE` vs. `SIMULATED` Ingestion (`src/lib/ingestion/cloudwatch.ts`)**: Pulls CloudWatch `FilterLogEvents` via SigV4 when `CLOUDWATCH_LOG_GROUP` + AWS credentials exist and falls back cleanly to `SIMULATED` mode with an explicit TopBar badge when unconfigured.
 - **Request Bounds & Fail-Closed Auth (`src/lib/security/`)**: Enforces JSON schema/size bounds (`400`/`413`) on `/api/analyze`, wraps the UI in `DashboardErrorBoundary`, and locks `/api/dispatch` and live CloudWatch ingestion behind Cognito JWT checks (`401`/`403`) in live Amplify mode while keeping `SIMULATED` triage accessible when `NEXT_PUBLIC_ALLOW_DEMO_MODE=true`.
 - **Transparent Evidence Confidence (`src/lib/engine/confidence.ts`)**: Computes score strictly from distinct validated source types (`0–3`), validated citation count (`0–5`), verification checks, and refutation/missing-evidence penalties, with a UI formula breakdown.
