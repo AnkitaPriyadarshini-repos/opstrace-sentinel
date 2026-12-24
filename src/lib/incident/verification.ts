@@ -118,7 +118,12 @@ export function buildDependencyChain(
   if (/\benvoy\b/i.test(corpus)) {
     pushNode('envoy-ingress', /502|503|504|UC|UF|URX/i.test(corpus) ? 'degraded' : 'healthy');
   } else if (/\bnginx\b/i.test(corpus)) {
-    pushNode('nginx-ingress', /502|503|504|timeout/i.test(corpus) ? 'degraded' : 'healthy');
+    pushNode(
+      'nginx-ingress',
+      /502|503|504|timeout|upstream prematurely closed|no live upstreams|\[error\]/i.test(corpus)
+        ? 'degraded'
+        : 'healthy'
+    );
   }
 
   // Extract explicit service / function / pod names present in logs
