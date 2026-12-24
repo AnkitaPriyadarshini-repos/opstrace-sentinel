@@ -105,7 +105,7 @@ export function ReasoningTrace({
   const displayedDurationMs = isAnalyzing ? liveElapsedMs : totalLatencyMs;
 
   return (
-    <section className="flex h-full w-[38%] min-w-[300px] xl:min-w-[340px] max-w-[440px] shrink-0 flex-col overflow-hidden border-l border-[#26262a] bg-[#141416]">
+    <section className="flex h-full w-[34%] min-w-[296px] max-w-[400px] shrink-0 flex-col overflow-hidden border-l border-[#26262a] bg-[#141416]">
       {/* Header */}
       <div className="flex h-11 min-w-0 shrink-0 items-center justify-between gap-2 border-b border-[#26262a] bg-[#141416] px-3">
         <div className="flex min-w-0 items-center gap-1.5">

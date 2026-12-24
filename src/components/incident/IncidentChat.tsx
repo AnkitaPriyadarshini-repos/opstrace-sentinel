@@ -6,22 +6,19 @@ import {
   ArrowUp,
   BookOpen,
   Check,
+  ChevronDown,
   Copy,
   Download,
   FileCode2,
   FileText,
   Loader2,
+  PanelRight,
   Send,
-  Terminal,
   X,
 } from 'lucide-react';
 import { CitationDrawer } from '@/components/incident/CitationDrawer';
+import { CopyableCodeBlock, IncidentMarkdown } from '@/components/incident/IncidentMarkdown';
 import { TelemetrySparkline } from '@/components/incident/TelemetrySparkline';
-import {
-  IncidentStatusBadge,
-  SeverityBadge,
-  VerdictBadge,
-} from '@/components/ui/Badge';
 import { DemoScenarioId } from '@/data/demoIncident';
 import { CUSTOM_LOG_SAMPLES, CustomLogSample } from '@/data/sampleLogs';
 import { getClientAuthHeaders } from '@/lib/amplify/client';
@@ -44,6 +41,7 @@ interface IncidentChatProps {
   selectedCitationId: string | null;
   citationFocusSeq: number;
   isDrawerOpen: boolean;
+  isTraceOpen: boolean;
   isAnalyzing: boolean;
   documentCount: number;
   documents?: KnowledgeDocument[];
@@ -54,12 +52,106 @@ interface IncidentChatProps {
   onOpenCitation: (citationId: string) => void;
   onReturnToLogs?: () => void;
   onToggleDrawer: () => void;
+  onToggleTrace: () => void;
   onExportPostMortem: () => void;
   onLaunchScenario: (scenarioId: DemoScenarioId) => void;
   onRunSampleLog: (sample: CustomLogSample) => void;
 }
 
-const STATUS_OPTIONS: IncidentStatus[] = ['investigating', 'mitigated', 'resolved'];
+const STATUS_LABELS: Record<IncidentStatus, string> = {
+  investigating: 'Investigating',
+  mitigated: 'Mitigated',
+  resolved: 'Resolved',
+};
+
+const CHECKOUT_REMEDIATION_CODE = `# 1. Roll back checkout-api to last known good revision
+kubectl argo rollouts undo checkout-api -n prod-checkout
+kubectl argo rollouts status checkout-api -n prod-checkout --watch
+
+# 2. Relieve PgBouncer pool & cap runaway sequential scans (SQL)
+SET default_pool_size = 40;
+RELOAD;
+ALTER DATABASE checkout_primary SET statement_timeout = '1500ms';`;
+
+function isInitialCheckoutBrief(content: string): boolean {
+  return content.includes('### Incident Assessment: SEV-1 — Checkout API 502');
+}
+
+function CheckoutExecutiveBrief() {
+  return (
+    <div className="space-y-5">
+      <div className="space-y-1.5">
+        <h3 className="font-sans text-xs font-medium uppercase tracking-[0.06em] text-[#71717a]">
+          Root Cause
+        </h3>
+        <p className="font-sans text-[15px] font-semibold leading-snug text-[#f4f4f5]">
+          Unindexed query in checkout-api v2.18.4 saturated PgBouncer and triggered 502 errors.
+        </p>
+        <p className="font-sans text-[13.5px] leading-relaxed text-[#d4d4d8]">
+          A skipped index migration forced sequential scans across 18.4M rows in{' '}
+          <code className="rounded border border-[#26262a] bg-[#0c0c0d] px-1.5 py-0.5 font-mono text-[11.5px] text-[#f4f4f5]">
+            order_audit_events
+          </code>
+          , exhausting all 20 PgBouncer server connections (148 waiting) and stalling readiness
+          probes while external payment-gateway traffic remained healthy (64ms p95, 0.02% errors).
+        </p>
+      </div>
+
+      <div className="space-y-2.5">
+        <h3 className="font-sans text-xs font-medium uppercase tracking-[0.06em] text-[#71717a]">
+          Recommended Fix
+        </h3>
+        <ol className="list-decimal space-y-1.5 pl-5 font-sans text-[13.5px] leading-relaxed text-[#d4d4d8] marker:text-[#71717a]">
+          <li>
+            Roll back{' '}
+            <code className="rounded border border-[#26262a] bg-[#0c0c0d] px-1.5 py-0.5 font-mono text-[11.5px] text-[#f4f4f5]">
+              checkout-api
+            </code>{' '}
+            to <span className="font-medium text-[#f4f4f5]">v2.18.3</span> immediately.
+          </li>
+          <li>
+            Raise PgBouncer pool ceiling temporarily (20 → 40) and enforce a 1500ms statement timeout.
+          </li>
+          <li>
+            Add the composite index{' '}
+            <code className="rounded border border-[#26262a] bg-[#0c0c0d] px-1.5 py-0.5 font-mono text-[11.5px] text-[#f4f4f5]">
+              CONCURRENTLY
+            </code>{' '}
+            on{' '}
+            <code className="rounded border border-[#26262a] bg-[#0c0c0d] px-1.5 py-0.5 font-mono text-[11.5px] text-[#f4f4f5]">
+              (merchant_id, created_at DESC)
+            </code>{' '}
+            before re-deploying.
+          </li>
+        </ol>
+
+        <CopyableCodeBlock language="bash / sql" code={CHECKOUT_REMEDIATION_CODE} />
+      </div>
+
+      <div className="space-y-2">
+        <h3 className="font-sans text-xs font-medium uppercase tracking-[0.06em] text-[#71717a]">
+          Verify Recovery
+        </h3>
+        <ul className="space-y-1.5 font-sans text-[13.5px] text-[#d4d4d8]">
+          <li className="flex items-center justify-between rounded-[5px] border border-[#26262a] bg-[#0c0c0d] px-3 py-2">
+            <span>PgBouncer waiting clients (cl_waiting)</span>
+            <span className="font-mono text-xs font-medium text-[#f4f4f5] tabular-nums">0</span>
+          </li>
+          <li className="flex items-center justify-between rounded-[5px] border border-[#26262a] bg-[#0c0c0d] px-3 py-2">
+            <span>Envoy 502 error rate</span>
+            <span className="font-mono text-xs font-medium text-[#f4f4f5] tabular-nums">
+              &lt; 0.2%
+            </span>
+          </li>
+          <li className="flex items-center justify-between rounded-[5px] border border-[#26262a] bg-[#0c0c0d] px-3 py-2">
+            <span>Checkout p99 latency baseline</span>
+            <span className="font-mono text-xs font-medium text-[#f4f4f5] tabular-nums">~42ms</span>
+          </li>
+        </ul>
+      </div>
+    </div>
+  );
+}
 
 export function IncidentChat({
   workspace,
@@ -69,6 +161,7 @@ export function IncidentChat({
   selectedCitationId,
   citationFocusSeq,
   isDrawerOpen,
+  isTraceOpen,
   isAnalyzing,
   documentCount,
   documents,
@@ -79,14 +172,16 @@ export function IncidentChat({
   onOpenCitation,
   onReturnToLogs,
   onToggleDrawer,
+  onToggleTrace,
   onExportPostMortem,
   onLaunchScenario,
   onRunSampleLog,
 }: IncidentChatProps) {
   const [input, setInput] = useState('');
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [coePreviewOpen, setCoePreviewOpen] = useState(false);
   const [coeCopied, setCoeCopied] = useState(false);
-  const [webhookOpen, setWebhookOpen] = useState(false);
+  const [webhookModalOpen, setWebhookModalOpen] = useState(false);
   const [webhookUrl, setWebhookUrl] = useState('');
   const [webhookFormat, setWebhookFormat] = useState<
     'auto' | 'slack' | 'discord' | 'telegram' | 'generic'
@@ -96,6 +191,7 @@ export function IncidentChat({
     ok: boolean;
     message: string;
   } | null>(null);
+  const exportMenuRef = useRef<HTMLDivElement | null>(null);
   const endOfMessagesRef = useRef<HTMLDivElement | null>(null);
 
   const activeDoc = useMemo(() => {
@@ -118,15 +214,28 @@ export function IncidentChat({
   }, [messages.length, isAnalyzing, citationFocusSeq]);
 
   useEffect(() => {
-    if (!coePreviewOpen) return;
+    if (!exportMenuOpen) return;
+    function handleOutsideClick(e: MouseEvent) {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(e.target as Node)) {
+        setExportMenuOpen(false);
+      }
+    }
+    window.addEventListener('mousedown', handleOutsideClick);
+    return () => window.removeEventListener('mousedown', handleOutsideClick);
+  }, [exportMenuOpen]);
+
+  useEffect(() => {
+    if (!coePreviewOpen && !webhookModalOpen && !exportMenuOpen) return;
     function handleEsc(e: globalThis.KeyboardEvent) {
       if (e.key === 'Escape') {
+        setExportMenuOpen(false);
         setCoePreviewOpen(false);
+        setWebhookModalOpen(false);
       }
     }
     window.addEventListener('keydown', handleEsc);
     return () => window.removeEventListener('keydown', handleEsc);
-  }, [coePreviewOpen]);
+  }, [coePreviewOpen, webhookModalOpen, exportMenuOpen]);
 
   async function handleCopyCoe(markdown: string) {
     try {
@@ -207,6 +316,13 @@ export function IncidentChat({
     .find((msg) => msg.role === 'assistant')?.id;
 
   const isLogViewerIdle = messages.length === 0;
+  const currentStatus: IncidentStatus = session?.status ?? 'investigating';
+  const statusDotClass =
+    currentStatus === 'resolved'
+      ? 'bg-emerald-400'
+      : currentStatus === 'mitigated'
+        ? 'bg-amber-400'
+        : 'bg-rose-400';
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[#0c0c0d]">
@@ -245,200 +361,148 @@ export function IncidentChat({
           </div>
         </div>
       ) : (
-        <div className="relative flex h-11 min-w-0 shrink-0 items-center justify-between gap-2 border-b border-[#26262a] bg-[#141416] px-3 lg:px-4">
-          <div className="flex min-w-0 items-center gap-2">
+        <div className="relative flex h-11 min-w-0 shrink-0 items-center justify-between gap-3 border-b border-[#26262a] bg-[#141416] px-4">
+          <div className="flex min-w-0 items-center gap-2.5">
             {onReturnToLogs && (
               <button
                 type="button"
                 onClick={onReturnToLogs}
-                title="Back to raw artifact viewer"
-                className="inline-flex shrink-0 items-center gap-1 rounded-[4px] border border-[#26262a] bg-[#0c0c0d] px-2 py-1 font-sans text-[11px] text-[#a1a1aa] transition-colors duration-150 hover:border-[#3f3f46] hover:text-[#f4f4f5]"
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap font-sans text-xs font-medium text-[#a1a1aa] transition-colors hover:text-[#f4f4f5]"
               >
-                <ArrowLeft className="h-3 w-3" />
-                <span>Logs</span>
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Back to Logs</span>
               </button>
             )}
-            <Terminal className="h-3.5 w-3.5 shrink-0 text-[#71717a]" />
-            <span className="truncate font-sans text-xs font-medium text-[#f4f4f5]">
-              {session ? session.title : 'Incident Analysis'}
-            </span>
+
+            <span className="text-[#3f3f46]">·</span>
+
             {session && (
-              <div className="hidden xl:flex items-center gap-1.5">
-                <SeverityBadge severity={session.severity} />
-                <VerdictBadge verdict={session.verdict} />
-                <IncidentStatusBadge status={session.status} />
+              <div className="relative inline-flex shrink-0 items-center">
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'pointer-events-none absolute left-2.5 h-1.5 w-1.5 rounded-full',
+                    statusDotClass
+                  )}
+                />
+                <select
+                  value={currentStatus}
+                  onChange={(e) => void onUpdateStatus(e.target.value as IncidentStatus)}
+                  aria-label="Incident status"
+                  className="appearance-none rounded-[5px] border border-[#26262a] bg-[#0c0c0d] py-1 pl-5 pr-6 font-sans text-xs font-medium text-[#f4f4f5] transition-colors hover:border-[#3f3f46] focus:outline-none"
+                >
+                  {(Object.keys(STATUS_LABELS) as IncidentStatus[]).map((status) => (
+                    <option key={status} value={status} className="bg-[#141416] text-[#f4f4f5]">
+                      {STATUS_LABELS[status]}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-2 h-3 w-3 text-[#71717a]" />
               </div>
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-2">
             {session && (
-              <div className="hidden 2xl:flex items-center rounded-[4px] border border-[#26262a] bg-[#0c0c0d] p-0.5">
-                {STATUS_OPTIONS.map((status) => (
-                  <button
-                    key={status}
-                    type="button"
-                    onClick={() => void onUpdateStatus(status)}
-                    className={cn(
-                      'rounded-[3px] px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.04em] transition-colors duration-150',
-                      session.status === status
-                        ? 'bg-[#1c1c20] text-[#f4f4f5]'
-                        : 'text-[#71717a] hover:text-[#a1a1aa]'
-                    )}
-                  >
-                    {status}
-                  </button>
-                ))}
-              </div>
-            )}
+              <div ref={exportMenuRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setExportMenuOpen((v) => !v)}
+                  className={cn(
+                    'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[5px] border px-2.5 py-1 font-sans text-xs font-medium transition-colors duration-150',
+                    exportMenuOpen
+                      ? 'border-[#3f3f46] bg-[#1c1c20] text-[#f4f4f5]'
+                      : 'border-[#26262a] bg-[#0c0c0d] text-[#d4d4d8] hover:border-[#3f3f46] hover:text-[#f4f4f5]'
+                  )}
+                >
+                  <Download className="h-3.5 w-3.5 text-[#71717a]" />
+                  <span>Export Report</span>
+                  <ChevronDown className="h-3 w-3 text-[#71717a]" />
+                </button>
 
-            {session && (
-              <button
-                type="button"
-                onClick={() => setCoePreviewOpen(true)}
-                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[4px] border border-[#26262a] bg-[#1c1c20] px-2 py-1 font-sans text-[11px] font-medium text-[#f4f4f5] transition-colors duration-150 hover:border-[#3f3f46]"
-                title="Preview generated Correction of Errors (COE) Markdown"
-              >
-                <FileText className="h-3 w-3 text-[#a1a1aa]" />
-                <span className="hidden sm:inline">Preview COE</span>
-              </button>
-            )}
-
-            {session && (
-              <button
-                type="button"
-                onClick={onExportPostMortem}
-                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[4px] border border-[#26262a] bg-[#1c1c20] px-2 py-1 font-sans text-[11px] font-medium text-[#f4f4f5] transition-colors duration-150 hover:border-[#3f3f46]"
-                title="Export Correction of Errors (COE) Markdown report"
-              >
-                <Download className="h-3 w-3 text-[#a1a1aa]" />
-                <span className="hidden sm:inline">Export COE</span>
-              </button>
-            )}
-
-            {session && (
-              <button
-                type="button"
-                onClick={() => {
-                  setWebhookOpen((v) => !v);
-                  setDispatchResult(null);
-                }}
-                className={cn(
-                  'inline-flex items-center gap-1.5 whitespace-nowrap rounded-[4px] border px-2 py-1 font-sans text-[11px] font-medium transition-colors duration-150',
-                  webhookOpen
-                    ? 'border-[#3f3f46] bg-[#232328] text-[#f4f4f5]'
-                    : 'border-[#26262a] bg-[#1c1c20] text-[#f4f4f5] hover:border-[#3f3f46]'
+                {exportMenuOpen && (
+                  <div className="absolute right-0 top-9 z-30 w-52 overflow-hidden rounded-md border border-[#26262a] bg-[#141416] py-1 shadow-xl">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExportMenuOpen(false);
+                        setCoePreviewOpen(true);
+                      }}
+                      className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-sans text-xs text-[#d4d4d8] hover:bg-[#1c1c20] hover:text-[#f4f4f5]"
+                    >
+                      <FileText className="h-3.5 w-3.5 text-[#71717a]" />
+                      <span>Preview COE Report</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExportMenuOpen(false);
+                        onExportPostMortem();
+                      }}
+                      className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-sans text-xs text-[#d4d4d8] hover:bg-[#1c1c20] hover:text-[#f4f4f5]"
+                    >
+                      <Download className="h-3.5 w-3.5 text-[#71717a]" />
+                      <span>Download Markdown (.md)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExportMenuOpen(false);
+                        setDispatchResult(null);
+                        setWebhookModalOpen(true);
+                      }}
+                      className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-sans text-xs text-[#d4d4d8] hover:bg-[#1c1c20] hover:text-[#f4f4f5]"
+                    >
+                      <Send className="h-3.5 w-3.5 text-[#71717a]" />
+                      <span>Send to Webhook...</span>
+                    </button>
+                  </div>
                 )}
-                title="Send COE summary to Slack, Discord, Telegram, or JSON webhook"
-              >
-                <Send className="h-3 w-3 text-[#a1a1aa]" />
-                <span className="hidden md:inline">Webhook</span>
-              </button>
+              </div>
             )}
 
             <button
               type="button"
               onClick={onToggleDrawer}
               className={cn(
-                'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[4px] border px-2 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.04em] tabular-nums transition-colors duration-150',
+                'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[5px] border px-2.5 py-1 font-sans text-xs font-medium tabular-nums transition-colors duration-150',
                 isDrawerOpen
                   ? 'border-[#f4f4f5]/40 bg-[#1c1c20] text-[#f4f4f5]'
-                  : 'border-[#26262a] bg-[#0c0c0d] text-[#a1a1aa] hover:border-[#3f3f46] hover:text-[#f4f4f5]'
+                  : 'border-[#26262a] bg-[#0c0c0d] text-[#d4d4d8] hover:border-[#3f3f46] hover:text-[#f4f4f5]'
               )}
             >
-              <BookOpen className="h-3 w-3" />
+              <BookOpen className="h-3.5 w-3.5 text-[#71717a]" />
               <span>Sources ({allCitations.length})</span>
             </button>
-          </div>
 
-          {webhookOpen && session && (
-            <form
-              onSubmit={handleDispatchWebhook}
-              className="absolute right-4 top-11 z-30 w-80 rounded-md border border-[#26262a] bg-[#141416] p-3.5 shadow-xl space-y-2.5"
-            >
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-[#f4f4f5]">
-                  Send COE to Webhook
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setWebhookOpen(false)}
-                  className="rounded p-0.5 text-[#71717a] hover:bg-[#1c1c20] hover:text-[#f4f4f5]"
-                  aria-label="Close webhook dispatch popover"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
-
-              <input
-                type="url"
-                required
-                value={webhookUrl}
-                onChange={(e) => setWebhookUrl(e.target.value)}
-                placeholder="https://hooks.slack.com/services/..."
-                className="w-full rounded border border-[#26262a] bg-[#0c0c0d] px-2.5 py-1.5 font-mono text-[11px] text-[#f4f4f5] placeholder:text-[#71717a] focus:border-[#3f3f46] focus:outline-none"
-              />
-
-              <div className="flex items-center justify-between gap-2">
-                <select
-                  value={webhookFormat}
-                  onChange={(e) =>
-                    setWebhookFormat(
-                      e.target.value as 'auto' | 'slack' | 'discord' | 'telegram' | 'generic'
-                    )
-                  }
-                  aria-label="Webhook payload format"
-                  className="rounded border border-[#26262a] bg-[#0c0c0d] px-2 py-1 font-mono text-[10px] text-[#a1a1aa] focus:border-[#3f3f46] focus:outline-none"
-                >
-                  <option value="auto">Auto-detect</option>
-                  <option value="slack">Slack (text)</option>
-                  <option value="discord">Discord (content)</option>
-                  <option value="telegram">Telegram (text)</option>
-                  <option value="generic">Generic JSON</option>
-                </select>
-
-                <button
-                  type="submit"
-                  disabled={isDispatching || !webhookUrl.trim()}
-                  className="inline-flex items-center gap-1.5 rounded bg-[#f4f4f5] px-2.5 py-1 font-sans text-[11px] font-medium text-[#0c0c0d] transition-colors duration-150 hover:bg-white disabled:opacity-50"
-                >
-                  {isDispatching ? (
-                    <Loader2 className="h-3 w-3 animate-spin" />
-                  ) : (
-                    <Send className="h-3 w-3" />
-                  )}
-                  <span>{isDispatching ? 'Sending...' : 'Dispatch COE'}</span>
-                </button>
-              </div>
-
-              {dispatchResult && (
-                <div
-                  className={cn(
-                    'flex items-center gap-1.5 rounded border px-2 py-1.5 font-mono text-[10px] tabular-nums',
-                    dispatchResult.ok
-                      ? 'border-emerald-500/25 bg-emerald-500/[0.06] text-emerald-400'
-                      : 'border-rose-500/25 bg-rose-500/[0.06] text-rose-400'
-                  )}
-                >
-                  {dispatchResult.ok && <Check className="h-3 w-3 shrink-0" />}
-                  <span className="truncate">{dispatchResult.message}</span>
-                </div>
+            <button
+              type="button"
+              onClick={onToggleTrace}
+              className={cn(
+                'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[5px] border px-2.5 py-1 font-sans text-xs font-medium transition-colors duration-150',
+                isTraceOpen
+                  ? 'border-[#f4f4f5]/40 bg-[#1c1c20] text-[#f4f4f5]'
+                  : 'border-[#26262a] bg-[#0c0c0d] text-[#d4d4d8] hover:border-[#3f3f46] hover:text-[#f4f4f5]'
               )}
-            </form>
-          )}
+            >
+              <PanelRight className="h-3.5 w-3.5 text-[#71717a]" />
+              <span>{isTraceOpen ? 'Hide Trace' : 'Show Trace'}</span>
+            </button>
+          </div>
         </div>
       )}
 
-      {/* Main Content Area: Real Line-by-Line Log Viewer (Idle) or Incident Trace Messages */}
+      {/* Main Content Area: Real Line-by-Line Log Viewer (Idle) or Executive Incident Brief */}
       <div className="min-w-0 flex-1 overflow-y-auto bg-[#0c0c0d]">
         {isLogViewerIdle ? (
           activeDoc ? (
             <div className="min-w-0 py-2 font-mono text-[12px] leading-[1.6]">
               {activeDocLines.map((line, index) => {
                 const lineNum = index + 1;
-                const isErrorLine = /\b(ERROR|CRITICAL|OOMKilled|502|504|PGPoolExhaustedError|JWKSFetchTimeout)\b/i.test(
-                  line
-                );
+                const isErrorLine =
+                  /\b(ERROR|CRITICAL|OOMKilled|502|504|PGPoolExhaustedError|JWKSFetchTimeout)\b/i.test(
+                    line
+                  );
                 return (
                   <div
                     key={`${activeDoc.id}-L${lineNum}`}
@@ -465,93 +529,144 @@ export function IncidentChat({
           ) : (
             <div className="flex h-full items-center justify-center px-6">
               <p className="font-sans text-xs text-[#71717a]">
-                Upload a `.log`, `.md`, `.json`, or `.txt` artifact from the left sidebar to inspect lines and run analysis.
+                Upload a `.log`, `.md`, `.json`, or `.txt` artifact from the left sidebar to
+                inspect lines and run analysis.
               </p>
             </div>
           )
         ) : (
-          <div className="mx-auto max-w-3xl space-y-4 px-4 py-4 lg:px-5">
+          <div className="mx-auto max-w-3xl space-y-5 px-5 py-6 lg:px-6">
             {messages.map((msg) => {
               const isUser = msg.role === 'user';
               const showSparkline =
                 !isUser && !isAnalyzing && msg.id === lastAssistantId && session !== null;
+              const isInsufficient = session?.verdict === 'insufficient_evidence';
+              const isSev1 = session?.severity === 'sev1';
 
-              return (
-                <div
-                  key={msg.id}
-                  className={cn(
-                    'rounded-md border p-4 transition-colors duration-150',
-                    isUser
-                      ? 'border-[#26262a] bg-[#141416]'
-                      : 'border-[#26262a] bg-[#111113]'
-                  )}
-                >
-                  <div className="mb-2 flex items-center justify-between gap-2">
-                    <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-[#71717a]">
-                      {isUser ? 'Operator Query' : 'OpsTrace Analysis'}
-                    </span>
-                    <span className="font-mono text-[10px] text-[#71717a] tabular-nums">
+              if (isUser) {
+                return (
+                  <div
+                    key={msg.id}
+                    className="flex items-baseline justify-between gap-4 rounded-md border border-[#26262a] bg-[#141416] px-4 py-3"
+                  >
+                    <p className="font-sans text-[13.5px] font-medium text-[#f4f4f5]">
+                      {msg.content}
+                    </p>
+                    <span className="shrink-0 font-mono text-[11px] text-[#71717a] tabular-nums">
                       {formatTimeShort(msg.timestamp)}
                     </span>
                   </div>
+                );
+              }
 
-                  <div className="whitespace-pre-wrap font-sans text-[13px] leading-relaxed text-[#e4e4e7]">
-                    {msg.content}
+              const dotColor = isInsufficient
+                ? 'bg-amber-400'
+                : isSev1
+                  ? 'bg-rose-400'
+                  : 'bg-emerald-400';
+              const statusSummaryLabel = isInsufficient
+                ? 'Insufficient Evidence — Initial Hypotheses Refuted'
+                : isSev1
+                  ? 'SEV-1 · Verified Root Cause'
+                  : 'Verified Assessment';
+
+              return (
+                <article
+                  key={msg.id}
+                  className="rounded-lg border border-[#26262a] bg-[#141416] p-5 sm:p-6 space-y-5"
+                >
+                  {/* Quiet Header Metadata Row */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#26262a] pb-3">
+                    <div className="flex items-center gap-2">
+                      <span className={cn('h-2 w-2 rounded-full', dotColor)} />
+                      <span className="font-sans text-xs font-medium text-[#f4f4f5]">
+                        {statusSummaryLabel}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-3 font-sans text-xs text-[#71717a] tabular-nums">
+                      {session && session.overallConfidence > 0 && msg.id === lastAssistantId && (
+                        <span>{Math.round(session.overallConfidence * 100)}% confidence</span>
+                      )}
+                      <span className="font-mono text-[11px]">
+                        {formatTimeShort(msg.timestamp)}
+                      </span>
+                    </div>
                   </div>
 
-                  {showSparkline && session && <TelemetrySparkline session={session} />}
+                  {/* Readable Executive Brief or Cleanly Rendered Markdown */}
+                  {isInitialCheckoutBrief(msg.content) ? (
+                    <CheckoutExecutiveBrief />
+                  ) : (
+                    <IncidentMarkdown content={msg.content} />
+                  )}
 
-                  {msg.citations.length > 0 && (
-                    <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[#26262a] pt-3">
-                      <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-[#71717a]">
-                        Citations:
-                      </span>
-                      {msg.citations.map((cit, idx) => {
-                        const isSelected = selectedCitationId === cit.id;
-                        return (
-                          <button
-                            key={cit.id}
-                            type="button"
-                            onClick={() => onOpenCitation(cit.id)}
-                            className={cn(
-                              'inline-flex items-center gap-1.5 rounded-[4px] border px-2 py-0.5 font-mono text-[10px] tabular-nums transition-colors duration-150',
-                              isSelected
-                                ? 'border-[#f4f4f5]/50 bg-[#1c1c20] text-[#f4f4f5]'
-                                : 'border-[#26262a] bg-[#0c0c0d] text-[#a1a1aa] hover:border-[#3f3f46] hover:bg-[#141416] hover:text-[#f4f4f5]'
-                            )}
-                          >
-                            <span className="text-[#71717a]">[{idx + 1}]</span>
-                            <span>
-                              {cit.fileName}:L{cit.startLine}-{cit.endLine}
-                            </span>
-                          </button>
-                        );
-                      })}
+                  {/* Telemetry Sparkline */}
+                  {showSparkline && session && (
+                    <div className="pt-1">
+                      <TelemetrySparkline session={session} />
                     </div>
                   )}
-                </div>
+
+                  {/* Grounded Citation Chips */}
+                  {msg.citations.length > 0 && (
+                    <div className="space-y-2 border-t border-[#26262a] pt-4">
+                      <span className="block font-sans text-xs font-medium text-[#71717a]">
+                        Cited evidence
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {msg.citations.map((cit, idx) => {
+                          const isSelected = selectedCitationId === cit.id;
+                          return (
+                            <button
+                              key={cit.id}
+                              type="button"
+                              onClick={() => onOpenCitation(cit.id)}
+                              className={cn(
+                                'inline-flex items-center gap-1.5 rounded-[5px] border px-2.5 py-1 font-mono text-[11px] tabular-nums transition-colors duration-150',
+                                isSelected
+                                  ? 'border-[#f4f4f5]/50 bg-[#1c1c20] text-[#f4f4f5]'
+                                  : 'border-[#26262a] bg-[#0c0c0d] text-[#a1a1aa] hover:border-[#3f3f46] hover:bg-[#1c1c20] hover:text-[#f4f4f5]'
+                              )}
+                            >
+                              <span className="text-[#71717a]">[{idx + 1}]</span>
+                              <span>
+                                {cit.fileName}:L{cit.startLine}-{cit.endLine}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </article>
               );
             })}
 
             {isAnalyzing && (
-              <div className="flex items-center gap-2.5 rounded-md border border-[#26262a] bg-[#141416] px-4 py-3 font-mono text-xs text-[#e4e4e7]">
+              <div className="flex items-center gap-2.5 rounded-md border border-[#26262a] bg-[#141416] px-4 py-3 font-sans text-xs text-[#d4d4d8]">
                 <Loader2 className="h-3.5 w-3.5 animate-spin text-[#f4f4f5]" />
-                <span>Running 5-stage log correlation and citation verification...</span>
+                <span>Analyzing logs, correlating runbooks, and verifying line citations...</span>
               </div>
             )}
 
             {!isAnalyzing && followupPrompts.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                {followupPrompts.map((prompt) => (
-                  <button
-                    key={prompt}
-                    type="button"
-                    onClick={() => void onSendQuery(prompt)}
-                    className="rounded-[4px] border border-[#26262a] bg-[#141416] px-2.5 py-1 text-left font-sans text-[11px] text-[#a1a1aa] transition-colors duration-150 hover:border-[#3f3f46] hover:bg-[#1c1c20] hover:text-[#f4f4f5]"
-                  >
-                    {prompt}
-                  </button>
-                ))}
+              <div className="space-y-2 pt-1">
+                <span className="block font-sans text-xs font-medium text-[#71717a]">
+                  Suggested follow-ups
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {followupPrompts.map((prompt) => (
+                    <button
+                      key={prompt}
+                      type="button"
+                      onClick={() => void onSendQuery(prompt)}
+                      className="rounded-[5px] border border-[#26262a] bg-[#141416] px-3 py-1.5 text-left font-sans text-xs text-[#a1a1aa] transition-colors duration-150 hover:border-[#3f3f46] hover:bg-[#1c1c20] hover:text-[#f4f4f5]"
+                    >
+                      {prompt}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
 
@@ -599,7 +714,7 @@ export function IncidentChat({
             onKeyDown={handleKeyDown}
             rows={1}
             disabled={isAnalyzing}
-            placeholder="Query uploaded logs, verify root cause, or draft mitigation commands..."
+            placeholder="Ask a follow-up question, verify root cause, or inspect another failure..."
             className="max-h-28 min-h-[24px] flex-1 resize-none bg-transparent font-sans text-xs text-[#f4f4f5] placeholder:text-[#71717a] focus:outline-none disabled:opacity-60"
           />
 
@@ -628,6 +743,7 @@ export function IncidentChat({
         </form>
       </div>
 
+      {/* COE Preview Modal */}
       {coePreviewOpen && session && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
@@ -646,7 +762,6 @@ export function IncidentChat({
                 <span className="font-sans text-xs font-semibold text-[#f4f4f5]">
                   Correction of Errors (COE) Preview
                 </span>
-                <VerdictBadge verdict={session.verdict} />
               </div>
 
               <div className="flex items-center gap-2">
@@ -696,6 +811,97 @@ export function IncidentChat({
               </pre>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Webhook Dispatch Modal */}
+      {webhookModalOpen && session && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          onClick={() => setWebhookModalOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Send COE to Webhook"
+        >
+          <form
+            onSubmit={handleDispatchWebhook}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-md border border-[#26262a] bg-[#141416] p-4 shadow-2xl space-y-3"
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-sans text-xs font-semibold text-[#f4f4f5]">
+                Send COE Report to Webhook
+              </span>
+              <button
+                type="button"
+                onClick={() => setWebhookModalOpen(false)}
+                className="rounded p-1 text-[#71717a] hover:bg-[#1c1c20] hover:text-[#f4f4f5]"
+                aria-label="Close webhook modal"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <p className="font-sans text-xs text-[#a1a1aa]">
+              Send the formatted Correction of Errors summary to Slack, Discord, Telegram, or any
+              HTTPS endpoint.
+            </p>
+
+            <input
+              type="url"
+              required
+              value={webhookUrl}
+              onChange={(e) => setWebhookUrl(e.target.value)}
+              placeholder="https://hooks.slack.com/services/..."
+              className="w-full rounded border border-[#26262a] bg-[#0c0c0d] px-3 py-2 font-mono text-xs text-[#f4f4f5] placeholder:text-[#71717a] focus:border-[#3f3f46] focus:outline-none"
+            />
+
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <select
+                value={webhookFormat}
+                onChange={(e) =>
+                  setWebhookFormat(
+                    e.target.value as 'auto' | 'slack' | 'discord' | 'telegram' | 'generic'
+                  )
+                }
+                aria-label="Webhook payload format"
+                className="rounded border border-[#26262a] bg-[#0c0c0d] px-2.5 py-1.5 font-sans text-xs text-[#d4d4d8] focus:border-[#3f3f46] focus:outline-none"
+              >
+                <option value="auto">Auto-detect</option>
+                <option value="slack">Slack (text)</option>
+                <option value="discord">Discord (content)</option>
+                <option value="telegram">Telegram (text)</option>
+                <option value="generic">Generic JSON</option>
+              </select>
+
+              <button
+                type="submit"
+                disabled={isDispatching || !webhookUrl.trim()}
+                className="inline-flex items-center gap-1.5 rounded bg-[#f4f4f5] px-3 py-1.5 font-sans text-xs font-medium text-[#0c0c0d] transition-colors duration-150 hover:bg-white disabled:opacity-50"
+              >
+                {isDispatching ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Send className="h-3.5 w-3.5" />
+                )}
+                <span>{isDispatching ? 'Sending...' : 'Dispatch Report'}</span>
+              </button>
+            </div>
+
+            {dispatchResult && (
+              <div
+                className={cn(
+                  'flex items-center gap-1.5 rounded border px-2.5 py-2 font-mono text-[11px] tabular-nums',
+                  dispatchResult.ok
+                    ? 'border-emerald-500/25 bg-emerald-500/[0.06] text-emerald-400'
+                    : 'border-rose-500/25 bg-rose-500/[0.06] text-rose-400'
+                )}
+              >
+                {dispatchResult.ok && <Check className="h-3.5 w-3.5 shrink-0" />}
+                <span className="truncate">{dispatchResult.message}</span>
+              </div>
+            )}
+          </form>
         </div>
       )}
     </div>

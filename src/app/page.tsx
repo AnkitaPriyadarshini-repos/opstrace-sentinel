@@ -197,7 +197,7 @@ function OpsTraceDashboardInner() {
         setSelectedDocumentId(docs[0]?.id ?? null);
         setSessions(sess);
         setActiveSessionId(sess[0]?.id ?? null);
-        setIsTraceOpen(sess.length > 0);
+        setIsTraceOpen(false);
         setLiveSteps([]);
       } else {
         setDocuments([]);
@@ -275,7 +275,7 @@ function OpsTraceDashboardInner() {
     setSelectedDocumentId(docs[0]?.id ?? null);
     setSessions(sess);
     setActiveSessionId(sess[0]?.id ?? null);
-    setIsTraceOpen(sess.length > 0);
+    setIsTraceOpen(false);
   }
 
   async function handleCreateWorkspace(name: string, env: EnvironmentTier) {
@@ -361,7 +361,6 @@ function OpsTraceDashboardInner() {
     forceFreshSession = false
   ) {
     setIsAnalyzing(true);
-    setIsTraceOpen(true);
     setLiveElapsedMs(0);
     setLiveBreakdown(undefined);
     setLiveRefuted(undefined);
@@ -741,7 +740,7 @@ function OpsTraceDashboardInner() {
         onSelectDocument={handleInspectDocument}
         onSelectSession={(id) => {
           setActiveSessionId(id);
-          setIsTraceOpen(true);
+          setIsTraceOpen(false);
           setLiveSteps([]);
           setLiveBreakdown(undefined);
           setLiveRefuted(undefined);
@@ -756,17 +755,7 @@ function OpsTraceDashboardInner() {
           mode={mode}
           health={health}
           user={user}
-          isTraceOpen={isTraceOpen}
-          traceCompletedCount={
-            displayedSteps.filter(
-              (s) =>
-                s.status === 'completed' ||
-                s.status === 'refuted' ||
-                s.status === 'insufficient_evidence'
-            ).length
-          }
           onToggleMode={(next) => void handleToggleMode(next)}
-          onToggleTrace={() => setIsTraceOpen((o) => !o)}
           onOpenAuthModal={() => setAuthModalOpen(true)}
           onSignOut={() => {
             void backend.signOut().then(() => setUser(null));
@@ -782,6 +771,7 @@ function OpsTraceDashboardInner() {
             selectedCitationId={selectedCitationId}
             citationFocusSeq={citationFocusSeq}
             isDrawerOpen={isDrawerOpen}
+            isTraceOpen={isTraceOpen}
             isAnalyzing={isAnalyzing}
             documentCount={documents.length}
             documents={documents}
@@ -794,8 +784,10 @@ function OpsTraceDashboardInner() {
               setActiveSessionId(null);
               setLiveSteps([]);
               setIsTraceOpen(false);
+              setIsDrawerOpen(false);
             }}
             onToggleDrawer={() => setIsDrawerOpen((o) => !o)}
+            onToggleTrace={() => setIsTraceOpen((o) => !o)}
             onExportPostMortem={() => {
               if (activeSession) {
                 downloadPostMortemMarkdown(activeSession, activeWorkspace, allCitations);

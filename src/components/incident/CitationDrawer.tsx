@@ -63,28 +63,28 @@ export function CitationDrawer({
   }
 
   return (
-    <div className="flex max-h-[54%] min-h-[240px] flex-col border-t border-slate-400/[0.14] bg-[#0f131a]">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-400/[0.14] px-3 py-2">
+    <div className="flex max-h-[54%] min-h-[240px] flex-col border-t border-[#26262a] bg-[#141416]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#26262a] px-4 py-2">
         <div className="flex items-center gap-2">
-          <BookOpen className="h-3.5 w-3.5 text-sky-400" />
-          <span className="font-sans text-xs font-semibold text-[#f8fafc]">
+          <BookOpen className="h-3.5 w-3.5 text-[#a1a1aa]" />
+          <span className="font-sans text-xs font-semibold text-[#f4f4f5]">
             Cited Source Excerpts
           </span>
           <Badge variant="default">{filtered.length}</Badge>
         </div>
 
         <div className="flex items-center gap-1.5">
-          <div className="flex items-center gap-0.5 rounded border border-slate-400/[0.14] bg-[#090b0f] p-0.5">
+          <div className="flex items-center gap-0.5 rounded-[5px] border border-[#26262a] bg-[#0c0c0d] p-0.5">
             {(['all', 'log', 'runbook', 'telemetry', 'postmortem'] as const).map((cat) => (
               <button
                 key={cat}
                 type="button"
                 onClick={() => setFilterState({ seq: citationFocusSeq, category: cat })}
                 className={cn(
-                  'rounded-[3px] px-1.5 py-0.5 font-mono text-[10px] capitalize transition-colors duration-150',
+                  'rounded-[3px] px-2 py-0.5 font-sans text-[11px] capitalize transition-colors duration-150',
                   activeFilter === cat
-                    ? 'bg-[#151b26] text-[#f8fafc]'
-                    : 'text-slate-400 hover:text-slate-200'
+                    ? 'bg-[#1c1c20] text-[#f4f4f5]'
+                    : 'text-[#71717a] hover:text-[#a1a1aa]'
                 )}
               >
                 {cat}
@@ -94,7 +94,7 @@ export function CitationDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="rounded p-1 text-slate-400 transition-colors duration-150 hover:bg-[#151b26] hover:text-slate-100"
+            className="rounded p-1 text-[#71717a] transition-colors duration-150 hover:bg-[#1c1c20] hover:text-[#f4f4f5]"
             title="Close drawer"
           >
             <X className="h-3.5 w-3.5" />
@@ -104,7 +104,7 @@ export function CitationDrawer({
 
       <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
         {filtered.length === 0 ? (
-          <p className="py-6 text-center text-xs text-slate-500">
+          <p className="py-6 text-center text-xs text-[#71717a]">
             No source excerpts match this filter.
           </p>
         ) : (
@@ -126,14 +126,14 @@ export function CitationDrawer({
                 className={cn(
                   'cursor-pointer rounded-md border transition-colors duration-150',
                   isSelected
-                    ? 'border-sky-400/50 bg-[#151b26]'
-                    : 'border-slate-400/[0.14] bg-[#090b0f] hover:border-slate-400/[0.28] hover:bg-[#151b26]'
+                    ? 'border-[#f4f4f5]/40 bg-[#1c1c20]'
+                    : 'border-[#26262a] bg-[#0c0c0d] hover:border-[#3f3f46] hover:bg-[#1c1c20]/60'
                 )}
               >
-                <div className="flex items-center justify-between gap-2 border-b border-slate-400/[0.12] px-3 py-1.5">
+                <div className="flex items-center justify-between gap-2 border-b border-[#26262a] px-3 py-1.5">
                   <div className="flex min-w-0 items-center gap-2">
-                    <FileCode2 className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                    <span className="truncate font-mono text-[11px] font-medium text-[#f8fafc]">
+                    <FileCode2 className="h-3.5 w-3.5 shrink-0 text-[#71717a]" />
+                    <span className="truncate font-mono text-[11px] font-medium text-[#f4f4f5]">
                       {citation.fileName}
                     </span>
                     <Badge variant="default">
@@ -151,7 +151,7 @@ export function CitationDrawer({
                         e.stopPropagation();
                         void handleCopy(citation);
                       }}
-                      className="rounded p-1 text-slate-400 hover:bg-[#151b26] hover:text-slate-100"
+                      className="rounded p-1 text-[#71717a] hover:bg-[#1c1c20] hover:text-[#f4f4f5]"
                       title="Copy excerpt"
                     >
                       {copiedId === citation.id ? (
@@ -163,23 +163,23 @@ export function CitationDrawer({
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-400/[0.1] bg-[#090b0f]/80 px-3 py-1 font-mono text-[10px] text-slate-400">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#26262a] bg-[#0c0c0d]/80 px-3 py-1 font-mono text-[10px] text-[#a1a1aa]">
                   <span>{citation.reason}</span>
                   {(citation.line_id || citation.snippetHash) && (
-                    <span className="text-slate-500 tabular-nums">
+                    <span className="text-[#71717a] tabular-nums">
                       {citation.line_id ? `${citation.line_id}` : ''}
                       {citation.snippetHash ? ` · ${citation.snippetHash}` : ''}
                     </span>
                   )}
                 </div>
 
-                <div className="overflow-x-auto bg-[#090b0f] px-3 py-2 font-mono text-[11px] leading-relaxed">
+                <div className="overflow-x-auto bg-[#0c0c0d] px-3 py-2 font-mono text-[11px] leading-relaxed">
                   {lines.map((line, idx) => (
                     <div key={idx} className="flex gap-3">
-                      <span className="w-7 shrink-0 select-none text-right text-slate-600 tabular-nums">
+                      <span className="w-7 shrink-0 select-none text-right text-[#71717a] tabular-nums">
                         {citation.startLine + idx}
                       </span>
-                      <span className="whitespace-pre text-slate-200">{line}</span>
+                      <span className="whitespace-pre text-[#d4d4d8]">{line}</span>
                     </div>
                   ))}
                 </div>
