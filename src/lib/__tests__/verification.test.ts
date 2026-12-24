@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { DEMO_SCENARIOS } from '@/data/demoIncident';
 import { analyzeIncident } from '@/lib/engine/analyzer';
 import { buildPostMortemMarkdown } from '@/lib/exportPostMortem';
-import { buildDependencyChain, runControlVerification } from '@/lib/incident/verification';
+import {
+  buildDependencyChain,
+  findEpisodicRecall,
+  runControlVerification,
+} from '@/lib/incident/verification';
 import { IncidentSession, KnowledgeDocument } from '@/types/opstrace';
 
 async function makeSessionFromScenario(
@@ -195,5 +199,16 @@ describe('OpenSRE Dependency Chain & SniffDog Control Verification', () => {
     expect(md).toContain('## 1b. Baseline Control Verification (Verify-Before-Promote)');
     expect(md).toContain('`PASS — Safe to Promote`');
     expect(md).toContain('| `cl_waiting` | 148 | 0 | 0 | `PASS` |');
+  });
+
+  it('recalls matched runbook and changelog context from workspace documents', async () => {
+    const session = await makeSessionFromScenario('checkout-502');
+    const recall = findEpisodicRecall(session, DEMO_SCENARIOS['checkout-502'].documents);
+
+    expect(recall.map((r) => r.fileName)).toContain('runbook-checkout-502-latency.md');
+    expect(recall.map((r) => r.fileName)).toContain('recent-deploy-changelog.txt');
+    expect(session.messages[0].content).toContain(
+      '### Incident Assessment: SEV-1 — Checkout API 502'
+    );
   });
 });

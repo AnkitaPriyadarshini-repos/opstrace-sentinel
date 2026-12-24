@@ -88,7 +88,7 @@ export function Sidebar({
   const effectiveSelectedDocId = selectedDocumentId ?? documents[0]?.id ?? null;
 
   return (
-    <aside className="flex h-full w-60 shrink-0 flex-col border-r border-[#26262a] bg-[#141416]">
+    <aside className="flex h-full w-52 lg:w-56 xl:w-60 shrink-0 flex-col border-r border-[#26262a] bg-[#141416]">
       {/* Scrollable Workbench Navigation */}
       <div className="flex-1 overflow-y-auto px-3 py-3 space-y-5">
         {/* Workspaces */}

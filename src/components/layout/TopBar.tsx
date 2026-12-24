@@ -29,8 +29,8 @@ export function TopBar({
   const isLocalSession = !user || mode === 'local' || user.provider === 'local';
 
   return (
-    <header className="flex h-11 w-full min-w-0 shrink-0 items-center justify-between gap-3 border-b border-[#26262a] bg-[#141416] px-4 overflow-hidden">
-      <div className="flex min-w-0 items-center gap-2 text-xs">
+    <header className="flex h-11 w-full min-w-0 shrink-0 items-center justify-between gap-2 border-b border-[#26262a] bg-[#141416] px-3 lg:px-4 overflow-hidden">
+      <div className="flex min-w-0 flex-1 items-center gap-2 text-xs">
         <span className="shrink-0 font-sans text-[13px] font-semibold tracking-[-0.01em] text-[#f4f4f5]">
           OpsTrace
         </span>
@@ -40,7 +40,7 @@ export function TopBar({
         </span>
       </div>
 
-      <div className="flex shrink-0 items-center gap-2.5">
+      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
         <span
           className={cn(
             'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[4px] border border-[#26262a] bg-[#0c0c0d] px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.06em]',

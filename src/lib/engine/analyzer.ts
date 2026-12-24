@@ -404,13 +404,18 @@ function buildLocalAnalysis(request: AnalyzeIncidentRequest): AnalyzeIncidentRes
     { categoryFilter: ['telemetry', 'postmortem'], ensureDocumentDiversity: true, limit: 2 }
   );
 
+  const hasConversationHistory = request.history.length > 0;
   const isFollowupMitigation =
-    queryLower.includes('command') || queryLower.includes('rollback') || queryLower.includes('mitigat');
+    hasConversationHistory &&
+    (queryLower.includes('command') ||
+      queryLower.includes('rollback') ||
+      queryLower.includes('mitigat'));
   const isFollowupVerify =
-    queryLower.includes('confirm') ||
-    queryLower.includes('evidence') ||
-    queryLower.includes('payment-gateway') ||
-    queryLower.includes('correlate');
+    hasConversationHistory &&
+    (queryLower.includes('confirm') ||
+      queryLower.includes('evidence') ||
+      queryLower.includes('payment-gateway') ||
+      queryLower.includes('correlate'));
 
   const severity: IncidentSeverity = isCheckoutPoolScenario
     ? 'sev1'

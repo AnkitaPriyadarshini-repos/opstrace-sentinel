@@ -27,6 +27,7 @@ import {
   ControlVerificationResult,
   DependencyNode,
   DependencyNodeStatus,
+  EpisodicRecallItem,
 } from '@/lib/incident/verification';
 import { cn, formatTimeShort } from '@/lib/utils';
 import {
@@ -52,6 +53,7 @@ interface IncidentChatProps {
   documents?: KnowledgeDocument[];
   selectedDocumentId?: string | null;
   dependencyChain?: DependencyNode[];
+  episodicRecall?: EpisodicRecallItem[];
   controlVerification?: ControlVerificationResult | null;
   followupPrompts: string[];
   onSendQuery: (query: string) => Promise<void>;
@@ -109,9 +111,9 @@ function DependencyChainStrip({ nodes }: { nodes: DependencyNode[] }) {
               title={node.status}
             />
             <span className="font-medium text-[#f4f4f5]">{node.name}</span>
-            {node.status === 'unknown' && (
-              <span className="text-[11px] text-[#71717a]">(missing logs)</span>
-            )}
+            <span className="text-[10.5px] text-[#71717a]">
+              ({node.status === 'unknown' ? 'missing logs' : node.status})
+            </span>
             {idx < nodes.length - 1 && (
               <span aria-hidden="true" className="pl-0.5 text-[#52525b]">
                 →
@@ -120,6 +122,26 @@ function DependencyChainStrip({ nodes }: { nodes: DependencyNode[] }) {
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+function EpisodicRecallStrip({ items }: { items: EpisodicRecallItem[] }) {
+  if (items.length === 0) return null;
+
+  return (
+    <div className="rounded-md border border-[#26262a] bg-[#0c0c0d] px-3.5 py-2.5 space-y-1">
+      <span className="block font-sans text-[11px] font-medium uppercase tracking-[0.06em] text-[#71717a]">
+        Matched Runbook &amp; Change Context
+      </span>
+      <ul className="space-y-1 font-sans text-xs text-[#a1a1aa]">
+        {items.map((item) => (
+          <li key={item.fileName} className="leading-snug">
+            <span className="font-mono text-[11px] text-[#f4f4f5]">{item.fileName}</span>
+            <span className="text-[#71717a]"> — {item.note}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -187,10 +209,12 @@ function ControlVerificationPanel({ result }: { result: ControlVerificationResul
 
 function CheckoutExecutiveBrief({
   dependencyChain,
+  episodicRecall,
   controlVerification,
   onRunBaselineCheck,
 }: {
   dependencyChain?: DependencyNode[];
+  episodicRecall?: EpisodicRecallItem[];
   controlVerification?: ControlVerificationResult | null;
   onRunBaselineCheck?: () => void;
 }) {
@@ -215,6 +239,10 @@ function CheckoutExecutiveBrief({
 
       {dependencyChain && dependencyChain.length > 0 && (
         <DependencyChainStrip nodes={dependencyChain} />
+      )}
+
+      {episodicRecall && episodicRecall.length > 0 && (
+        <EpisodicRecallStrip items={episodicRecall} />
       )}
 
       <div className="space-y-2.5">
@@ -300,6 +328,7 @@ export function IncidentChat({
   documents,
   selectedDocumentId,
   dependencyChain,
+  episodicRecall,
   controlVerification,
   followupPrompts,
   onSendQuery,
@@ -500,16 +529,18 @@ export function IncidentChat({
           </div>
         </div>
       ) : (
-        <div className="relative flex h-11 min-w-0 shrink-0 items-center justify-between gap-3 border-b border-[#26262a] bg-[#141416] px-4">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <div className="relative flex h-11 min-w-0 shrink-0 items-center justify-between gap-2 border-b border-[#26262a] bg-[#141416] px-3 lg:px-4">
+          <div className="flex min-w-0 items-center gap-2">
             {onReturnToLogs && (
               <button
                 type="button"
                 onClick={onReturnToLogs}
-                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap font-sans text-xs font-medium text-[#a1a1aa] transition-colors hover:text-[#f4f4f5]"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-sans text-xs font-medium text-[#a1a1aa] transition-colors hover:text-[#f4f4f5]"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                <span>Back to Logs</span>
+                <span>
+                  <span className="hidden lg:inline">Back to </span>Logs
+                </span>
               </button>
             )}
 
@@ -541,21 +572,23 @@ export function IncidentChat({
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {session && (
               <div ref={exportMenuRef} className="relative">
                 <button
                   type="button"
                   onClick={() => setExportMenuOpen((v) => !v)}
                   className={cn(
-                    'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[5px] border px-2.5 py-1 font-sans text-xs font-medium transition-colors duration-150',
+                    'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[5px] border px-2 sm:px-2.5 py-1 font-sans text-xs font-medium transition-colors duration-150',
                     exportMenuOpen
                       ? 'border-[#3f3f46] bg-[#1c1c20] text-[#f4f4f5]'
                       : 'border-[#26262a] bg-[#0c0c0d] text-[#d4d4d8] hover:border-[#3f3f46] hover:text-[#f4f4f5]'
                   )}
                 >
                   <Download className="h-3.5 w-3.5 text-[#71717a]" />
-                  <span>Export Report</span>
+                  <span>
+                    Export<span className="hidden lg:inline"> Report</span>
+                  </span>
                   <ChevronDown className="h-3 w-3 text-[#71717a]" />
                 </button>
 
@@ -604,7 +637,7 @@ export function IncidentChat({
               type="button"
               onClick={onToggleDrawer}
               className={cn(
-                'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[5px] border px-2.5 py-1 font-sans text-xs font-medium tabular-nums transition-colors duration-150',
+                'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[5px] border px-2 sm:px-2.5 py-1 font-sans text-xs font-medium tabular-nums transition-colors duration-150',
                 isDrawerOpen
                   ? 'border-[#f4f4f5]/40 bg-[#1c1c20] text-[#f4f4f5]'
                   : 'border-[#26262a] bg-[#0c0c0d] text-[#d4d4d8] hover:border-[#3f3f46] hover:text-[#f4f4f5]'
@@ -618,14 +651,16 @@ export function IncidentChat({
               type="button"
               onClick={onToggleTrace}
               className={cn(
-                'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[5px] border px-2.5 py-1 font-sans text-xs font-medium transition-colors duration-150',
+                'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[5px] border px-2 sm:px-2.5 py-1 font-sans text-xs font-medium transition-colors duration-150',
                 isTraceOpen
                   ? 'border-[#f4f4f5]/40 bg-[#1c1c20] text-[#f4f4f5]'
                   : 'border-[#26262a] bg-[#0c0c0d] text-[#d4d4d8] hover:border-[#3f3f46] hover:text-[#f4f4f5]'
               )}
             >
               <PanelRight className="h-3.5 w-3.5 text-[#71717a]" />
-              <span>{isTraceOpen ? 'Hide Trace' : 'Show Trace'}</span>
+              <span>
+                <span className="hidden lg:inline">{isTraceOpen ? 'Hide ' : 'Show '}</span>Trace
+              </span>
             </button>
           </div>
         </div>
@@ -635,36 +670,43 @@ export function IncidentChat({
       <div className="min-w-0 flex-1 overflow-y-auto bg-[#0c0c0d]">
         {isLogViewerIdle ? (
           activeDoc ? (
-            <div className="min-w-0 py-2 font-mono text-[12px] leading-[1.6]">
-              {activeDocLines.map((line, index) => {
-                const lineNum = index + 1;
-                const isErrorLine =
-                  /\b(ERROR|CRITICAL|OOMKilled|502|504|PGPoolExhaustedError|JWKSFetchTimeout)\b/i.test(
-                    line
-                  );
-                return (
-                  <div
-                    key={`${activeDoc.id}-L${lineNum}`}
-                    className={cn(
-                      'flex min-w-0 items-baseline px-4 py-0.5 transition-colors hover:bg-[#141416]',
-                      isErrorLine && 'bg-rose-500/[0.04]'
-                    )}
-                  >
-                    <span className="w-10 shrink-0 select-none pr-4 text-right text-[11px] text-[#71717a] tabular-nums">
-                      {lineNum}
-                    </span>
-                    <span
+            <>
+              <div className="border-b border-[#26262a] bg-[#0c0c0d] px-4 py-1.5 font-sans text-[11.5px] text-[#a1a1aa]">
+                Select any workspace file on the left to inspect lines, or run{' '}
+                <span className="font-medium text-[#f4f4f5]">Checkout 502</span> (grounded root
+                cause) or <span className="font-medium text-[#f4f4f5]">Auth 504</span> (refusal check).
+              </div>
+              <div className="min-w-0 py-2 font-mono text-[12px] leading-[1.6]">
+                {activeDocLines.map((line, index) => {
+                  const lineNum = index + 1;
+                  const isErrorLine =
+                    /\b(ERROR|CRITICAL|OOMKilled|502|504|PGPoolExhaustedError|JWKSFetchTimeout)\b/i.test(
+                      line
+                    );
+                  return (
+                    <div
+                      key={`${activeDoc.id}-L${lineNum}`}
                       className={cn(
-                        'min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]',
-                        isErrorLine ? 'text-rose-200' : 'text-[#d4d4d8]'
+                        'flex min-w-0 items-baseline px-4 py-0.5 transition-colors hover:bg-[#141416]',
+                        isErrorLine && 'bg-rose-500/[0.04]'
                       )}
                     >
-                      {line.length > 0 ? line : ' '}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
+                      <span className="w-10 shrink-0 select-none pr-4 text-right text-[11px] text-[#71717a] tabular-nums">
+                        {lineNum}
+                      </span>
+                      <span
+                        className={cn(
+                          'min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]',
+                          isErrorLine ? 'text-rose-200' : 'text-[#d4d4d8]'
+                        )}
+                      >
+                        {line.length > 0 ? line : ' '}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
           ) : (
             <div className="flex h-full items-center justify-center px-6">
               <p className="font-sans text-xs text-[#71717a]">
@@ -737,6 +779,7 @@ export function IncidentChat({
                   {isInitialCheckoutBrief(msg.content) ? (
                     <CheckoutExecutiveBrief
                       dependencyChain={msg.id === lastAssistantId ? dependencyChain : undefined}
+                      episodicRecall={msg.id === lastAssistantId ? episodicRecall : undefined}
                       controlVerification={
                         msg.id === lastAssistantId ? controlVerification : undefined
                       }
@@ -750,6 +793,12 @@ export function IncidentChat({
                         dependencyChain &&
                         dependencyChain.length > 0 && (
                           <DependencyChainStrip nodes={dependencyChain} />
+                        )}
+
+                      {msg.id === lastAssistantId &&
+                        episodicRecall &&
+                        episodicRecall.length > 0 && (
+                          <EpisodicRecallStrip items={episodicRecall} />
                         )}
 
                       <IncidentMarkdown content={msg.content} />

@@ -1,5 +1,11 @@
 import { AUTH_WORKSPACE_ID, DEMO_WORKSPACE_ID, DemoScenarioId } from '@/data/demoIncident';
-import { CitationExcerpt, IncidentSession } from '@/types/opstrace';
+import { CitationExcerpt, IncidentSession, KnowledgeDocument } from '@/types/opstrace';
+
+export interface EpisodicRecallItem {
+  fileName: string;
+  category: string;
+  note: string;
+}
 
 export type DependencyNodeStatus = 'healthy' | 'degraded' | 'saturated' | 'unknown';
 
@@ -258,4 +264,37 @@ export function runControlVerification(
       },
     ],
   };
+}
+
+/**
+ * OpenSRE episodic-recall pattern: surfaces matching historical changelogs,
+ * postmortems, or runbooks already indexed in the workspace (zero invented history).
+ */
+export function findEpisodicRecall(
+  session: IncidentSession,
+  documents: KnowledgeDocument[]
+): EpisodicRecallItem[] {
+  if (documents.length === 0) return [];
+
+  const relevant = documents.filter(
+    (d) => d.category === 'postmortem' || d.category === 'runbook'
+  );
+  if (relevant.length === 0) return [];
+
+  const sessionLower = `${session.title} ${session.summary}`.toLowerCase();
+
+  return relevant
+    .filter((doc) => {
+      const contentLower = doc.content.toLowerCase();
+      if (sessionLower.includes('pgbouncer') && contentLower.includes('pgbouncer')) return true;
+      if (sessionLower.includes('v2.18.4') && contentLower.includes('v2.18.4')) return true;
+      if (sessionLower.includes('jwks') && contentLower.includes('jwks')) return true;
+      return doc.category === 'runbook';
+    })
+    .slice(0, 2)
+    .map((doc) => ({
+      fileName: doc.fileName,
+      category: doc.category,
+      note: doc.summary,
+    }));
 }

@@ -28,6 +28,7 @@ import { downloadPostMortemMarkdown } from '@/lib/exportPostMortem';
 import {
   buildDependencyChain,
   ControlVerificationResult,
+  findEpisodicRecall,
   runControlVerification,
 } from '@/lib/incident/verification';
 import { createId } from '@/lib/utils';
@@ -164,6 +165,11 @@ function OpsTraceDashboardInner() {
     if (!activeSession || isAnalyzing) return [];
     return buildDependencyChain(activeSession, allCitations);
   }, [activeSession, allCitations, isAnalyzing]);
+
+  const activeEpisodicRecall = useMemo(() => {
+    if (!activeSession || isAnalyzing) return [];
+    return findEpisodicRecall(activeSession, documents);
+  }, [activeSession, documents, isAnalyzing]);
 
   const activeControlVerification = activeSession
     ? (controlVerifications[activeSession.id] ?? null)
@@ -794,6 +800,7 @@ function OpsTraceDashboardInner() {
             documents={documents}
             selectedDocumentId={selectedDocumentId}
             dependencyChain={activeDependencyChain}
+            episodicRecall={activeEpisodicRecall}
             controlVerification={activeControlVerification}
             followupPrompts={activeFollowupPrompts}
             onSendQuery={handleSendQuery}

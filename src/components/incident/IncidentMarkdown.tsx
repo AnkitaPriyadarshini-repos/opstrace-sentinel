@@ -232,6 +232,7 @@ function renderTextBlocks(text: string, keyPrefix: string): ReactNode[] {
     }
 
     if (/^\d+\.\s+/.test(trimmed)) {
+      const startNum = parseInt(trimmed, 10) || 1;
       const items: string[] = [];
       while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
         items.push(lines[i].trim().replace(/^\d+\.\s+/, ''));
@@ -240,6 +241,7 @@ function renderTextBlocks(text: string, keyPrefix: string): ReactNode[] {
       blocks.push(
         <ol
           key={`${keyPrefix}-ol-${blockIdx++}`}
+          start={startNum}
           className="list-decimal space-y-2 pl-5 font-sans text-[13.5px] leading-relaxed text-[#d4d4d8] marker:text-[#71717a]"
         >
           {items.map((item, idx) => (
