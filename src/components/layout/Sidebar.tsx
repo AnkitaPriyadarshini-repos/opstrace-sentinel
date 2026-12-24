@@ -87,8 +87,21 @@ export function Sidebar({
 
   const effectiveSelectedDocId = selectedDocumentId ?? documents[0]?.id ?? null;
 
+  const dedupedSessions = (() => {
+    const seen = new Set<string>();
+    const list: IncidentSession[] = [];
+    for (const s of sessions) {
+      const key = `${s.workspaceId}::${s.title}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      list.push(s);
+      if (list.length >= 6) break;
+    }
+    return list;
+  })();
+
   return (
-    <aside className="flex h-full w-52 lg:w-56 xl:w-60 shrink-0 flex-col border-r border-[#26262a] bg-[#141416]">
+    <aside className="flex h-full w-44 md:w-52 lg:w-56 xl:w-60 shrink-0 flex-col border-r border-[#26262a] bg-[#141416]">
       {/* Scrollable Workbench Navigation */}
       <div className="flex-1 overflow-y-auto px-3 py-3 space-y-5">
         {/* Workspaces */}
@@ -272,18 +285,18 @@ export function Sidebar({
         </section>
 
         {/* Session History */}
-        {sessions.length > 0 && (
+        {dedupedSessions.length > 0 && (
           <section>
             <div className="mb-2 flex items-center justify-between px-1">
               <span className="font-sans text-[11px] font-medium uppercase tracking-[0.06em] text-[#71717a]">
                 History
               </span>
               <span className="font-mono text-[11px] text-[#71717a] tabular-nums">
-                {sessions.length}
+                {dedupedSessions.length}
               </span>
             </div>
             <div className="space-y-1">
-              {sessions.slice(0, 6).map((session) => {
+              {dedupedSessions.map((session) => {
                 const active = session.id === activeSessionId;
                 return (
                   <button

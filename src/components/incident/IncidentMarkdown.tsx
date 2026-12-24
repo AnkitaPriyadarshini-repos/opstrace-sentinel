@@ -33,7 +33,7 @@ function CopyableCodeBlock({
   }
 
   return (
-    <div className="my-3 overflow-hidden rounded-md border border-[#26262a] bg-[#0c0c0d]">
+    <div className="my-3 w-full min-w-0 max-w-full overflow-hidden rounded-md border border-[#26262a] bg-[#0c0c0d]">
       <div className="flex items-center justify-between border-b border-[#26262a] bg-[#141416] px-3 py-1.5">
         <span className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#71717a]">
           {language || 'command'}

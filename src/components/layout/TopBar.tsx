@@ -30,20 +30,20 @@ export function TopBar({
 
   return (
     <header className="flex h-11 w-full min-w-0 shrink-0 items-center justify-between gap-2 border-b border-[#26262a] bg-[#141416] px-2.5 sm:px-3 lg:px-4 overflow-hidden">
-      <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2 text-xs">
+      <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2 overflow-hidden text-xs">
         <span className="shrink-0 font-sans text-[13px] font-semibold tracking-[-0.01em] text-[#f4f4f5]">
           OpsTrace
         </span>
-        <span className="text-[#71717a]">·</span>
-        <span className="truncate font-mono text-xs text-[#a1a1aa]">
+        <span className="shrink-0 text-[#71717a]">·</span>
+        <span className="min-w-0 truncate font-mono text-xs text-[#a1a1aa]">
           {workspace?.name ?? 'loading'}
         </span>
       </div>
 
-      <div className="flex shrink-0 items-center gap-1.5">
+      <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
         <span
           className={cn(
-            'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[4px] border border-[#26262a] bg-[#0c0c0d] px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.05em]',
+            'hidden lg:inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[4px] border border-[#26262a] bg-[#0c0c0d] px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.05em]',
             isLiveFeed ? 'text-emerald-400' : 'text-[#a1a1aa]'
           )}
         >
@@ -87,7 +87,7 @@ export function TopBar({
 
         {isLocalSession ? (
           <span className="inline-flex shrink-0 whitespace-nowrap rounded-[4px] border border-[#26262a] bg-[#0c0c0d] px-2 py-0.5 font-sans text-[11px] font-medium text-[#a1a1aa]">
-            Demo Session
+            Demo<span className="hidden xl:inline">&nbsp;Session</span>
           </span>
         ) : user ? (
           <div className="flex shrink-0 items-center gap-1.5 rounded-[4px] border border-[#26262a] bg-[#0c0c0d] px-2 py-0.5">

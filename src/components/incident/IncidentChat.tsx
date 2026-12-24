@@ -543,11 +543,11 @@ export function IncidentChat({
         : 'bg-rose-400';
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden overflow-x-hidden bg-[#0c0c0d]">
+    <div className="flex w-full max-w-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden overflow-x-hidden bg-[#0c0c0d]">
       {/* Workbench Action Header */}
       {isLogViewerIdle ? (
-        <div className="flex h-11 min-w-0 shrink-0 items-center justify-between gap-2 border-b border-[#26262a] bg-[#141416] px-3 lg:px-4">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex min-h-11 min-w-0 shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-b border-[#26262a] bg-[#141416] px-3 py-1.5 lg:px-4">
+          <div className="flex min-w-0 items-center gap-2">
             <FileCode2 className="h-3.5 w-3.5 shrink-0 text-[#71717a]" />
             <span className="truncate font-mono text-xs font-medium text-[#f4f4f5]">
               {activeDoc ? activeDoc.fileName : 'No artifact selected'}
@@ -579,7 +579,7 @@ export function IncidentChat({
           </div>
         </div>
       ) : (
-        <div className="relative flex h-11 min-w-0 shrink-0 items-center justify-between gap-1.5 border-b border-[#26262a] bg-[#141416] px-2.5 sm:px-3">
+        <div className="relative flex min-h-11 min-w-0 shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-b border-[#26262a] bg-[#141416] px-2.5 py-1.5 sm:px-3">
           <div className="flex min-w-0 items-center gap-1.5">
             {onReturnToLogs && (
               <button
@@ -589,7 +589,7 @@ export function IncidentChat({
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>
-                  <span className="hidden lg:inline">Back to </span>Logs
+                  <span className="hidden xl:inline">Back to </span>Logs
                 </span>
               </button>
             )}
@@ -622,7 +622,7 @@ export function IncidentChat({
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5 whitespace-nowrap">
             {session && (
               <div ref={exportMenuRef} className="relative">
                 <button
@@ -637,7 +637,7 @@ export function IncidentChat({
                 >
                   <Download className="h-3.5 w-3.5 text-[#71717a]" />
                   <span>
-                    Export<span className="hidden lg:inline"> Report</span>
+                    Export<span className="hidden xl:inline"> Report</span>
                   </span>
                   <ChevronDown className="h-3 w-3 text-[#71717a]" />
                 </button>
@@ -709,7 +709,7 @@ export function IncidentChat({
             >
               <PanelRight className="h-3.5 w-3.5 text-[#71717a]" />
               <span>
-                <span className="hidden lg:inline">{isTraceOpen ? 'Hide ' : 'Show '}</span>Trace
+                <span className="hidden xl:inline">{isTraceOpen ? 'Hide ' : 'Show '}</span>Trace
               </span>
             </button>
           </div>
@@ -766,7 +766,7 @@ export function IncidentChat({
             </div>
           )
         ) : (
-          <div className="mx-auto max-w-3xl space-y-3 px-3.5 py-3.5 sm:px-5">
+          <div className="mx-auto w-full min-w-0 max-w-3xl space-y-3 px-3.5 py-3.5 sm:px-5">
             {messages.map((msg) => {
               const isUser = msg.role === 'user';
               const showSparkline =
@@ -804,7 +804,7 @@ export function IncidentChat({
               return (
                 <article
                   key={msg.id}
-                  className="rounded-lg border border-[#26262a] bg-[#141416] p-4 sm:p-5 space-y-4"
+                  className="w-full min-w-0 overflow-hidden rounded-lg border border-[#26262a] bg-[#141416] p-4 sm:p-5 space-y-4"
                 >
                   {/* Quiet Header Metadata Row */}
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#26262a] pb-2.5">
@@ -977,7 +977,7 @@ export function IncidentChat({
 
         <form
           onSubmit={handleSubmit}
-          className="flex min-w-0 items-end gap-2 rounded-md border border-[#26262a] bg-[#0c0c0d] px-2.5 py-1.5 transition-colors duration-150 focus-within:border-[#3f3f46]"
+          className="flex w-full min-w-0 items-end gap-2 rounded-md border border-[#26262a] bg-[#0c0c0d] px-2.5 py-1.5 transition-colors duration-150 focus-within:border-[#3f3f46]"
         >
           <textarea
             value={input}
@@ -986,11 +986,11 @@ export function IncidentChat({
             rows={1}
             disabled={isAnalyzing}
             placeholder="Ask a follow-up question, verify root cause, or inspect another failure..."
-            className="max-h-28 min-h-[24px] flex-1 resize-none bg-transparent font-sans text-xs text-[#f4f4f5] placeholder:text-[#71717a] focus:outline-none disabled:opacity-60"
+            className="max-h-28 min-h-[24px] min-w-0 flex-1 resize-none bg-transparent font-sans text-xs text-[#f4f4f5] placeholder:text-[#71717a] focus:outline-none disabled:opacity-60"
           />
 
-          <div className="flex shrink-0 items-center gap-2">
-            <span className="hidden sm:inline font-mono text-[10px] text-[#71717a] tabular-nums">
+          <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
+            <span className="shrink-0 whitespace-nowrap font-mono text-[10px] text-[#71717a] tabular-nums">
               {documentCount} docs
             </span>
             <button

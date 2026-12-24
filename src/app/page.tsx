@@ -381,7 +381,8 @@ function OpsTraceDashboardInner() {
     query: string,
     targetDocs: KnowledgeDocument[],
     targetWorkspace: Workspace,
-    forceFreshSession = false
+    forceFreshSession = false,
+    reuseSession?: IncidentSession | null
   ) {
     setIsAnalyzing(true);
     setLiveElapsedMs(0);
@@ -391,8 +392,8 @@ function OpsTraceDashboardInner() {
     setAuditProofResult(null);
     setDocPreviewCitations([]);
 
-    const currentActive = forceFreshSession ? null : activeSession;
-    const sessionId = currentActive?.id ?? createId('sess');
+    const currentActive = reuseSession ? null : forceFreshSession ? null : activeSession;
+    const sessionId = reuseSession?.id ?? currentActive?.id ?? createId('sess');
     const userMsg: IncidentMessage = {
       id: createId('msg'),
       role: 'user',
@@ -414,17 +415,17 @@ function OpsTraceDashboardInner() {
       : {
           id: sessionId,
           workspaceId: targetWorkspace.id,
-          title: 'Investigating Incident...',
-          severity: 'sev1',
-          status: 'investigating',
-          verdict: 'insufficient_evidence',
+          title: reuseSession?.title ?? 'Investigating Incident...',
+          severity: reuseSession?.severity ?? 'sev1',
+          status: reuseSession?.status ?? 'investigating',
+          verdict: reuseSession?.verdict ?? 'insufficient_evidence',
           query,
           summary: '',
           totalLatencyMs: 0,
           overallConfidence: 0,
           traceSteps: [],
           messages: nextMessagesWithUser,
-          createdAt: userMsg.timestamp,
+          createdAt: reuseSession?.createdAt ?? userMsg.timestamp,
           updatedAt: userMsg.timestamp,
         };
 
@@ -643,11 +644,17 @@ function OpsTraceDashboardInner() {
     }
 
     let targetDocs = documents;
+    let workspaceSessions = sessions;
     if (activeWorkspaceId !== targetWs.id) {
       setActiveWorkspaceId(targetWs.id);
-      const loaded = await backend.listDocuments(targetWs.id);
+      const [loaded, loadedSessions] = await Promise.all([
+        backend.listDocuments(targetWs.id),
+        backend.listSessions(targetWs.id),
+      ]);
       targetDocs = loaded.length > 0 ? loaded : scenario.documents;
+      workspaceSessions = loadedSessions;
       setDocuments(targetDocs);
+      setSessions(loadedSessions);
       setSelectedDocumentId(targetDocs[0]?.id ?? null);
     } else if (targetDocs.length === 0) {
       targetDocs = scenario.documents;
@@ -655,7 +662,18 @@ function OpsTraceDashboardInner() {
       setSelectedDocumentId(scenario.documents[0]?.id ?? null);
     }
 
-    await runIncidentAnalysis(scenario.defaultQuery, targetDocs, targetWs, true);
+    const existingScenarioSession =
+      workspaceSessions.find(
+        (s) => s.workspaceId === targetWs.id && s.query === scenario.defaultQuery
+      ) ?? null;
+
+    await runIncidentAnalysis(
+      scenario.defaultQuery,
+      targetDocs,
+      targetWs,
+      true,
+      existingScenarioSession
+    );
   }
 
   async function handleRunCustomSample(sample: CustomLogSample) {
