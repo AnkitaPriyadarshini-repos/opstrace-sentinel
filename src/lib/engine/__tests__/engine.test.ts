@@ -363,10 +363,12 @@ describe('Custom CloudWatch / Kubernetes Forensics & Webhook Helpers', () => {
       preferLocalEngine: true,
     });
 
-    expect(result.verdict).toBe('grounded');
-    expect(result.severity).toBe('sev1');
+    expect(result.verdict).toBe('insufficient_evidence');
+    expect(result.severity).toBe('sev2');
     expect(result.sessionTitle).toContain('Lambda Timeout');
     expect(result.answer).toContain('15000ms');
+    expect(result.answer).toContain('Insufficient Evidence');
+    expect(result.missingEvidence.length).toBeGreaterThanOrEqual(1);
     expect(result.rejectedCitations).toHaveLength(0);
     expect(result.citations.length).toBeGreaterThanOrEqual(1);
     expect(result.citations[0].startLine).toBeGreaterThanOrEqual(1);

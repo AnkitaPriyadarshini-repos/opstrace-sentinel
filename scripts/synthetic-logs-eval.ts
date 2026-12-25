@@ -3,7 +3,7 @@ import { enforceGroundedOutput } from '../src/lib/incident/guardrail';
 import { buildDependencyChain, runControlVerification } from '../src/lib/incident/verification';
 import { IncidentSession, KnowledgeDocument } from '../src/types/opstrace';
 
-export interface UnseenLogCaseResult {
+export interface SyntheticLogCaseResult {
   id: string;
   archetype: string;
   verdict: string;
@@ -11,10 +11,11 @@ export interface UnseenLogCaseResult {
   citations: string;
   dependencyNodes: string[];
   controlVerdict: string;
-  limitationNote: string;
+  answerPreview: string;
+  observationNote: string;
 }
 
-interface UnseenLogFixture {
+interface SyntheticLogFixture {
   id: string;
   archetype: string;
   workspaceName: string;
@@ -25,11 +26,15 @@ interface UnseenLogFixture {
   content: string;
 }
 
-export const UNSEEN_REAL_LOG_FIXTURES: UnseenLogFixture[] = [
+/**
+ * Five hand-written synthetic logs covering common failure archetypes.
+ * These are author-crafted fixtures (not public production captures).
+ */
+export const SYNTHETIC_LOG_FIXTURES: SyntheticLogFixture[] = [
   {
     id: 'k8s-crashloop-oom',
-    archetype: 'Kubernetes CrashLoopBackOff / OOMKilled (no YAML limits)',
-    workspaceName: 'catalog-eks-prod',
+    archetype: 'Hand-written synthetic K8s CrashLoopBackOff / OOMKilled log (no YAML limits)',
+    workspaceName: 'catalog-eks-sim',
     fileName: 'kubelet-catalog-sync.log',
     fileType: 'log',
     category: 'log',
@@ -44,8 +49,8 @@ export const UNSEEN_REAL_LOG_FIXTURES: UnseenLogFixture[] = [
   },
   {
     id: 'pg-deadlock-clients',
-    archetype: 'PostgreSQL deadlock / too many clients (truncated, no changelog)',
-    workspaceName: 'ledger-db-prod',
+    archetype: 'Hand-written synthetic PostgreSQL deadlock / client-slot log (truncated)',
+    workspaceName: 'ledger-db-sim',
     fileName: 'postgres-ledger.log',
     fileType: 'log',
     category: 'log',
@@ -60,8 +65,8 @@ export const UNSEEN_REAL_LOG_FIXTURES: UnseenLogFixture[] = [
   },
   {
     id: 'nginx-upstream-closed',
-    archetype: 'Nginx upstream prematurely closed connection (zero upstream logs)',
-    workspaceName: 'quotes-edge-prod',
+    archetype: 'Hand-written synthetic Nginx upstream-closed log (zero upstream logs)',
+    workspaceName: 'quotes-edge-sim',
     fileName: 'nginx-quotes-error.log',
     fileType: 'log',
     category: 'log',
@@ -74,8 +79,8 @@ export const UNSEEN_REAL_LOG_FIXTURES: UnseenLogFixture[] = [
   },
   {
     id: 'node-unhandled-econnreset',
-    archetype: 'Node.js UnhandledPromiseRejection / ECONNRESET (noisy JSON + stack)',
-    workspaceName: 'webhook-relay-prod',
+    archetype: 'Hand-written synthetic Node.js ECONNRESET / UnhandledPromiseRejection log',
+    workspaceName: 'webhook-relay-sim',
     fileName: 'webhook-relay-stderr.log',
     fileType: 'log',
     category: 'log',
@@ -91,8 +96,8 @@ export const UNSEEN_REAL_LOG_FIXTURES: UnseenLogFixture[] = [
   },
   {
     id: 'lambda-timeout-partial',
-    archetype: 'AWS Lambda Task timed out 30.00s (cold start, no VPC flow logs)',
-    workspaceName: 'billing-lambda-prod',
+    archetype: 'Hand-written synthetic AWS Lambda timeout log (no VPC flow logs)',
+    workspaceName: 'billing-lambda-sim',
     fileName: 'cloudwatch-lambda-billing.log',
     fileType: 'log',
     category: 'log',
@@ -107,10 +112,10 @@ export const UNSEEN_REAL_LOG_FIXTURES: UnseenLogFixture[] = [
   },
 ];
 
-export async function runUnseenRealLogsStressTest(): Promise<UnseenLogCaseResult[]> {
-  const results: UnseenLogCaseResult[] = [];
+export async function runSyntheticLogsEval(): Promise<SyntheticLogCaseResult[]> {
+  const results: SyntheticLogCaseResult[] = [];
 
-  for (const fixture of UNSEEN_REAL_LOG_FIXTURES) {
+  for (const fixture of SYNTHETIC_LOG_FIXTURES) {
     const doc = {
       id: `doc_${fixture.id}`,
       title: fixture.archetype,
@@ -166,17 +171,18 @@ export async function runUnseenRealLogsStressTest(): Promise<UnseenLogCaseResult
     const chain = buildDependencyChain(session, gated.safeResponse.citations);
     const control = runControlVerification(session);
 
-    const limitations: string[] = [];
-    if (chain.length === 1 && chain[0].name === fixture.fileName.replace(/\.[^.]+$/, '')) {
-      limitations.push('generic filename fallback in dependency chain');
-    }
-    if (gated.safeResponse.verdict === 'grounded' && fixture.id !== 'k8s-crashloop-oom') {
-      if (fixture.id === 'nginx-upstream-closed' || fixture.id === 'node-unhandled-econnreset') {
-        limitations.push('no dedicated forensic rule; fell back to generic keyword summary');
+    const notes: string[] = [];
+    if (gated.safeResponse.verdict === 'insufficient_evidence') {
+      if (gated.safeResponse.sessionTitle.includes('Symptom')) {
+        notes.push('symptom observed only; refused causal verdict fail-closed');
+      } else {
+        notes.push('refused without guessing (no matching causal forensic rule)');
       }
+    } else {
+      notes.push('termination mechanism matched; single-source log cap');
     }
-    if (gated.safeResponse.overallConfidence < 0.75) {
-      limitations.push('single-source cap (log only, no runbook/telemetry)');
+    if (chain.length === 1 && chain[0].name === fixture.fileName.replace(/\.[^.]+$/, '')) {
+      notes.push('generic filename fallback in dependency chain');
     }
 
     results.push({
@@ -187,21 +193,22 @@ export async function runUnseenRealLogsStressTest(): Promise<UnseenLogCaseResult
       citations: `${gated.verifiedCount}/${gated.verifiedCount + gated.strippedCount} verified`,
       dependencyNodes: chain.map((n) => `${n.name} (${n.status})`),
       controlVerdict: control.verdict,
-      limitationNote: limitations.length > 0 ? limitations.join('; ') : 'matched domain rule cleanly',
+      answerPreview: gated.safeResponse.answer,
+      observationNote: notes.join('; '),
     });
   }
 
   return results;
 }
 
-export function formatUnseenLogsTable(results: UnseenLogCaseResult[]): string {
-  const headers = ['Log Case', 'Citations', 'Confidence', 'Control', 'Observed Behavior / Limit'];
+export function formatSyntheticLogsTable(results: SyntheticLogCaseResult[]): string {
+  const headers = ['Synthetic Log Case', 'Citations', 'Verdict & Confidence', 'Control', 'Observed Behavior'];
   const rows = results.map((r) => [
     r.id,
     r.citations,
-    `${r.confidence}% (${r.verdict})`,
+    `${r.verdict} (${r.confidence}%)`,
     r.controlVerdict,
-    `${r.dependencyNodes.join(' -> ')} | ${r.limitationNote}`,
+    `${r.dependencyNodes.join(' -> ')} | ${r.observationNote}`,
   ]);
   const widths = headers.map((h, i) => Math.max(h.length, ...rows.map((row) => row[i].length)));
   const fmt = (cols: string[]) => cols.map((c, i) => c.padEnd(widths[i])).join(' | ');

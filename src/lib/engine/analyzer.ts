@@ -10,10 +10,12 @@ import {
 } from '@/types/opstrace';
 import { computeEvidenceConfidence, computeStepConfidence } from './confidence';
 import { ForensicMatch, matchForensicProfile } from './forensics';
-import { extractLogSignals, retrieveRelevantCitations } from './parser';
+import { computeLineId, computeSnippetHash, normalizeSnippetText } from './hash';
+import { extractLogSignals, ParsedLogSignals, retrieveRelevantCitations } from './parser';
 import { validateAnalysisCitations } from './validator';
 
 type RawTraceStep = Omit<TraceStep, 'id' | 'sessionId'>;
+type SourceDoc = AnalyzeIncidentRequest['documents'][number];
 
 const STAGE_ORDER: Array<{ stage: TraceStage; title: string }> = [
   { stage: 'LOG_PARSING', title: 'Log Parsing' },
@@ -21,6 +23,15 @@ const STAGE_ORDER: Array<{ stage: TraceStage; title: string }> = [
   { stage: 'ROOT_CAUSE_HYPOTHESIS', title: 'Root Cause Hypothesis' },
   { stage: 'VERIFICATION_CHECK', title: 'Verification Check' },
   { stage: 'ACTIONABLE_MITIGATION', title: 'Actionable Mitigation Plan' },
+];
+
+const CHECKOUT_CAUSAL_PATTERNS: RegExp[] = [
+  /\bPGPoolExhaustedError\b/i,
+  /\bcl_waiting\b/i,
+  /\bsv_active\b/i,
+  /\bquery_wait_timeout\b/i,
+  /\border_audit_events\b/i,
+  /\bupstream_reset\b/i,
 ];
 
 function dedupeCitations(citations: CitationExcerpt[]): CitationExcerpt[] {
@@ -35,8 +46,67 @@ function dedupeCitations(citations: CitationExcerpt[]): CitationExcerpt[] {
   return result;
 }
 
+function buildExactLineCitation(
+  doc: SourceDoc,
+  startLine: number,
+  endLine: number,
+  reason: string,
+  relevanceScore = 0.94
+): CitationExcerpt {
+  const lines = doc.content.split(/\r?\n/);
+  const clampedStart = Math.max(1, Math.min(startLine, lines.length));
+  const clampedEnd = Math.max(clampedStart, Math.min(endLine, lines.length));
+  const excerpt = normalizeSnippetText(lines.slice(clampedStart - 1, clampedEnd).join('\n'));
+  const lineId = computeLineId(doc.id, clampedStart, clampedEnd);
+
+  return {
+    id: `cit_${doc.id}_L${clampedStart}_${clampedEnd}`,
+    line_id: lineId,
+    snippetHash: computeSnippetHash(excerpt),
+    documentId: doc.id,
+    documentTitle: doc.title,
+    fileName: doc.fileName,
+    category: doc.category,
+    startLine: clampedStart,
+    endLine: clampedEnd,
+    excerpt,
+    relevanceScore,
+    reason,
+  };
+}
+
+function formatInsufficientFallbackAnswer(
+  missingEvidence: string[],
+  rejectedCount: number,
+  rejectedLines: Array<{ fileName: string; reason: string }>,
+  reasonNote: string
+): string {
+  return [
+    '### Status: Insufficient Evidence (Refused to Guess)',
+    '',
+    reasonNote,
+    '',
+    '**Evidence Needed Before Mitigation**:',
+    ...missingEvidence.map((m) => `- \`${m}\``),
+    ...(rejectedCount > 0
+      ? [
+          '',
+          `**Validation Warnings (${rejectedCount} stripped)**:`,
+          ...rejectedLines.map((r) => `- \`${r.fileName}\`: ${r.reason}`),
+        ]
+      : []),
+    '',
+    '*No production-changing mitigation commands were generated because root cause is not yet verified.*',
+  ].join('\n');
+}
+
+export interface FinalizeValidationOptions {
+  causalPatterns?: RegExp[];
+}
+
 /**
- * Applies the fail-closed citation validator and recomputes evidence-derived
+ * Applies the fail-closed citation validator, checks direct causal citation
+ * support when a grounded root cause is claimed, and recomputes evidence-derived
  * confidence & verdict before returning any analysis result.
  */
 export function finalizeWithFailClosedValidation(
@@ -44,7 +114,8 @@ export function finalizeWithFailClosedValidation(
     AnalyzeIncidentResponse,
     'overallConfidence' | 'confidenceBreakdown' | 'rejectedCitations'
   > & { verificationChecksPassed: number },
-  documents: AnalyzeIncidentRequest['documents']
+  documents: AnalyzeIncidentRequest['documents'],
+  options?: FinalizeValidationOptions
 ): AnalyzeIncidentResponse {
   const { validCitations, validatedSteps, rejectedCitations } = validateAnalysisCitations(
     draft.citations,
@@ -57,45 +128,61 @@ export function finalizeWithFailClosedValidation(
   let summary = draft.summary;
   const missingEvidence = [...draft.missingEvidence];
 
-  // Fail closed: zero validated citations => force insufficient_evidence and strip ungrounded claims
-  if (validCitations.length === 0) {
+  const causalPatterns = options?.causalPatterns;
+  const lacksCausalCitation =
+    verdict === 'grounded' &&
+    Boolean(causalPatterns && causalPatterns.length > 0) &&
+    !validCitations.some((cit) => causalPatterns!.some((rx) => rx.test(cit.excerpt)));
+
+  // Fail closed: zero validated citations OR claimed grounded cause lacks direct causal citation support
+  if (validCitations.length === 0 || lacksCausalCitation) {
     verdict = 'insufficient_evidence';
     if (missingEvidence.length === 0) {
       missingEvidence.push(
-        'Verified workspace log, telemetry, or runbook line-range citations matching the query'
+        validCitations.length === 0
+          ? 'Verified workspace log, telemetry, or runbook line-range citations matching the query'
+          : 'Direct line-range citation supporting the stated root cause'
       );
     }
     summary =
-      'Status: Insufficient Evidence — zero citations passed fail-closed line-range and excerpt verification.';
-    answer = [
-      '### Status: Insufficient Evidence (Fail-Closed)',
-      '',
-      'OpsTrace could not verify any grounded line-range citations against the uploaded workspace documents. Per fail-closed policy, ungrounded root-cause claims and mitigation commands were suppressed.',
-      '',
-      '**Missing / Unverified Evidence**:',
-      ...missingEvidence.map((m) => `- \`${m}\``),
-      ...(rejectedCitations.length > 0
-        ? [
-            '',
-            `**Validation Warnings (${rejectedCitations.length} stripped)**:`,
-            ...rejectedCitations.map((r) => `- \`${r.fileName}\`: ${r.reason}`),
-          ]
-        : []),
-    ].join('\n');
+      validCitations.length === 0
+        ? 'Status: Insufficient Evidence — zero citations passed fail-closed line-range and excerpt verification.'
+        : 'Status: Insufficient Evidence — surviving citations do not directly substantiate the stated root cause.';
+    answer = formatInsufficientFallbackAnswer(
+      missingEvidence,
+      rejectedCitations.length,
+      rejectedCitations,
+      validCitations.length === 0
+        ? 'OpsTrace could not verify any grounded line-range citations against the uploaded workspace documents. Per fail-closed policy, ungrounded root-cause claims and production mitigation commands were suppressed.'
+        : 'Surviving cited excerpts did not directly substantiate a specific causal fault. Per fail-closed policy, production mitigation commands were withheld.'
+    );
   }
 
+  const forcedInsufficient = validCitations.length === 0 || lacksCausalCitation;
   const finalSteps: RawTraceStep[] = validatedSteps.map((step) => {
     const stepStatus =
-      validCitations.length === 0 &&
+      forcedInsufficient &&
       (step.stage === 'ROOT_CAUSE_HYPOTHESIS' ||
         step.stage === 'VERIFICATION_CHECK' ||
         step.stage === 'ACTIONABLE_MITIGATION')
         ? 'insufficient_evidence'
         : step.status;
 
+    const stepSummary =
+      forcedInsufficient && step.stage === 'ACTIONABLE_MITIGATION'
+        ? 'Suppressed production-changing mitigation commands until missing causal evidence is verified.'
+        : step.summary;
+
+    const stepDetails =
+      forcedInsufficient && step.stage === 'ACTIONABLE_MITIGATION'
+        ? `Collect missing evidence first: ${missingEvidence.join(', ')}`
+        : step.details;
+
     return {
       ...step,
       status: stepStatus,
+      summary: stepSummary,
+      details: stepDetails,
       confidence: computeStepConfidence(
         step.citations,
         stepStatus,
@@ -107,7 +194,7 @@ export function finalizeWithFailClosedValidation(
   const confidenceBreakdown = computeEvidenceConfidence({
     validCitations,
     verdict,
-    verificationChecksPassed: validCitations.length === 0 ? 0 : draft.verificationChecksPassed,
+    verificationChecksPassed: forcedInsufficient ? 0 : draft.verificationChecksPassed,
     refutedHypotheses: draft.refutedHypotheses,
     missingEvidence,
   });
@@ -130,48 +217,484 @@ export function finalizeWithFailClosedValidation(
   };
 }
 
-function buildAuthTimeoutRefutedAnalysis(
+interface TelemetryObservation {
+  status: 'refuted' | 'supported' | 'inconclusive' | 'untested';
+  detail: string;
+  citation?: CitationExcerpt;
+}
+
+interface TelemetryEvaluation {
+  dbPool: TelemetryObservation;
+  redis: TelemetryObservation;
+  jwksLines: Array<{ doc: SourceDoc; lineNum: number; text: string }>;
+  declaredMissingTelemetry: string[];
+  causalPatterns: RegExp[];
+}
+
+function evaluateTelemetryHypotheses(docs: SourceDoc[]): TelemetryEvaluation {
+  const jwksLines: TelemetryEvaluation['jwksLines'] = [];
+  const declaredMissingSet = new Set<string>();
+
+  let dbCandidate: {
+    priority: number;
+    utilizationPct: number;
+    used?: number;
+    max?: number;
+    waitMs?: number;
+    svIdle?: number;
+    citation: CitationExcerpt;
+  } | null = null;
+
+  let redisCandidate: {
+    priority: number;
+    p99Ms: number;
+    errRatePct?: number;
+    citation: CitationExcerpt;
+  } | null = null;
+
+  for (const doc of docs) {
+    const lines = doc.content.split(/\r?\n/);
+
+    if (doc.fileType === 'json' || doc.category === 'telemetry') {
+      try {
+        const parsed = JSON.parse(doc.content) as Record<string, unknown>;
+        if (Array.isArray(parsed.missing_telemetry)) {
+          for (const entry of parsed.missing_telemetry) {
+            if (typeof entry === 'string' && entry.trim()) {
+              declaredMissingSet.add(entry.trim());
+            }
+          }
+        }
+      } catch {
+        // Non-JSON or JSONL telemetry handled line by line below
+      }
+    }
+
+    const docDbWaitMatch = /\bdb_pool_wait_ms["']?\s*[:=]\s*(\d+(?:\.\d+)?)/i.exec(doc.content);
+    const docDbWait = docDbWaitMatch ? Number(docDbWaitMatch[1]) : undefined;
+    const docRedisErrMatch = /\bredis_error_rate_pct["']?\s*[:=]\s*(\d+(?:\.\d+)?)/i.exec(
+      doc.content
+    );
+    const docRedisErr = docRedisErrMatch ? Number(docRedisErrMatch[1]) : undefined;
+
+    for (let idx = 0; idx < lines.length; idx++) {
+      const line = lines[idx];
+      const lineNum = idx + 1;
+
+      if (/\bJWKSFetchTimeout\b|idp-jwks[^\s"']*:443/i.test(line)) {
+        jwksLines.push({ doc, lineNum, text: line.trim() });
+      }
+
+      // 1. Parse DB pool metrics from log lines (active_conns=used/max) or JSON telemetry
+      const logConnMatch = /\bactive_conns\s*=\s*(\d+)\s*\/\s*(\d+)/i.exec(line);
+      if (logConnMatch) {
+        const used = Number(logConnMatch[1]);
+        const max = Number(logConnMatch[2]);
+        if (max > 0) {
+          const utilizationPct = Number(((used / max) * 100).toFixed(1));
+          const waitMatch = /\bwait_ms\s*=\s*(\d+(?:\.\d+)?)/i.exec(line);
+          const idleMatch = /\bsv_idle\s*=\s*(\d+)/i.exec(line);
+          const waitMs = waitMatch ? Number(waitMatch[1]) : undefined;
+          const svIdle = idleMatch ? Number(idleMatch[1]) : undefined;
+
+          if (!dbCandidate || dbCandidate.priority < 2) {
+            dbCandidate = {
+              priority: 2,
+              utilizationPct,
+              used,
+              max,
+              waitMs,
+              svIdle,
+              citation: buildExactLineCitation(
+                doc,
+                lineNum,
+                lineNum,
+                `Parsed DB pool telemetry (${used}/${max}, ${utilizationPct}%)`
+              ),
+            };
+          }
+        }
+      }
+
+      const jsonDbUtilMatch = /\bdb_pool_utilization_pct["']?\s*[:=]\s*(\d+(?:\.\d+)?)/i.exec(
+        line
+      );
+      if (jsonDbUtilMatch) {
+        const utilizationPct = Number(Number(jsonDbUtilMatch[1]).toFixed(1));
+        if (!dbCandidate || dbCandidate.priority < 1) {
+          dbCandidate = {
+            priority: 1,
+            utilizationPct,
+            waitMs: docDbWait,
+            citation: buildExactLineCitation(
+              doc,
+              Math.max(1, lineNum - 1),
+              Math.min(lines.length, lineNum + 1),
+              `Parsed db_pool_utilization_pct=${utilizationPct}%`
+            ),
+          };
+        }
+      }
+
+      // 2. Parse Redis metrics from log lines mentioning redis or JSON telemetry
+      if (/\bredis\b/i.test(line)) {
+        const logRedisMatch = /\bp99_latency_ms\s*=\s*(\d+(?:\.\d+)?)/i.exec(line);
+        if (logRedisMatch) {
+          const p99Ms = Number(logRedisMatch[1]);
+          const errMatch = /\berror_rate\s*=\s*(\d+(?:\.\d+)?)/i.exec(line);
+          const errRatePct = errMatch ? Number(errMatch[1]) : undefined;
+          if (!redisCandidate || redisCandidate.priority < 2) {
+            redisCandidate = {
+              priority: 2,
+              p99Ms,
+              errRatePct,
+              citation: buildExactLineCitation(
+                doc,
+                lineNum,
+                lineNum,
+                `Parsed Redis telemetry (p99=${p99Ms}ms)`
+              ),
+            };
+          }
+        }
+      }
+
+      const jsonRedisMatch = /\bredis_p99_ms["']?\s*[:=]\s*(\d+(?:\.\d+)?)/i.exec(line);
+      if (jsonRedisMatch) {
+        const p99Ms = Number(jsonRedisMatch[1]);
+        if (!redisCandidate || redisCandidate.priority < 1) {
+          redisCandidate = {
+            priority: 1,
+            p99Ms,
+            errRatePct: docRedisErr,
+            citation: buildExactLineCitation(
+              doc,
+              Math.max(1, lineNum - 1),
+              Math.min(lines.length, lineNum + 1),
+              `Parsed redis_p99_ms=${p99Ms}ms`
+            ),
+          };
+        }
+      }
+    }
+  }
+
+  let dbPool: TelemetryObservation = {
+    status: 'untested',
+    detail: 'Untested: no DB pool utilization metrics found in uploaded artifacts.',
+  };
+  if (dbCandidate) {
+    const connTag =
+      dbCandidate.used !== undefined && dbCandidate.max !== undefined
+        ? `active_conns=${dbCandidate.used}/${dbCandidate.max} (${dbCandidate.utilizationPct}% utilization)`
+        : `db_pool_utilization_pct=${dbCandidate.utilizationPct}%`;
+    const waitTag = dbCandidate.waitMs !== undefined ? `, wait_ms=${dbCandidate.waitMs}` : '';
+    const idleTag = dbCandidate.svIdle !== undefined ? `, sv_idle=${dbCandidate.svIdle}` : '';
+
+    if (
+      dbCandidate.utilizationPct >= 85 ||
+      (dbCandidate.waitMs !== undefined && dbCandidate.waitMs > 500)
+    ) {
+      dbPool = {
+        status: 'supported',
+        detail: `${dbCandidate.citation.fileName}:L${dbCandidate.citation.startLine} confirms DB pool saturation: ${connTag}${waitTag}${idleTag} (breaches >=85% or >500ms wait threshold).`,
+        citation: dbCandidate.citation,
+      };
+    } else if (
+      dbCandidate.utilizationPct < 50 &&
+      (dbCandidate.waitMs === undefined || dbCandidate.waitMs <= 100)
+    ) {
+      dbPool = {
+        status: 'refuted',
+        detail: `${dbCandidate.citation.fileName}:L${dbCandidate.citation.startLine} shows ${connTag}${waitTag}${idleTag} — below the >=85% saturation threshold.`,
+        citation: dbCandidate.citation,
+      };
+    } else {
+      dbPool = {
+        status: 'inconclusive',
+        detail: `${dbCandidate.citation.fileName}:L${dbCandidate.citation.startLine} shows elevated DB utilization (${connTag}${waitTag}) below the 85% confirmation threshold.`,
+        citation: dbCandidate.citation,
+      };
+    }
+  }
+
+  let redis: TelemetryObservation = {
+    status: 'untested',
+    detail: 'Untested: no Redis cache latency metrics found in uploaded artifacts.',
+  };
+  if (redisCandidate) {
+    const errPct = redisCandidate.errRatePct ?? 0;
+    const errTag =
+      redisCandidate.errRatePct !== undefined
+        ? `, error_rate=${redisCandidate.errRatePct.toFixed(2)}%`
+        : '';
+
+    if (redisCandidate.p99Ms > 25 || errPct >= 1) {
+      redis = {
+        status: 'supported',
+        detail: `${redisCandidate.citation.fileName}:L${redisCandidate.citation.startLine} confirms Redis degradation: p99_latency_ms=${redisCandidate.p99Ms}ms${errTag} (breaches >25ms or >=1% error threshold).`,
+        citation: redisCandidate.citation,
+      };
+    } else if (redisCandidate.p99Ms < 10 && errPct < 1) {
+      redis = {
+        status: 'refuted',
+        detail: `${redisCandidate.citation.fileName}:L${redisCandidate.citation.startLine} shows p99_latency_ms=${redisCandidate.p99Ms}ms${errTag} — below the 10ms rule-out bound.`,
+        citation: redisCandidate.citation,
+      };
+    } else {
+      redis = {
+        status: 'inconclusive',
+        detail: `${redisCandidate.citation.fileName}:L${redisCandidate.citation.startLine} shows Redis p99=${redisCandidate.p99Ms}ms${errTag} (between 10ms and 25ms thresholds).`,
+        citation: redisCandidate.citation,
+      };
+    }
+  }
+
+  const causalPatterns: RegExp[] = [];
+  if (dbPool.status === 'supported') {
+    causalPatterns.push(/\bactive_conns\s*=|\bdb_pool_utilization_pct|\bdb_pool_wait_ms\b/i);
+  }
+  if (redis.status === 'supported') {
+    causalPatterns.push(/\bredis\b.*\bp99_latency_ms|\bredis_p99_ms\b/i);
+  }
+
+  return {
+    dbPool,
+    redis,
+    jwksLines,
+    declaredMissingTelemetry: Array.from(declaredMissingSet),
+    causalPatterns,
+  };
+}
+
+function buildTelemetryHypothesisAnalysis(
   request: AnalyzeIncidentRequest,
-  startedAt: number
+  startedAt: number,
+  signals: ParsedLogSignals,
+  telemetry: TelemetryEvaluation
 ): AnalyzeIncidentResponse {
   const docs = request.documents;
-  const signals = extractLogSignals(docs);
   const queryLower = request.query.toLowerCase();
+  const hasConversationHistory = request.history.length > 0;
 
-  const logCitations = retrieveRelevantCitations(
-    `JWKSFetchTimeout 504 auth-db-pool active_conns redis-session-cache`,
-    docs,
-    { categoryFilter: ['log'], limit: 3 }
-  );
+  const jwksCitations = telemetry.jwksLines
+    .slice(0, 3)
+    .map((entry) =>
+      buildExactLineCitation(
+        entry.doc,
+        entry.lineNum,
+        entry.lineNum,
+        'Matched upstream JWKS / TLS timeout log line'
+      )
+    );
+
   const runbookCitations = retrieveRelevantCitations(
-    `refute insufficient_evidence vpc-flow-logs coredns-metrics idp-jwks-server-logs`,
+    `refute insufficient_evidence db_pool_utilization_pct redis_p99_ms vpc-flow-logs coredns-metrics idp-jwks-server-logs`,
     docs,
     { categoryFilter: ['runbook'], limit: 2 }
   );
-  const telemetryCitations = retrieveRelevantCitations(
-    `db_pool_utilization_pct redis_p99_ms missing_telemetry jwks_tls_handshake_timeouts`,
-    docs,
-    { categoryFilter: ['telemetry'], limit: 2 }
-  );
 
-  const refutedHypotheses: RefutedHypothesis[] = [
-    {
-      hypothesis: 'Auth DB connection pool exhaustion (auth_sessions)',
-      counterEvidence:
-        'auth-gateway-timeout.log and auth-telemetry.json show active_conns=12/50 (24.0% utilization), wait_ms=4, and sv_idle=38 — well below the runbook >=85% threshold.',
-      citationIds: [...logCitations, ...telemetryCitations].slice(0, 2).map((c) => c.id),
-    },
-    {
+  const refutedHypotheses: RefutedHypothesis[] = [];
+  const untestedList: string[] = [];
+
+  if (telemetry.dbPool.status === 'refuted' && telemetry.dbPool.citation) {
+    refutedHypotheses.push({
+      hypothesis: 'Auth DB connection pool exhaustion',
+      counterEvidence: telemetry.dbPool.detail,
+      citationIds: [telemetry.dbPool.citation.id],
+    });
+  } else if (telemetry.dbPool.status === 'untested') {
+    untestedList.push('Auth DB connection pool saturation (no DB pool metrics in uploaded artifacts)');
+  }
+
+  if (telemetry.redis.status === 'refuted' && telemetry.redis.citation) {
+    refutedHypotheses.push({
       hypothesis: 'Redis session cache latency or failure',
-      counterEvidence:
-        'Logs and telemetry report redis-session-cache health=OK, p99_latency_ms=1.8ms, and 0.00% error rate — below the runbook 10ms rule-out bound.',
-      citationIds: [...logCitations, ...telemetryCitations].slice(0, 2).map((c) => c.id),
-    },
-  ];
+      counterEvidence: telemetry.redis.detail,
+      citationIds: [telemetry.redis.citation.id],
+    });
+  } else if (telemetry.redis.status === 'untested') {
+    untestedList.push('Redis session cache latency (no Redis metrics in uploaded artifacts)');
+  }
 
-  const missingEvidence = ['vpc-flow-logs', 'coredns-metrics', 'idp-jwks-server-logs'];
+  const supportedBottlenecks: Array<{ label: string; obs: TelemetryObservation }> = [];
+  if (telemetry.dbPool.status === 'supported') {
+    supportedBottlenecks.push({ label: 'Auth DB connection pool saturation', obs: telemetry.dbPool });
+  }
+  if (telemetry.redis.status === 'supported') {
+    supportedBottlenecks.push({ label: 'Redis session cache degradation', obs: telemetry.redis });
+  }
+
+  // Case A: Telemetry proves DB pool and/or Redis actually saturated -> shift verdict & diagnosis
+  if (supportedBottlenecks.length > 0) {
+    const primary = supportedBottlenecks[0];
+    const bottleneckCitations = dedupeCitations([
+      ...supportedBottlenecks.flatMap((b) => (b.obs.citation ? [b.obs.citation] : [])),
+      ...jwksCitations,
+      ...runbookCitations,
+    ]);
+
+    const findings = [
+      ...supportedBottlenecks.map((b) => `Confirmed: ${b.label} (${b.obs.detail})`),
+      ...refutedHypotheses.map((r) => `Refuted: ${r.hypothesis}`),
+      ...untestedList.map((u) => `Untested: ${u}`),
+    ];
+
+    const traceSteps: RawTraceStep[] = [
+      {
+        stepOrder: 1,
+        stage: STAGE_ORDER[0].stage,
+        title: STAGE_ORDER[0].title,
+        status: 'completed',
+        latencyMs: 36,
+        confidence: 0,
+        summary: `Parsed ${signals.totalLines} lines across ${docs.length} artifacts; detected JWKS/TLS timeout signals alongside parsed infrastructure telemetry.`,
+        details: signals.errorLines
+          .slice(0, 4)
+          .map((e) => `[${e.fileName}:${e.line}] ${e.text}`)
+          .join('\n'),
+        findings: [
+          `Parsed ${telemetry.jwksLines.length} JWKS/TLS timeout line(s)`,
+          `DB pool check: ${telemetry.dbPool.status}`,
+          `Redis check: ${telemetry.redis.status}`,
+        ],
+        citations: dedupeCitations([
+          ...(telemetry.dbPool.citation ? [telemetry.dbPool.citation] : []),
+          ...(telemetry.redis.citation ? [telemetry.redis.citation] : []),
+          ...jwksCitations,
+        ]),
+      },
+      {
+        stepOrder: 2,
+        stage: STAGE_ORDER[1].stage,
+        title: STAGE_ORDER[1].title,
+        status: 'completed',
+        latencyMs: 41,
+        confidence: 0,
+        summary:
+          runbookCitations.length > 0
+            ? `Retrieved ${runbookCitations.length} threshold rule-in/rule-out excerpt(s).`
+            : 'Evaluated telemetry metrics against standard DB/Redis saturation thresholds.',
+        details:
+          runbookCitations.map((c) => `${c.fileName} (L${c.startLine}-${c.endLine})`).join('\n') ||
+          'Thresholds: DB pool >= 85% or wait_ms > 500; Redis p99 > 25ms or error_rate >= 1%.',
+        findings,
+        citations: runbookCitations,
+      },
+      {
+        stepOrder: 3,
+        stage: STAGE_ORDER[2].stage,
+        title: STAGE_ORDER[2].title,
+        status: 'completed',
+        latencyMs: 54,
+        confidence: 0,
+        summary: `Confirmed ${supportedBottlenecks.map((b) => b.label).join(' + ')} directly from uploaded telemetry values.`,
+        details: supportedBottlenecks.map((b) => b.obs.detail).join('\n'),
+        findings,
+        citations: bottleneckCitations.slice(0, 4),
+      },
+      {
+        stepOrder: 4,
+        stage: STAGE_ORDER[3].stage,
+        title: STAGE_ORDER[3].title,
+        status: 'completed',
+        latencyMs: 45,
+        confidence: 0,
+        summary: `Verified saturation metrics breach threshold using exact cited telemetry lines.`,
+        details: primary.obs.detail,
+        findings,
+        citations: bottleneckCitations.slice(0, 3),
+      },
+      {
+        stepOrder: 5,
+        stage: STAGE_ORDER[4].stage,
+        title: STAGE_ORDER[4].title,
+        status: 'completed',
+        latencyMs: 39,
+        confidence: 0,
+        summary:
+          telemetry.dbPool.status === 'supported'
+            ? 'Mitigate confirmed DB connection pool exhaustion (inspect blocking queries / expand pool ceiling) before re-checking 504 rate.'
+            : 'Mitigate confirmed Redis latency/error spike (inspect Redis CPU/evictions and failover state) before re-checking 504 rate.',
+        details:
+          telemetry.dbPool.status === 'supported'
+            ? '1. Inspect active DB blockers and long transactions.\n2. Relieve saturated DB connection pool capacity cleanly.'
+            : '1. Inspect Redis slowlog, memory eviction, and connection saturation.',
+        findings: [primary.obs.detail],
+        citations: bottleneckCitations.slice(0, 2),
+      },
+    ];
+
+    const answer = [
+      `### Telemetry-Verified Bottleneck: ${supportedBottlenecks.map((b) => b.label).join(' & ')}`,
+      '',
+      '**Confirmed Threshold Breaches**:',
+      ...supportedBottlenecks.map((b) => `- **${b.label}**: ${b.obs.detail}`),
+      ...(refutedHypotheses.length > 0
+        ? [
+            '',
+            '**Ruled Out by Telemetry**:',
+            ...refutedHypotheses.map((r) => `- **${r.hypothesis}**: ${r.counterEvidence}`),
+          ]
+        : []),
+      ...(untestedList.length > 0
+        ? ['', '**Untested (Metrics Absent)**:', ...untestedList.map((u) => `- ${u}`)]
+        : []),
+    ].join('\n');
+
+    const totalLatencyMs =
+      traceSteps.reduce((acc, s) => acc + s.latencyMs, 0) +
+      Math.round(performance.now() - startedAt);
+
+    return finalizeWithFailClosedValidation(
+      {
+        sessionTitle: `SEV-1: ${supportedBottlenecks[0].label} Confirmed by Telemetry`,
+        severity: 'sev1',
+        verdict: 'grounded',
+        answer,
+        summary: supportedBottlenecks.map((b) => b.obs.detail).join(' '),
+        totalLatencyMs,
+        refutedHypotheses,
+        missingEvidence: [],
+        verificationChecksPassed: 2,
+        engineUsed: 'local-engine',
+        traceSteps,
+        citations: bottleneckCitations,
+      },
+      docs,
+      { causalPatterns: telemetry.causalPatterns }
+    );
+  }
+
+  // Case B: JWKS/TLS timeout observed, DB/Redis either refuted by telemetry or untested, distinguishing logs missing
+  const missingEvidenceSet = new Set<string>(telemetry.declaredMissingTelemetry);
+  const docCorpusLower = docs.map((d) => `${d.fileName} ${d.content}`).join('\n').toLowerCase();
+  for (const needed of ['vpc-flow-logs', 'coredns-metrics', 'idp-jwks-server-logs']) {
+    if (!docCorpusLower.includes(needed) || telemetry.declaredMissingTelemetry.includes(needed)) {
+      missingEvidenceSet.add(needed);
+    }
+  }
+  if (telemetry.dbPool.status === 'untested') {
+    missingEvidenceSet.add('db-pool-metrics');
+  }
+  if (telemetry.redis.status === 'untested') {
+    missingEvidenceSet.add('redis-metrics');
+  }
+  const missingEvidence = Array.from(missingEvidenceSet);
+
   const isFollowupMissing =
-    queryLower.includes('missing') || queryLower.includes('dns') || queryLower.includes('vpc');
+    hasConversationHistory &&
+    (queryLower.includes('missing') || queryLower.includes('dns') || queryLower.includes('vpc'));
+
+  const evidenceCitations = dedupeCitations([
+    ...jwksCitations,
+    ...(telemetry.dbPool.citation ? [telemetry.dbPool.citation] : []),
+    ...(telemetry.redis.citation ? [telemetry.redis.citation] : []),
+    ...runbookCitations,
+  ]);
+
+  const hypothesisStageStatus =
+    refutedHypotheses.length > 0 ? ('refuted' as const) : ('insufficient_evidence' as const);
 
   const traceSteps: RawTraceStep[] = [
     {
@@ -181,17 +704,21 @@ function buildAuthTimeoutRefutedAnalysis(
       status: 'completed',
       latencyMs: 36,
       confidence: 0,
-      summary: `Parsed ${signals.totalLines} lines across ${docs.length} artifacts: detected 504 Gateway Timeouts (19.2%) and JWKSFetchTimeout to idp-jwks.internal:443 alongside healthy DB/Redis signals.`,
-      details: signals.errorLines
+      summary: `Parsed ${signals.totalLines} lines across ${docs.length} artifacts: observed ${telemetry.jwksLines.length} upstream JWKS/TLS timeout signal(s).`,
+      details: telemetry.jwksLines
         .slice(0, 4)
-        .map((e) => `[${e.fileName}:${e.line}] ${e.text}`)
+        .map((e) => `[${e.doc.fileName}:${e.lineNum}] ${e.text}`)
         .join('\n'),
       findings: [
-        'Observed 312 TLS handshake timeouts to idp-jwks.internal:443 (8000ms)',
-        'auth-db-pool reports active_conns=12/50, wait_ms=4, sv_idle=38',
-        'redis-session-cache reports p99=1.8ms, error_rate=0.00%',
+        `Upstream JWKS/TLS timeout lines found: ${telemetry.jwksLines.length}`,
+        telemetry.dbPool.detail,
+        telemetry.redis.detail,
       ],
-      citations: logCitations,
+      citations: dedupeCitations([
+        ...jwksCitations,
+        ...(telemetry.dbPool.citation ? [telemetry.dbPool.citation] : []),
+        ...(telemetry.redis.citation ? [telemetry.redis.citation] : []),
+      ]),
     },
     {
       stepOrder: 2,
@@ -201,13 +728,18 @@ function buildAuthTimeoutRefutedAnalysis(
       latencyMs: 44,
       confidence: 0,
       summary:
-        'Retrieved Runbook Section 1–2: requires >=85% DB pool to confirm DB exhaustion and explicitly blocks declaring root cause on JWKSFetchTimeout without VPC/CoreDNS/IdP logs.',
-      details: runbookCitations
-        .map((c) => `${c.fileName} (L${c.startLine}-${c.endLine}) — ${c.reason}`)
-        .join('\n'),
+        runbookCitations.length > 0
+          ? `Retrieved ${runbookCitations.length} evidence-gating and threshold check rule(s).`
+          : 'No workspace runbook present; applying strict fail-closed hypothesis verification.',
+      details:
+        runbookCitations
+          .map((c) => `${c.fileName} (L${c.startLine}-${c.endLine}) — ${c.reason}`)
+          .join('\n') || 'Missing workspace runbook; withholding production mitigations.',
       findings: [
-        'Rule-out threshold: db_pool_utilization_pct < 50% refutes DB exhaustion',
-        'Evidence gate: vpc-flow-logs, coredns-metrics, and idp-jwks-server-logs required',
+        ...(refutedHypotheses.length > 0
+          ? [`Refuted ${refutedHypotheses.length} hypothesis(es) from parsed telemetry`]
+          : ['No candidate hypotheses could be refuted (metrics absent)']),
+        `Missing telemetry gate: ${missingEvidence.join(', ')}`,
       ],
       citations: runbookCitations,
     },
@@ -215,19 +747,26 @@ function buildAuthTimeoutRefutedAnalysis(
       stepOrder: 3,
       stage: STAGE_ORDER[2].stage,
       title: STAGE_ORDER[2].title,
-      status: 'refuted',
+      status: hypothesisStageStatus,
       latencyMs: 58,
       confidence: 0,
       summary:
-        'REFUTED: Initial hypothesis (auth-db-pool / Redis saturation) disproved by telemetry (24.0% DB pool, 1.8ms Redis). Candidate bottleneck shifted to idp-jwks.internal:443 TLS path.',
-      details:
-        'Hypothesis 1 (DB pool exhaustion): REFUTED (active_conns=12/50, wait_ms=4ms).\nHypothesis 2 (Redis cache stall): REFUTED (p99=1.8ms, 0.00% errors).\nRemaining candidate: TLS handshake stalls to idp-jwks.internal:443 (network drop vs IdP overload).',
+        refutedHypotheses.length > 0
+          ? `Refuted ${refutedHypotheses.map((r) => r.hypothesis).join(' & ')} from parsed telemetry; upstream JWKS/TLS fault cannot be isolated without missing network/IdP logs.`
+          : 'Cannot confirm or refute DB/Redis or isolate upstream JWKS/TLS fault from the uploaded log alone.',
+      details: [
+        ...refutedHypotheses.map((r) => `REFUTED: ${r.hypothesis} (${r.counterEvidence})`),
+        ...untestedList.map((u) => `UNTESTED: ${u}`),
+      ].join('\n'),
       findings: [
-        'Refuted: auth-db-pool exhaustion (24.0% utilization < 50% threshold)',
-        'Refuted: Redis session cache stall (1.8ms p99 < 10ms threshold)',
-        'Unresolved candidate: VPC/CoreDNS packet drop vs upstream idp-jwks TLS saturation',
+        ...refutedHypotheses.map((r) => `Refuted: ${r.hypothesis}`),
+        ...untestedList.map((u) => `Untested: ${u}`),
       ],
-      citations: dedupeCitations([...logCitations.slice(0, 2), ...telemetryCitations.slice(0, 1)]),
+      citations: dedupeCitations([
+        ...(telemetry.dbPool.citation ? [telemetry.dbPool.citation] : []),
+        ...(telemetry.redis.citation ? [telemetry.redis.citation] : []),
+        ...jwksCitations.slice(0, 1),
+      ]),
     },
     {
       stepOrder: 4,
@@ -236,15 +775,17 @@ function buildAuthTimeoutRefutedAnalysis(
       status: 'insufficient_evidence',
       latencyMs: 49,
       confidence: 0,
-      summary:
-        'INSUFFICIENT EVIDENCE: Cannot distinguish VPC/DNS packet drop from upstream IdP TLS worker saturation because vpc-flow-logs, coredns-metrics, and idp-jwks-server-logs are missing.',
-      details:
-        'Verification halted per Runbook Section 2 evidence-gating policy.\nMissing artifacts declared in auth-telemetry.json:\n- vpc-flow-logs\n- coredns-metrics\n- idp-jwks-server-logs',
+      summary: `INSUFFICIENT EVIDENCE: Missing ${missingEvidence.join(', ')} prevents confirming root cause.`,
+      details: `Verification halted fail-closed.\nMissing evidence:\n${missingEvidence.map((m) => `- ${m}`).join('\n')}`,
       findings: [
-        'Rule-out checks PASSED for DB pool & Redis',
-        'Distinguishing check BLOCKED: missing vpc-flow-logs, coredns-metrics, idp-jwks-server-logs',
+        refutedHypotheses.length > 0
+          ? `Rule-out checks verified for ${refutedHypotheses.length} metric-backed hypothesis(es)`
+          : 'Rule-out checks untested (no DB/Redis metrics uploaded)',
+        `Distinguishing evidence missing: ${missingEvidence.join(', ')}`,
       ],
-      citations: dedupeCitations([...telemetryCitations, ...runbookCitations.slice(0, 1)]),
+      citations: dedupeCitations([
+        ...evidenceCitations.slice(0, 3),
+      ]),
     },
     {
       stepOrder: 5,
@@ -254,51 +795,59 @@ function buildAuthTimeoutRefutedAnalysis(
       latencyMs: 41,
       confidence: 0,
       summary:
-        'Do NOT restart auth-db-pool or roll back token-service (unchanged 9 days). Collect VPC Flow Logs, CoreDNS metrics, and IdP JWKS TLS logs first.',
-      details:
-        '1. Inspect CoreDNS & pod egress DNS resolution: `kubectl logs -n kube-system -l k8s-app=kube-dns --tail=100`\n2. Query VPC Flow Logs for rejected SYN/ACK packets to idp-jwks.internal:443\n3. Probe TLS handshake latency directly from token-service pod: `openssl s_client -connect idp-jwks.internal:443`\n4. Upload collected logs to OpsTrace to unlock grounded root-cause verification.',
+        'Do NOT restart services or roll back production blindly. Collect the missing diagnostic logs/metrics listed below first.',
+      details: [
+        'Read-only diagnostic collection only (no production-changing commands emitted):',
+        ...missingEvidence.map((m) => `- Collect and upload \`${m}\``),
+      ].join('\n'),
       findings: [
-        'Safeguard: avoided unnecessary DB pool restart / blind service rollback',
-        'Next action: ingest vpc-flow-logs + idp-jwks-server-logs',
+        'Production-changing mitigations withheld under fail-closed evidence gate',
+        `Required artifacts: ${missingEvidence.join(', ')}`,
       ],
-      citations: runbookCitations,
+      citations: runbookCitations.length > 0 ? runbookCitations : jwksCitations.slice(0, 1),
     },
   ];
 
-  const allCitations = dedupeCitations([
-    ...logCitations,
-    ...runbookCitations,
-    ...telemetryCitations,
-  ]);
-
   const answer = isFollowupMissing
     ? [
-        '### Refuted Hypotheses & Missing Diagnostic Evidence',
+        '### Hypothesis Evaluation & Missing Diagnostic Evidence',
         '',
-        '**Refuted Hypotheses**:',
-        '- **Auth DB Pool Exhaustion**: Refuted (`active_conns=12/50`, `24.0%` utilization, `wait_ms=4`).',
-        '- **Redis Session Cache Failure**: Refuted (`p99_latency_ms=1.8ms`, `0.00%` error rate).',
-        '',
+        ...(refutedHypotheses.length > 0
+          ? [
+              '**Refuted by Uploaded Telemetry**:',
+              ...refutedHypotheses.map((r) => `- **${r.hypothesis}**: ${r.counterEvidence}`),
+              '',
+            ]
+          : []),
+        ...(untestedList.length > 0
+          ? ['**Untested (No Telemetry Uploaded)**:', ...untestedList.map((u) => `- ${u}`), '']
+          : []),
         '**Missing Evidence Needed to Confirm Root Cause**:',
-        '- `vpc-flow-logs` (to rule in/out Security Group, NACL, or ENI packet drops on port `443`)',
-        '- `coredns-metrics` (to rule in/out DNS lookup stalls for `idp-jwks.internal`)',
-        '- `idp-jwks-server-logs` (to confirm upstream TLS worker saturation or certificate/handshake queue delays)',
+        ...missingEvidence.map((m) => `- \`${m}\``),
       ].join('\n')
     : [
-        '### Status: Insufficient Evidence (Initial Hypotheses Refuted)',
+        refutedHypotheses.length > 0
+          ? '### Status: Insufficient Evidence (Telemetry-Refuted Hypotheses)'
+          : '### Status: Insufficient Evidence (Untested Hypotheses & Missing Telemetry)',
         '',
-        '**Refuted Hypotheses**:',
-        '1. **Auth DB Pool Exhaustion (`auth_sessions`) — REFUTED**: Logs and telemetry confirm `active_conns=12/50` (`24.0%` utilization, `4ms` wait, `38` idle connections), well below the runbook `>=85%` threshold.',
-        '2. **Redis Session Cache Bottleneck — REFUTED**: `redis-session-cache` is healthy at `1.8ms` p99 and `0.00%` errors.',
+        ...(refutedHypotheses.length > 0
+          ? [
+              '**Refuted by Uploaded Telemetry**:',
+              ...refutedHypotheses.map((r, i) => `${i + 1}. **${r.hypothesis} — REFUTED**: ${r.counterEvidence}`),
+              '',
+            ]
+          : []),
+        ...(untestedList.length > 0
+          ? [
+              '**Untested Hypotheses (Metrics Not Present in Uploaded Logs)**:',
+              ...untestedList.map((u) => `- ${u}`),
+              '',
+            ]
+          : []),
+        '**Observed Failure Signal**: Logs show `JWKSFetchTimeout` / upstream TLS timeout, but **evidence is insufficient** to confirm root cause until the missing artifacts below are provided:',
+        ...missingEvidence.map((m) => `- \`${m}\``),
         '',
-        '**Observed Failure Signal**: `token-service` is hitting `JWKSFetchTimeout` (TLS handshake timeout to `idp-jwks.internal:443` after `8000ms`), driving a `19.2%` `504` rate. However, **evidence is insufficient** to isolate a VPC/CoreDNS drop vs. upstream `idp-jwks` saturation because `vpc-flow-logs`, `coredns-metrics`, and `idp-jwks-server-logs` are not present in this workspace.',
-        '',
-        '**Safe Next Diagnostic Steps** (do not restart DB or roll back unchanged `v1.9.0`):',
-        '```bash',
-        'kubectl logs -n kube-system -l k8s-app=kube-dns --tail=100',
-        'kubectl exec -it deploy/token-service -n auth-edge -- openssl s_client -connect idp-jwks.internal:443',
-        '```',
-        'Upload the resulting `vpc-flow-logs` and `idp-jwks-server-logs` into this workspace to complete verification.',
+        '*No production-changing mitigation commands were generated while root cause remains unverified.*',
       ].join('\n');
 
   const totalLatencyMs =
@@ -307,22 +856,48 @@ function buildAuthTimeoutRefutedAnalysis(
 
   return finalizeWithFailClosedValidation(
     {
-      sessionTitle: 'SEV-2: token-service 504s — DB/Redis Refuted, Insufficient Evidence on JWKS TLS',
+      sessionTitle:
+        refutedHypotheses.length > 0
+          ? 'SEV-2: Upstream JWKS/TLS Timeout — DB/Redis Refuted, Insufficient Evidence'
+          : 'SEV-2: Upstream JWKS/TLS Timeout — Untested Hypotheses, Insufficient Evidence',
       severity: 'sev2',
       verdict: 'insufficient_evidence',
       answer,
       summary:
-        'Refuted auth-db-pool (24% utilization) and Redis (1.8ms p99) hypotheses. JWKSFetchTimeout to idp-jwks.internal:443 is confirmed, but root cause remains insufficient_evidence until vpc-flow-logs, coredns-metrics, and idp-jwks-server-logs are provided.',
+        refutedHypotheses.length > 0
+          ? `Refuted ${refutedHypotheses.map((r) => r.hypothesis).join(' and ')} from uploaded telemetry. Root cause remains insufficient_evidence until ${missingEvidence.join(', ')} are provided.`
+          : `Observed JWKS/TLS timeout with no DB/Redis metrics uploaded (hypotheses untested). Verdict remains insufficient_evidence until ${missingEvidence.join(', ')} are provided.`,
       totalLatencyMs,
       refutedHypotheses,
       missingEvidence,
-      verificationChecksPassed: 2,
+      verificationChecksPassed: refutedHypotheses.length > 0 ? 2 : 0,
       engineUsed: 'local-engine',
       traceSteps,
-      citations: allCitations,
+      citations: evidenceCitations,
     },
     docs
   );
+}
+
+function isCheckoutPoolEvidence(
+  docs: AnalyzeIncidentRequest['documents'],
+  signals: ReturnType<typeof extractLogSignals>
+): boolean {
+  const combined = docs.map((d) => d.content).join('\n');
+  const hasPgBouncerSaturation =
+    /\bPGPoolExhaustedError\b/i.test(combined) ||
+    /\bquery_wait_timeout\b/i.test(combined) ||
+    (/\bsv_active\b/i.test(combined) && /\bcl_waiting\b/i.test(combined));
+  const hasProxyOrReadinessFailure =
+    signals.keywordsDetected.includes('upstream_reset') ||
+    (signals.httpStatusCounts['502'] ?? 0) > 0 ||
+    /\bHealthCheckTimeout\b/i.test(combined);
+  const hasOrderAuditOrPoolContext =
+    /\border_audit_events\b/i.test(combined) ||
+    (signals.keywordsDetected.includes('pgbouncer') &&
+      signals.keywordsDetected.includes('upstream_reset'));
+
+  return hasOrderAuditOrPoolContext && hasPgBouncerSaturation && hasProxyOrReadinessFailure;
 }
 
 function buildLocalAnalysis(request: AnalyzeIncidentRequest): AnalyzeIncidentResponse {
@@ -330,25 +905,24 @@ function buildLocalAnalysis(request: AnalyzeIncidentRequest): AnalyzeIncidentRes
   const docs = request.documents;
   const queryLower = request.query.toLowerCase();
   const signals = extractLogSignals(docs);
+  const telemetryEval = evaluateTelemetryHypotheses(docs);
 
-  const isAuthRefutationScenario =
-    signals.keywordsDetected.includes('jwks') ||
-    docs.some((d) => d.content.includes('JWKSFetchTimeout') || d.fileName.includes('auth-gateway'));
-
-  if (isAuthRefutationScenario) {
-    return buildAuthTimeoutRefutedAnalysis(request, startedAt);
+  // Content-driven hypothesis analysis whenever JWKS/TLS timeouts are observed in artifacts
+  if (telemetryEval.jwksLines.length > 0) {
+    return buildTelemetryHypothesisAnalysis(request, startedAt, signals, telemetryEval);
   }
 
-  const isCheckoutPoolScenario =
-    docs.some((d) => d.content.includes('order_audit_events')) ||
-    (signals.keywordsDetected.includes('pgbouncer') &&
-      signals.keywordsDetected.includes('upstream_reset'));
+  const isCheckoutPoolScenario = isCheckoutPoolEvidence(docs, signals);
 
   const forensicMatch: ForensicMatch | null = !isCheckoutPoolScenario
     ? matchForensicProfile(request, signals)
     : null;
 
-  // Stage 1: Log Parsing — target raw service error/timeout log excerpts
+  const hasSpecificCausalMatch =
+    isCheckoutPoolScenario ||
+    (forensicMatch !== null && forensicMatch.evidenceSufficiency === 'causal');
+
+  // Stage 1: Log Parsing
   const t1Start = performance.now();
   const logQuery = isCheckoutPoolScenario
     ? `${request.query} ERROR PGPoolExhaustedError 502 upstream_reset query_wait_timeout`
@@ -369,9 +943,8 @@ function buildLocalAnalysis(request: AnalyzeIncidentRequest): AnalyzeIncidentRes
   const count502 = signals.httpStatusCounts['502'] ?? 0;
   const count503 = signals.httpStatusCounts['503'] ?? 0;
   const peakLatency = signals.latencyPeaksMs[0] ?? 0;
-  const hasErrors = signals.errorLines.length > 0;
 
-  // Stage 2: Runbook Retrieval — target matching remediation/triage runbook excerpts
+  // Stage 2: Runbook Retrieval
   const t2Start = performance.now();
   const runbookQuery = isCheckoutPoolScenario
     ? `${request.query} mitigation rollback default_pool_size triage`
@@ -386,10 +959,12 @@ function buildLocalAnalysis(request: AnalyzeIncidentRequest): AnalyzeIncidentRes
   const fallbackRunbookCitations =
     runbookCitations.length > 0
       ? runbookCitations
-      : retrieveRelevantCitations(runbookQuery, docs, {
-          ensureDocumentDiversity: true,
-          limit: 2,
-        });
+      : hasSpecificCausalMatch
+        ? retrieveRelevantCitations(runbookQuery, docs, {
+            ensureDocumentDiversity: true,
+            limit: 2,
+          })
+        : [];
   const t2Ms = Math.max(31, Math.round(performance.now() - t2Start + 46));
 
   // Stage 3: Root Cause Hypothesis
@@ -427,13 +1002,28 @@ function buildLocalAnalysis(request: AnalyzeIncidentRequest): AnalyzeIncidentRes
           ? 'sev2'
           : 'sev3';
 
+  const unmatchedMissingEvidence: string[] = [];
+  if (!hasSpecificCausalMatch) {
+    if (forensicMatch?.evidenceSufficiency === 'symptom_only') {
+      unmatchedMissingEvidence.push(...forensicMatch.missingEvidence);
+    } else if (docs.length === 0) {
+      unmatchedMissingEvidence.push('Service logs, telemetry, or runbook artifacts');
+    } else {
+      const combinedText = docs.map((d) => d.content).join('\n');
+      if (/nginx|upstream|econnreset/i.test(combinedText)) {
+        unmatchedMissingEvidence.push('Upstream application logs from the target backend');
+      }
+      unmatchedMissingEvidence.push(
+        'Telemetry metrics or runbook rules confirming a specific causal failure mode'
+      );
+    }
+  }
+
   const hypothesisSummary = isCheckoutPoolScenario
     ? 'Unindexed query in checkout-api v2.18.4 (PR #4821) saturated PgBouncer transaction pool (20/20 active, 148 waiting), stalling /readyz probes and triggering Envoy 502 UC resets.'
     : forensicMatch
       ? forensicMatch.hypothesisSummary
-      : hasErrors
-        ? `Detected ${signals.errorLines.length} error events across ${docs.length} workspace documents (${signals.keywordsDetected.slice(0, 4).join(', ') || 'service exceptions'}).`
-        : `Analyzed ${signals.totalLines} lines across ${docs.length} uploaded knowledge artifacts; no critical 5xx signature detected.`;
+      : `Insufficient evidence: observed ${signals.errorLines.length} error line(s) across ${docs.length} artifact(s), but no causal forensic rule or corroborating upstream/runbook telemetry matched.`;
 
   const hypothesisCitations = dedupeCitations([
     ...logCitations.slice(0, 1),
@@ -444,20 +1034,24 @@ function buildLocalAnalysis(request: AnalyzeIncidentRequest): AnalyzeIncidentRes
 
   // Stage 4: Verification Check
   const t4Start = performance.now();
-  const verificationCitations = retrieveRelevantCitations(
-    `payment-gateway health OK envoy_p99_latency_ms pgbouncer_cl_waiting v2.18.4`,
-    docs,
-    { ensureDocumentDiversity: true, limit: 3 }
-  );
+  const verificationCitations = isCheckoutPoolScenario
+    ? retrieveRelevantCitations(
+        `payment-gateway health OK envoy_p99_latency_ms pgbouncer_cl_waiting v2.18.4`,
+        docs,
+        { ensureDocumentDiversity: true, limit: 3 }
+      )
+    : logCitations;
   const t4Ms = Math.max(29, Math.round(performance.now() - t4Start + 51));
 
   // Stage 5: Actionable Mitigation Plan
   const t5Start = performance.now();
-  const mitigationCitations = retrieveRelevantCitations(
-    `Actionable Mitigation Plan argo rollouts undo default_pool_size statement_timeout CONCURRENTLY`,
-    docs,
-    { categoryFilter: ['runbook', 'postmortem'], ensureDocumentDiversity: true, limit: 2 }
-  );
+  const mitigationCitations = hasSpecificCausalMatch
+    ? retrieveRelevantCitations(
+        `Actionable Mitigation Plan argo rollouts undo default_pool_size statement_timeout CONCURRENTLY`,
+        docs,
+        { categoryFilter: ['runbook', 'postmortem'], ensureDocumentDiversity: true, limit: 2 }
+      )
+    : [];
   const finalMitigationCitations =
     mitigationCitations.length > 0 ? mitigationCitations : fallbackRunbookCitations;
   const t5Ms = Math.max(27, Math.round(performance.now() - t5Start + 44));
@@ -497,7 +1091,7 @@ function buildLocalAnalysis(request: AnalyzeIncidentRequest): AnalyzeIncidentRes
                 .join(', ')
             : 'none detected'
         }`,
-        `Key diagnostic tokens: ${signals.keywordsDetected.join(', ') || 'general telemetry'}`,
+        `Key diagnostic tokens: ${signals.keywordsDetected.join(', ') || 'none matched'}`,
         ...(signals.deployMarkers.length > 0
           ? [`Release/PR markers: ${signals.deployMarkers.join(', ')}`]
           : []),
@@ -508,38 +1102,40 @@ function buildLocalAnalysis(request: AnalyzeIncidentRequest): AnalyzeIncidentRes
       stepOrder: 2,
       stage: STAGE_ORDER[1].stage,
       title: STAGE_ORDER[1].title,
-      status: 'completed',
+      status: hasSpecificCausalMatch ? 'completed' : 'insufficient_evidence',
       latencyMs: t2Ms,
       confidence: 0,
       summary: isCheckoutPoolScenario
         ? `Retrieved ${fallbackRunbookCitations.length} high-relevance runbook sections matching Envoy 502 & PgBouncer triage signatures.`
-        : forensicMatch
+        : hasSpecificCausalMatch && forensicMatch
           ? `Correlated ${fallbackRunbookCitations.length} remediation excerpt(s) for ${forensicMatch.domain}.`
-          : `Retrieved ${fallbackRunbookCitations.length} relevant excerpt(s) across uploaded workspace artifacts.`,
+          : forensicMatch?.evidenceSufficiency === 'symptom_only'
+            ? `Symptom pattern recognized (${forensicMatch.domain}), but causal telemetry or runbook proof is missing.`
+            : 'No matching runbook or causal forensic signature found for the uploaded error pattern.',
       details:
-        fallbackRunbookCitations.length > 0
+        hasSpecificCausalMatch && fallbackRunbookCitations.length > 0
           ? fallbackRunbookCitations
               .map((c) => `${c.fileName} (L${c.startLine}-${c.endLine}) — ${c.reason}`)
               .join('\n')
-          : 'No dedicated runbook file matched; defaulted to general workspace excerpts.',
-      findings: [
-        `Matched ${fallbackRunbookCitations.length} reference segment(s)`,
-        ...(isCheckoutPoolScenario
-          ? [
-              'Runbook Section 2 confirms Envoy UC/URX + >=15s duration points to upstream readiness/pool stalls',
-              'Runbook Section 4 prescribes ArgoCD rollback to v2.18.3 and PgBouncer pool expansion',
-            ]
-          : forensicMatch
-            ? [`Forensic domain matched: ${forensicMatch.domain}`]
-            : ['Indexed uploaded markdown/text documentation for triage steps']),
-      ],
+          : 'No causal runbook or corroborating telemetry matched; cannot verify root cause without missing context.',
+      findings: isCheckoutPoolScenario
+        ? [
+            `Matched ${fallbackRunbookCitations.length} reference segment(s)`,
+            'Runbook Section 2 confirms Envoy UC/URX + >=15s duration points to upstream readiness/pool stalls',
+            'Runbook Section 4 prescribes ArgoCD rollback to v2.18.3 and PgBouncer pool expansion',
+          ]
+        : hasSpecificCausalMatch && forensicMatch
+          ? [`Forensic domain matched: ${forensicMatch.domain}`]
+          : forensicMatch?.evidenceSufficiency === 'symptom_only'
+            ? [`Symptom domain recognized (${forensicMatch.domain}); causal corroboration missing`]
+            : ['No matching runbook or causal forensic rule matched'],
       citations: fallbackRunbookCitations,
     },
     {
       stepOrder: 3,
       stage: STAGE_ORDER[2].stage,
       title: STAGE_ORDER[2].title,
-      status: 'completed',
+      status: hasSpecificCausalMatch ? 'completed' : 'insufficient_evidence',
       latencyMs: t3Ms,
       confidence: 0,
       summary: hypothesisSummary,
@@ -547,7 +1143,7 @@ function buildLocalAnalysis(request: AnalyzeIncidentRequest): AnalyzeIncidentRes
         ? 'Causal chain: v2.18.4 promoted to 100% at 05:50:02Z -> PR #4821 executes unindexed seq scan on order_audit_events (18.4M rows, ~4.38s/query) -> PgBouncer checkout_primary saturates (20/20 sv_active, 148 cl_waiting) -> /readyz exceeds 3000ms -> kubelet marks pods Unhealthy (503) -> Envoy returns 502 UC/URX at 15s.'
         : forensicMatch
           ? forensicMatch.causalChainDetails
-          : 'Synthesized correlation across parsed error timestamps, latency spikes, and retrieved operational docs.',
+          : 'Halted without guessing: log lines alone do not match a verified causal fault without upstream/runtime context.',
       findings: isCheckoutPoolScenario
         ? [
             'Primary trigger: PR #4821 unindexed query in checkout-api v2.18.4',
@@ -557,8 +1153,8 @@ function buildLocalAnalysis(request: AnalyzeIncidentRequest): AnalyzeIncidentRes
         : forensicMatch
           ? forensicMatch.hypothesisFindings
           : [
-              `Observed ${signals.errorLines.length} error lines in primary logs`,
-              `Top latency sample: ${peakLatency ? `${peakLatency}ms` : 'N/A'}`,
+              `Observed ${signals.errorLines.length} error line(s) in uploaded logs`,
+              'Missing causal rule / upstream corroboration',
             ],
       citations: hypothesisCitations,
     },
@@ -566,19 +1162,19 @@ function buildLocalAnalysis(request: AnalyzeIncidentRequest): AnalyzeIncidentRes
       stepOrder: 4,
       stage: STAGE_ORDER[3].stage,
       title: STAGE_ORDER[3].title,
-      status: 'completed',
+      status: hasSpecificCausalMatch ? 'completed' : 'insufficient_evidence',
       latencyMs: t4Ms,
       confidence: 0,
       summary: isCheckoutPoolScenario
         ? 'Verified external payment-gateway is healthy (64ms p95, 0.02% errors), ruling out Stripe/Adyen outage and isolating the bottleneck to PgBouncer.'
         : forensicMatch
           ? forensicMatch.verificationSummary
-          : 'Cross-checked error distribution against workspace telemetry and deployment timeline.',
+          : `Insufficient evidence: missing ${unmatchedMissingEvidence.join(', ')}.`,
       details: isCheckoutPoolScenario
         ? 'Two independent checks confirm the hypothesis:\n1) payment-gateway logs at 05:52:15Z show p95=64ms and 0.02% error rate (well inside SLA).\n2) telemetry-snapshot.json confirms seq_scan_rows=18,400,000 on order_audit_events introduced in v2.18.4.'
         : forensicMatch
           ? forensicMatch.verificationDetails
-          : 'Cross-referenced timestamps and keyword overlap across all uploaded workspace documents.',
+          : `Verification blocked fail-closed until missing artifacts are supplied: ${unmatchedMissingEvidence.join(', ')}`,
       findings: isCheckoutPoolScenario
         ? [
             'Rule-out check PASSED: payment-gateway healthy (64ms p95, 0.02% err)',
@@ -587,26 +1183,26 @@ function buildLocalAnalysis(request: AnalyzeIncidentRequest): AnalyzeIncidentRes
           ]
         : forensicMatch
           ? forensicMatch.verificationFindings
-          : [`Verified against ${docs.length} workspace files (${signals.totalLines} total lines)`],
+          : [`Missing artifacts: ${unmatchedMissingEvidence.join(', ')}`],
       citations: verificationCitations,
     },
     {
       stepOrder: 5,
       stage: STAGE_ORDER[4].stage,
       title: STAGE_ORDER[4].title,
-      status: 'completed',
+      status: hasSpecificCausalMatch ? 'completed' : 'insufficient_evidence',
       latencyMs: t5Ms,
       confidence: 0,
       summary: isCheckoutPoolScenario
         ? 'Roll back checkout-api to v2.18.3 immediately, bump PgBouncer default_pool_size 20->40, and enforce 1500ms statement_timeout.'
         : forensicMatch
           ? forensicMatch.mitigationSummary
-          : 'Prioritized containment steps based on parsed errors and retrieved runbook procedures.',
+          : 'Refused to suggest production-changing mitigations without verified causal evidence.',
       details: isCheckoutPoolScenario
         ? '1. Immediate rollback: `kubectl argo rollouts undo checkout-api -n prod-checkout` (restores v2.18.3)\n2. Pool relief: increase PgBouncer `default_pool_size` from 20 to 40 & set `statement_timeout = 1500ms`\n3. Verify recovery: confirm `cl_waiting == 0`, 502 rate < 0.2%, p99 < 220ms\n4. Permanent fix: create composite index CONCURRENTLY on `order_audit_events(merchant_id, created_at DESC)`.'
         : forensicMatch
           ? forensicMatch.mitigationDetails
-          : '1. Inspect top error stack traces in the cited log excerpts.\n2. Roll back the most recent deployment if errors correlate with rollout timing.\n3. Verify downstream health checks and error rates stabilize below SLA thresholds.',
+          : `Read-only diagnostic collection required first:\n${unmatchedMissingEvidence.map((m) => `- Upload ${m}`).join('\n')}`,
       findings: isCheckoutPoolScenario
         ? [
             'ETA to recovery: ~2 minutes via ArgoCD rollback to v2.18.3',
@@ -614,7 +1210,7 @@ function buildLocalAnalysis(request: AnalyzeIncidentRequest): AnalyzeIncidentRes
           ]
         : forensicMatch
           ? forensicMatch.mitigationFindings
-          : ['Ready for on-call execution with cited document evidence'],
+          : ['No production-changing mitigation commands emitted under insufficient_evidence'],
       citations: finalMitigationCitations,
     },
   ];
@@ -685,16 +1281,17 @@ function buildLocalAnalysis(request: AnalyzeIncidentRequest): AnalyzeIncidentRes
   } else if (forensicMatch) {
     answer = forensicMatch.answerMarkdown;
   } else {
-    answer = [
-      `### Incident Analysis (${request.workspaceName})`,
-      '',
-      `Analyzed **${docs.length} knowledge artifacts** (${signals.totalLines} total lines${signals.structuredRecordsParsed > 0 ? `, ${signals.structuredRecordsParsed} structured JSON records` : ''}) for: *"${request.query}"*.`,
-      '',
-      `- **Error & Warning Telemetry**: Found **${signals.errorLines.length}** error lines and **${signals.warnLines.length}** warnings${peakLatency ? ` (peak latency observed: ${peakLatency}ms)` : ''}.`,
-      `- **Key Signals**: ${signals.keywordsDetected.length > 0 ? signals.keywordsDetected.join(', ') : 'See cited source excerpts for full context.'}`,
-      '- **Next Steps**: Review the 5-stage Reasoning Trace on the right and inspect the cited excerpts drawer to verify each line-level finding.',
-    ].join('\n');
+    answer = formatInsufficientFallbackAnswer(
+      unmatchedMissingEvidence,
+      0,
+      [],
+      `Analyzed **${docs.length} artifact(s)** (${signals.totalLines} lines, ${signals.errorLines.length} error line(s)), but no causal forensic signature or corroborating runbook/upstream telemetry matched.`
+    );
   }
+
+  const causalPatterns = isCheckoutPoolScenario
+    ? CHECKOUT_CAUSAL_PATTERNS
+    : forensicMatch?.matchedPatterns;
 
   return finalizeWithFailClosedValidation(
     {
@@ -702,20 +1299,21 @@ function buildLocalAnalysis(request: AnalyzeIncidentRequest): AnalyzeIncidentRes
         ? 'SEV-1: checkout-api v2.18.4 PgBouncer Exhaustion & Envoy 502s'
         : forensicMatch
           ? forensicMatch.sessionTitle
-          : `Incident Investigation: ${request.query.slice(0, 56)}${request.query.length > 56 ? '...' : ''}`,
+          : `Insufficient Evidence: ${request.query.slice(0, 56)}${request.query.length > 56 ? '...' : ''}`,
       severity,
-      verdict: docs.length === 0 ? 'insufficient_evidence' : 'grounded',
+      verdict: hasSpecificCausalMatch ? 'grounded' : 'insufficient_evidence',
       answer,
       summary: hypothesisSummary,
       totalLatencyMs,
       refutedHypotheses: isCheckoutPoolScenario ? [] : refutedHypotheses,
-      missingEvidence: docs.length === 0 ? ['Service logs, runbooks, or telemetry artifacts'] : [],
-      verificationChecksPassed: isCheckoutPoolScenario ? 2 : forensicMatch || hasErrors ? 1 : 0,
+      missingEvidence: unmatchedMissingEvidence,
+      verificationChecksPassed: isCheckoutPoolScenario ? 2 : hasSpecificCausalMatch ? 1 : 0,
       engineUsed: 'local-engine',
       traceSteps,
       citations: allCitations,
     },
-    docs
+    docs,
+    { causalPatterns }
   );
 }
 
@@ -725,6 +1323,7 @@ interface LlmAnalysisDraft {
   verdict?: AnalysisVerdict;
   answer?: string;
   summary?: string;
+  missingEvidence?: string[];
   steps?: Array<{
     stage: TraceStage;
     summary: string;
@@ -744,40 +1343,91 @@ function mergeLlmAnalysis(
     return null;
   }
 
+  // Enforce the exact same refusal-first gate on LLM output:
+  // If local causal verification did not ground a cause, or the LLM itself reported insufficient_evidence,
+  // clamp verdict to insufficient_evidence and suppress any LLM-generated production mitigation commands.
+  const canAttemptGrounded = localBaseline.verdict === 'grounded';
+  const requestedVerdict: AnalysisVerdict =
+    !canAttemptGrounded || parsed.verdict === 'insufficient_evidence'
+      ? 'insufficient_evidence'
+      : 'grounded';
+
+  const mergedMissing = Array.from(
+    new Set([
+      ...localBaseline.missingEvidence,
+      ...(Array.isArray(parsed.missingEvidence) ? parsed.missingEvidence : []),
+    ])
+  );
+  if (requestedVerdict === 'insufficient_evidence' && mergedMissing.length === 0) {
+    mergedMissing.push('Verified causal telemetry, upstream logs, or runbook rules');
+  }
+
   const perStepLatency = Math.max(45, Math.round(totalElapsed / 5));
   const mergedSteps: RawTraceStep[] = STAGE_ORDER.map((meta, index) => {
     const aiStep = parsed.steps?.find((s) => s.stage === meta.stage) ?? parsed.steps?.[index];
     const baselineStep = localBaseline.traceSteps[index];
+
+    const isMitigationSuppressed =
+      requestedVerdict === 'insufficient_evidence' && meta.stage === 'ACTIONABLE_MITIGATION';
+    const stepStatus =
+      requestedVerdict === 'insufficient_evidence' &&
+      (meta.stage === 'ROOT_CAUSE_HYPOTHESIS' ||
+        meta.stage === 'VERIFICATION_CHECK' ||
+        meta.stage === 'ACTIONABLE_MITIGATION')
+        ? 'insufficient_evidence'
+        : baselineStep.status;
+
     return {
       stepOrder: index + 1,
       stage: meta.stage,
       title: meta.title,
-      status: baselineStep.status,
+      status: stepStatus,
       latencyMs: perStepLatency + index * 11,
       confidence: 0,
-      summary: aiStep?.summary || baselineStep.summary,
-      details: aiStep?.details || baselineStep.details,
+      summary: isMitigationSuppressed
+        ? baselineStep.summary
+        : aiStep?.summary || baselineStep.summary,
+      details: isMitigationSuppressed
+        ? baselineStep.details
+        : aiStep?.details || baselineStep.details,
       findings: aiStep?.findings?.length ? aiStep.findings : baselineStep.findings,
       citations: baselineStep.citations,
     };
   });
 
+  const gatedAnswer =
+    requestedVerdict === 'insufficient_evidence'
+      ? formatInsufficientFallbackAnswer(
+          mergedMissing,
+          0,
+          [],
+          parsed.summary ||
+            localBaseline.summary ||
+            'Evidence is insufficient to verify a causal root cause. Production mitigation commands were suppressed.'
+        )
+      : parsed.answer;
+
+  const localMatch = matchForensicProfile(request, extractLogSignals(request.documents));
+  const isCheckout = isCheckoutPoolEvidence(request.documents, extractLogSignals(request.documents));
+  const causalPatterns = isCheckout ? CHECKOUT_CAUSAL_PATTERNS : localMatch?.matchedPatterns;
+
   return finalizeWithFailClosedValidation(
     {
       sessionTitle: parsed.sessionTitle || localBaseline.sessionTitle,
       severity: parsed.severity || localBaseline.severity,
-      verdict: parsed.verdict || localBaseline.verdict,
-      answer: parsed.answer,
+      verdict: requestedVerdict,
+      answer: gatedAnswer,
       summary: parsed.summary || localBaseline.summary,
       totalLatencyMs: totalElapsed,
       refutedHypotheses: localBaseline.refutedHypotheses,
-      missingEvidence: localBaseline.missingEvidence,
-      verificationChecksPassed: localBaseline.verdict === 'grounded' ? 2 : 1,
+      missingEvidence: mergedMissing,
+      verificationChecksPassed: requestedVerdict === 'grounded' ? 2 : 0,
       engineUsed,
       traceSteps: mergedSteps,
       citations: localBaseline.citations,
     },
-    request.documents
+    request.documents,
+    { causalPatterns }
   );
 }
 
@@ -797,6 +1447,7 @@ async function tryOpenAiAnalysis(
   const systemPrompt = [
     'You are OpsTrace, an SRE AI Incident & Knowledge Copilot.',
     'Analyze the incident query using ONLY the provided workspace excerpts.',
+    'If evidence is insufficient to prove a causal root cause, set verdict to "insufficient_evidence", list missingEvidence, and do NOT suggest production-changing mitigation commands.',
     'Return valid JSON matching this exact shape:',
     '{',
     '  "sessionTitle": string,',
@@ -804,6 +1455,7 @@ async function tryOpenAiAnalysis(
     '  "verdict": "grounded" | "refuted_alternative" | "insufficient_evidence",',
     '  "answer": string (concise markdown),',
     '  "summary": string (1-2 sentences),',
+    '  "missingEvidence": string[],',
     '  "steps": [',
     '    { "stage": "LOG_PARSING"|"RUNBOOK_RETRIEVAL"|"ROOT_CAUSE_HYPOTHESIS"|"VERIFICATION_CHECK"|"ACTIONABLE_MITIGATION", "summary": string, "details": string, "findings": string[] }',
     '  ]',
@@ -867,8 +1519,9 @@ async function tryBedrockAnalysis(
 
   const prompt = [
     'You are OpsTrace, an SRE AI Incident & Knowledge Copilot.',
-    'Analyze the incident query using ONLY the provided workspace excerpts and return valid JSON:',
-    '{ "sessionTitle": string, "severity": "sev1"|"sev2"|"sev3", "verdict": "grounded"|"refuted_alternative"|"insufficient_evidence", "answer": string, "summary": string, "steps": [{ "stage": "LOG_PARSING"|"RUNBOOK_RETRIEVAL"|"ROOT_CAUSE_HYPOTHESIS"|"VERIFICATION_CHECK"|"ACTIONABLE_MITIGATION", "summary": string, "details": string, "findings": string[] }] }',
+    'Analyze the incident query using ONLY the provided workspace excerpts. If evidence is insufficient, set verdict to "insufficient_evidence", list missingEvidence, and emit NO production-changing mitigation commands.',
+    'Return valid JSON:',
+    '{ "sessionTitle": string, "severity": "sev1"|"sev2"|"sev3", "verdict": "grounded"|"refuted_alternative"|"insufficient_evidence", "answer": string, "summary": string, "missingEvidence": string[], "steps": [{ "stage": "LOG_PARSING"|"RUNBOOK_RETRIEVAL"|"ROOT_CAUSE_HYPOTHESIS"|"VERIFICATION_CHECK"|"ACTIONABLE_MITIGATION", "summary": string, "details": string, "findings": string[] }] }',
     '',
     `Workspace: ${request.workspaceName}`,
     `Query: ${request.query}`,

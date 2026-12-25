@@ -60,9 +60,12 @@ export function buildPostMortemMarkdown(
 
   const controlVerification = options?.controlVerification;
   if (controlVerification) {
+    const isSimulatedCheckoutBaseline =
+      controlVerification.isSimulatedBaseline || controlVerification.scenarioKey === 'checkout-502';
+    const simTag = isSimulatedCheckoutBaseline ? ' *(Simulated demo data)*' : '';
     lines.push(
-      '## 1b. Baseline Control Verification (Verify-Before-Promote)',
-      `**Verdict**: \`${controlVerification.verdict}\``,
+      `## 1b. Baseline Control Verification (Verify-Before-Promote)${simTag}`,
+      `**Verdict**: \`${controlVerification.verdict}\`${simTag}`,
       '',
       controlVerification.summary,
       '',

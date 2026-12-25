@@ -72,32 +72,43 @@ When logs, runbooks, and telemetry corroborate each other, OpsTrace surfaces the
     5xx rate     | 18.4%    | 0.14%            | < 0.2%  | PASS
     p99 latency  | 15004ms  | 44ms             | ~42ms   | PASS
 
-  ✓ Verdict: PASS — Safe to Promote
+  ✓ Verdict: PASS — Safe to Promote (Simulated demo data)
 ```
 
 ---
 
-## Unseen Real-World Logs
+## Hand-Written Synthetic Logs
 
-We stress-tested 5 messy, unauthored production logs (`scripts/unseen-logs-eval.ts`) directly through `analyzeIncident` + `enforceGroundedOutput` + `runControlVerification` with zero bypasses:
+We tested 5 hand-written synthetic logs (`scripts/synthetic-logs-eval.ts`) directly through `analyzeIncident` + `enforceGroundedOutput` + `runControlVerification` with zero bypasses:
 
-| Log Case | Citations Verified | Confidence (Verdict) | Control Check | Observed Behavior & Honest Limits |
+| Synthetic Log Case | Citations Verified | Verdict & Confidence | Control Check | Observed Behavior |
 | --- | --- | --- | --- | --- |
-| **Kubernetes `CrashLoopBackOff` / `OOMKilled`** | `5/5` (100%) | `58%` (`grounded`) | `HOLD — Verify Manually` | Extracted `catalog-sync-6b9d8f4c7-x9m2k (saturated) -> memory-cgroup (saturated)`; capped at `58%` without pod YAML limits or runbook |
-| **PostgreSQL `deadlock detected` / `too many clients`** | `5/5` (100%) | `58%` (`grounded`) | `HOLD — Verify Manually` | Extracted `postgres-db (degraded)` from truncated trace; single-source cap (`58%`) and `HOLD` without deploy changelog |
-| **Nginx `upstream prematurely closed connection`** | `3/3` (100%) | `46%` (`grounded`) | `HOLD — Verify Manually` | Extracted `nginx-ingress (degraded)` (fixed false-healthy bug); no dedicated Nginx rule yet so fell back to generic keyword summary |
-| **Node.js `UnhandledPromiseRejection` / `ECONNRESET`** | `6/6` (100%) | `58%` (`grounded`) | `HOLD — Verify Manually` | **Limit exposed:** JSON `"svc"` key wasn't matched as service name (`webhook-relay-stderr` filename fallback); fell back to generic summary without downstream logs |
-| **AWS Lambda `Task timed out after 30.00 seconds`** | `5/5` (100%) | `58%` (`grounded`) | `HOLD — Verify Manually` | Matched Lambda timeout (`30000ms`) + extracted `aws-lambda (degraded)`; stays on `HOLD` because VPC Flow Logs are missing |
+| **Kubernetes `CrashLoopBackOff` / `OOMKilled`** | `5/5` | `grounded` (`58%`) | `HOLD — Verify Manually` | Termination mechanism matched (`OOMKilled` / exit 137): extracted `catalog-sync-6b9d8f4c7-x9m2k (saturated) -> memory-cgroup (saturated)`; explicitly notes Pod YAML limits & heap cause are unverified |
+| **PostgreSQL `deadlock detected` / `too many clients`** | `5/5` | `insufficient_evidence` (`19%`) | `BLOCKED — Missing Evidence` | Extracted `postgres-db (degraded)`; treated lock/slot errors as **symptom observed only** without blocking SQL or `pg_stat_activity` telemetry |
+| **Nginx `upstream prematurely closed connection`** | `3/3` | `insufficient_evidence` (`15%`) | `BLOCKED — Missing Evidence` | Extracted `nginx-ingress (degraded)`; refused without guessing because no matching causal forensic rule exists |
+| **Node.js `UnhandledPromiseRejection` / `ECONNRESET`** | `6/6` | `insufficient_evidence` (`27%`) | `BLOCKED — Missing Evidence` | Refused without guessing (no matching causal forensic rule); JSON `"svc"` key fell back to filename (`webhook-relay-stderr`) |
+| **AWS Lambda `Task timed out after 30.00 seconds`** | `5/5` | `insufficient_evidence` (`19%`) | `BLOCKED — Missing Evidence` | Extracted `aws-lambda (degraded)`; treated bare timeout + `REPORT` as **symptom observed only** (VPC NAT & handler blocking cause missing) |
 
-*Reproduce anytime via `npx vitest run src/lib/__tests__/unseenLogs.test.ts`.*
+*Reproduce via `npx vitest run src/lib/__tests__/syntheticLogs.test.ts`.*
 
 ---
 
-## What Changed After Judge Feedback
+## Recent Changes
 
-- **Refusal-first product framing:** Centered the product on refusing to guess when outage evidence is missing (`BLOCKED — Missing Evidence`) and stripping unverified citations fail-closed.
-- **Unseen messy log stress-testing:** Added 5 noisy real-world logs outside the authored demos, fixed a real `nginx-ingress (healthy)` status bug exposed by the test, and documented remaining parser fallbacks openly.
-- **Human-in-the-loop boundary (`valid citation ≠ causal correctness`):** Verified line citations only prove a log event happened—not that it caused the outage—so operators stay in control via `Run Baseline Check` (`HOLD` / `BLOCKED` / `Safe to Promote`).
+- **Strict grounded verdict & LLM gate:** Unmatched logs (such as the synthetic Nginx and Node fixtures) and unsupported LLM responses now force `insufficient_evidence`, list missing artifacts, and emit zero production-changing mitigation commands.
+- **Symptom-observed vs. root-cause-supported separation:** Bare Lambda `Task timed out` + `REPORT` metrics (without handler errors or VPC Flow Logs) and truncated Postgres deadlock/client-slot errors (without blocking SQL or pool telemetry) now halt as `insufficient_evidence`, and unrelated logs mentioning `order_audit_events` no longer trigger the checkout diagnosis.
+- **Simulated baseline labeling:** Fixed checkout baseline targets (`0`, `< 0.2%`, `~42ms`), sparkline telemetry, and `PASS — Safe to Promote` are explicitly labeled as `Simulated demo data` in both the UI and exported COE Markdown.
+- **Telemetry-computed hypothesis evaluation:** Removed the `"JWKSFetchTimeout"` / `"auth-gateway"` shortcut so DB and Redis refutations are calculated strictly from parsed uploaded telemetry (or marked untested when absent).
+- **Synthetic test labeling & limits:** Renamed the 5 fixtures to hand-written synthetic logs and documented remaining parser and causal-verification limits below.
+
+---
+
+## Known Limits
+
+- **Deterministic regex/threshold rules offline:** In local/zero-key mode, root-cause synthesis relies on explicit forensic patterns (`src/lib/engine/forensics.ts`) and numeric thresholds rather than general semantic inference.
+- **Hand-written synthetic fixtures today:** Current multi-log stress cases are hand-written synthetic logs; external public incident captures with source URLs and ground-truth labels still need to be added.
+- **Partial structured log key extraction:** `buildDependencyChain` extracts `pod=`, `in pod`, `service=`, and `function=` tokens cleanly, but non-standard JSON keys like `"svc"` still fall back to the file name stem.
+- **`valid citation ≠ causal correctness`:** Verified `line_id` and `snippetHash` digests prove that a log line exists in an uploaded artifact, not that it caused the outage—`Run Baseline Check` keeps humans as the approval boundary.
 
 ---
 
@@ -116,7 +127,7 @@ Open [http://localhost:3000](http://localhost:3000) and click **`Auth 504 Refusa
 ```bash
 npm run typecheck   # Strict TypeScript check (noImplicitAny, strictNullChecks)
 npm run lint        # ESLint verification
-npm test            # All Vitest unit, unseen-log, guardrail, and eval tests
+npm test            # All Vitest unit, synthetic-log, guardrail, and eval tests
 npm run eval        # 4-scenario Golden Eval Harness (precision & refusal recall)
 npm run build       # Production Next.js App Router SSR build
 ```
@@ -175,7 +186,7 @@ Beyond v1, scaling **OpsTrace Sentinel** for multi-team production fleets center
 2. **Dynamic Baseline Queries:** Replace static SLO fixtures in `runControlVerification` with live Prometheus PromQL / CloudWatch Metric Math canary-vs-control comparisons.
 3. **Real Service Dependency Graph:** Hydrate `buildDependencyChain` from OpenTelemetry / AWS X-Ray distributed traces and Kubernetes manifests rather than log regex extraction alone.
 4. **Execution-Boundary Guardrails:** Expand `enforceGroundedOutput` (`src/lib/incident/guardrail.ts`) with Cognito group RBAC, audit logs, and human approval gates before mutating actions.
-5. **Continuous Golden Eval + Stress Harness:** Gate releases in CI using `npm run eval` and `unseenLogs.test.ts` to track citation precision, refusal recall, and parser blind spots.
+5. **Continuous Golden Eval + Synthetic Stress Harness:** Gate releases in CI using `npm run eval` and `syntheticLogs.test.ts` to track citation precision, refusal recall, and parser blind spots.
 
 ---
 

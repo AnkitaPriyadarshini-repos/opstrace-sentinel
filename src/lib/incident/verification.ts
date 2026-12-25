@@ -34,6 +34,7 @@ export interface ControlVerificationResult {
   scenarioKey: DemoScenarioId | 'custom';
   verdict: ControlVerificationVerdict;
   summary: string;
+  isSimulatedBaseline?: boolean;
   checks: ControlCheckItem[];
 }
 
@@ -206,8 +207,9 @@ export function runControlVerification(
     return {
       scenarioKey: 'checkout-502',
       verdict: 'PASS — Safe to Promote',
+      isSimulatedBaseline: true,
       summary:
-        'Post-rollback control metrics meet every healthy baseline threshold with zero waiting pool clients.',
+        'Simulated demo data: post-rollback control metrics meet every healthy baseline threshold with zero waiting pool clients.',
       checks: [
         {
           metric: 'cl_waiting',
