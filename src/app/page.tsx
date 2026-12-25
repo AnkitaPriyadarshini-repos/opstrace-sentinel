@@ -57,7 +57,7 @@ const STREAM_DELAYS_MS = [280, 320, 360, 300, 340] as const;
 
 function DashboardSkeleton() {
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-black text-[#f4f4f5]">
+    <div className="flex h-dvh w-full overflow-hidden overflow-x-hidden bg-black text-[#f4f4f5]">
       <div className="hidden xl:flex h-full w-60 shrink-0 flex-col border-r border-white/[0.06] bg-[#0d0d0f] p-4 space-y-4">
         <div className="h-6 w-28 animate-pulse rounded bg-[#111113]" />
         <div className="h-9 w-full animate-pulse rounded bg-[#111113]" />
@@ -187,7 +187,11 @@ function OpsTraceDashboardInner() {
   }, [isAnalyzing]);
 
   const hydrateWorkspaceData = useCallback(
-    async (targetMode: ExecutionMode, preferredWorkspaceId?: string) => {
+    async (
+      targetMode: ExecutionMode,
+      preferredWorkspaceId?: string,
+      preserveWelcome = false
+    ) => {
       const svc = getBackendService(targetMode);
       const currentUser = await svc.getCurrentUser();
       setUser(currentUser);
@@ -220,8 +224,9 @@ function OpsTraceDashboardInner() {
         ]);
         setDocuments(docs);
         setSelectedDocumentId(docs[0]?.id ?? null);
+        setInspectedDocId(null);
         setSessions(sess);
-        setActiveSessionId(sess[0]?.id ?? null);
+        setActiveSessionId(preserveWelcome ? null : (sess[0]?.id ?? null));
         setIsTraceOpen(false);
         setLiveSteps([]);
       } else {
@@ -260,7 +265,7 @@ function OpsTraceDashboardInner() {
       if (!cancelled) {
         setIsSidebarOpen(typeof window !== 'undefined' && window.innerWidth >= 1280);
         setMode(detectedMode);
-        await hydrateWorkspaceData(detectedMode, DEMO_WORKSPACE_ID);
+        await hydrateWorkspaceData(detectedMode, DEMO_WORKSPACE_ID, true);
         if (!cancelled) setIsBootstrapping(false);
       }
     }
@@ -791,7 +796,7 @@ function OpsTraceDashboardInner() {
   }
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-black text-[#f4f4f5]">
+    <div className="flex h-dvh w-full overflow-hidden overflow-x-hidden bg-black text-[#f4f4f5]">
       {isSidebarOpen && (
         <Sidebar
           workspaces={workspaces}
@@ -818,7 +823,7 @@ function OpsTraceDashboardInner() {
         />
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden overflow-x-hidden">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <TopBar
           workspace={activeWorkspace}
           mode={mode}

@@ -346,7 +346,10 @@ export function IncidentChat({
     message: string;
   } | null>(null);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const endOfMessagesRef = useRef<HTMLDivElement | null>(null);
+  const prevSessionIdRef = useRef<string | null>(null);
+  const prevMessageCountRef = useRef<number>(0);
   const attachFileInputRef = useRef<HTMLInputElement | null>(null);
   const welcomeTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const bottomTextareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -362,8 +365,26 @@ export function IncidentChat({
   }, [inspectedDoc]);
 
   useEffect(() => {
-    endOfMessagesRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages.length, isAnalyzing, citationFocusSeq]);
+    const container = scrollContainerRef.current;
+    const currentSessionId = session?.id ?? null;
+    const sessionChanged = prevSessionIdRef.current !== currentSessionId;
+    const isInitialTurn = messages.length <= 2;
+    const prevCount = prevMessageCountRef.current;
+
+    prevSessionIdRef.current = currentSessionId;
+    prevMessageCountRef.current = messages.length;
+
+    if (!container) return;
+
+    if (sessionChanged || isInitialTurn || prevCount === 0) {
+      container.scrollTop = 0;
+      return;
+    }
+
+    if (messages.length > prevCount) {
+      endOfMessagesRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [session?.id, messages.length, isAnalyzing]);
 
   useEffect(() => {
     if (!exportMenuOpen) return;
@@ -523,7 +544,7 @@ export function IncidentChat({
         : 'bg-rose-400';
 
   return (
-    <div className="flex w-full max-w-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden overflow-x-hidden bg-black">
+    <div className="flex h-full w-full max-w-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-black">
       <input
         ref={attachFileInputRef}
         type="file"
@@ -581,7 +602,7 @@ export function IncidentChat({
         </div>
       ) : (
         messages.length > 0 && (
-          <div className="relative flex min-h-11 min-w-0 shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-b border-white/[0.06] bg-black px-2.5 py-1.5 sm:px-4">
+          <div className="relative flex min-h-11 w-full min-w-0 shrink-0 items-center justify-between gap-2 border-b border-white/[0.06] bg-black px-3 py-1.5">
             <div className="flex min-w-0 items-center gap-2">
               {onReturnToLogs && (
                 <button
@@ -687,20 +708,6 @@ export function IncidentChat({
 
               <button
                 type="button"
-                onClick={onToggleDrawer}
-                className={cn(
-                  'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 font-sans text-xs font-medium tabular-nums transition-colors duration-150',
-                  isDrawerOpen
-                    ? 'bg-white/[0.12] text-[#f4f4f5]'
-                    : 'bg-white/[0.04] text-[#d4d4d8] hover:bg-white/[0.08] hover:text-[#f4f4f5]'
-                )}
-              >
-                <BookOpen className="h-3.5 w-3.5 text-[#71717a]" />
-                <span>Sources ({allCitations.length})</span>
-              </button>
-
-              <button
-                type="button"
                 onClick={onToggleTrace}
                 className={cn(
                   'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 font-sans text-xs font-medium transition-colors duration-150',
@@ -720,9 +727,12 @@ export function IncidentChat({
       )}
 
       {/* Main Content Area: Pure-Black Gemini-Style Workspace */}
-      <div className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden bg-black">
+      <div
+        ref={scrollContainerRef}
+        className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden bg-black"
+      >
         {isWelcomeIdle ? (
-          <div className="mx-auto flex min-h-full w-full max-w-2xl flex-col items-center justify-center px-5 py-10">
+          <div className="mx-auto flex min-h-full w-full max-w-2xl flex-col items-center justify-center px-5 py-6">
             <h1 className="text-center font-sans text-2xl sm:text-[26px] font-medium tracking-[-0.02em] text-[#f4f4f5]">
               What incident are we investigating?
             </h1>

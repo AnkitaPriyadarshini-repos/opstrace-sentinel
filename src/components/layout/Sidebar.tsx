@@ -101,7 +101,7 @@ export function Sidebar({
   })();
 
   return (
-    <aside className="flex h-full w-56 xl:w-60 shrink-0 flex-col border-r border-white/[0.06] bg-[#0d0d0f]">
+    <aside className="flex h-full w-52 lg:w-56 xl:w-60 shrink-0 flex-col border-r border-white/[0.06] bg-[#0d0d0f]">
       {/* Scrollable Workbench Navigation */}
       <div className="flex-1 overflow-y-auto px-3 py-3 space-y-5">
         {/* Workspaces */}
