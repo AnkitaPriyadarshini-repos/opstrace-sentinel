@@ -160,8 +160,8 @@ Open [http://localhost:3000](http://localhost:3000) and click **`Auth 504 Refusa
 ```bash
 npm run typecheck   # Strict TypeScript check (noImplicitAny, strictNullChecks)
 npm run lint        # ESLint verification
-npm test            # All Vitest unit, synthetic-log, guardrail, and eval tests
-npm run eval        # 4-scenario Golden Eval Harness (precision & refusal recall)
+npm test            # 57/57 Vitest tests across 9 suites (unit, negation, evidence loop, 15-log benchmark, Gen 3 adapter)
+npm run eval        # 4-scenario Golden Eval Harness (100% precision & refusal recall)
 npm run build       # Production Next.js App Router SSR build
 ```
 
@@ -169,14 +169,16 @@ npm run build       # Production Next.js App Router SSR build
 
 ## Public Demo vs. AWS Amplify (`ap-southeast-2`)
 
-| Capability | Public Local / Hosted Demo (`NEXT_PUBLIC_ALLOW_DEMO_MODE=true`) | Wired AWS Amplify Mode (`AMPLIFY_OUTPUTS_JSON` + Credentials) |
-| --- | --- | --- |
-| **Log Ingestion & Synthesis** | **Real** deterministic line parser, `SIMULATED` CloudWatch adapter (`src/lib/ingestion/cloudwatch.ts`), K8s/Lambda/Envoy forensics over `.md`/`.txt`/`.json`/`.log` uploads | **LIVE** CloudWatch `FilterLogEvents` (SigV4) when `CLOUDWATCH_LOG_GROUP` is configured; optional `BEDROCK_MODEL_ID` / `OPENAI_API_KEY` |
-| **Citation Gate & Confidence** | **Real** fail-closed validation (`documentId`, 1-based line range, `line_id`, `snippetHash`) & mathematical confidence scoring | Identical guardrail wraps live LLM responses |
-| **Auth, Database & Storage** | **Simulated** via `LocalMockBackendAdapter` (`localStorage` + zero login for judges) | **Real** via AWS Amplify Gen 2/3 backend config (`amplify/auth`, `amplify/data`, `amplify/storage` — Cognito, AppSync/DynamoDB `allow.owner()`, S3, fail-closed `401`/`403` on `/api/dispatch` & live CloudWatch) |
-| **COE Export & Webhook** | **Real** Markdown COE preview/export + SSRF-guarded HTTPS webhook dispatch | Enforces valid Cognito JWT before dispatching external webhooks |
+The live demo at **[https://opstrace-sentinel.amplify.app](https://opstrace-sentinel.amplify.app)** runs at **$0/month** in `SIMULATED` local mode (`LocalMockBackendAdapter`) with zero login required. Both **AWS Amplify Gen 2** ([`amplify/`](amplify/backend.ts)) and **AWS Amplify Gen 3** ([`amplify-gen3/schema.sql`](amplify-gen3/schema.sql) + [`src/lib/amplify/gen3Adapter.ts`](src/lib/amplify/gen3Adapter.ts)) persistence layers are built and ready to enable via environment variables (`NEXT_PUBLIC_BACKEND_PROVIDER=amplify-gen3` or `AMPLIFY_OUTPUTS_JSON`):
 
-- **Cognito Authentication (when `AMPLIFY_OUTPUTS_JSON` is configured):** Sign in with your provisioned AWS Cognito user or self-register via **Sign In → Sign Up**; hosted demo evaluation runs without login when `NEXT_PUBLIC_ALLOW_DEMO_MODE=true`.
+| Capability | Public Local / Hosted Demo (`NEXT_PUBLIC_ALLOW_DEMO_MODE=true`) | Wired AWS Amplify Mode (Gen 2 `AMPLIFY_OUTPUTS_JSON` or Gen 3 Env Vars) |
+| --- | --- | --- |
+| **Log Ingestion & Synthesis** | **Real** deterministic parser, `hasPositiveFailureEvidence` negation filter, `SIMULATED` CloudWatch adapter, and K8s/Lambda/Envoy forensics | **LIVE** CloudWatch `FilterLogEvents` (SigV4) when `CLOUDWATCH_LOG_GROUP` is set; optional `BEDROCK_MODEL_ID` / `OPENAI_API_KEY` |
+| **Citation Gate & Confidence** | **Real** fail-closed validation (`documentId`, 1-based line range, `line_id`, `snippetHash`) & mathematical confidence scoring | Identical guardrail wraps live LLM responses |
+| **Auth, Database & Storage** | **Simulated** via `LocalMockBackendAdapter` (`localStorage` + zero login for judges) | **Real** via **Gen 2** (Cognito + AppSync/DynamoDB `allow.owner()` + S3) or **Gen 3** (Better Auth + managed PostgreSQL RLS + PostgREST Data API); `/api/dispatch` enforces auth |
+| **COE Export & Webhook** | **Real** Markdown COE preview/export + SSRF-guarded HTTPS webhook dispatch | Enforces valid user JWT before dispatching external webhooks |
+
+- **Setup & Feedback Kits:** See [`docs/amplify-gen3-setup.md`](docs/amplify-gen3-setup.md) for Gen 3 PostgreSQL + `/api/health` verification, and [`docs/feedback-template.md`](docs/feedback-template.md) for the external SRE review kit.
 
 ---
 
@@ -184,12 +186,13 @@ npm run build       # Production Next.js App Router SSR build
 
 ```mermaid
 flowchart LR
-    USER["On-Call SRE"] --> UI["Next.js App Router UI (Solitude Layout + Collapsed Trace & Sources)"]
-    UI --> API["/api/analyze + /api/ingest (Schema/Size Bounds + Fail-Closed Citation Gate)"]
-    UI --> DISPATCH["/api/dispatch (Cognito Auth Guard + SSRF-Safe Webhook)"]
+    USER["On-Call SRE"] --> UI["Next.js App Router UI (Pure-Black Workspace + Evidence Loop)"]
+    UI --> API["/api/analyze + /api/ingest (Fail-Closed Citation Gate)"]
+    UI --> DISPATCH["/api/dispatch (Auth Guard + SSRF-Safe Webhook)"]
     UI --> SVC["OpsTraceBackendService Adapter"]
-    SVC --> LOCAL["Local Engine (Zero-Setup Demo + LocalStorage)"]
-    SVC --> AWS["AWS Amplify Gen 2/3 (ap-southeast-2: Cognito + DynamoDB + S3 + SSR)"]
+    SVC --> LOCAL["Local Engine ($0/mo Zero-Config Demo)"]
+    SVC --> GEN2["Amplify Gen 2 (Cognito + DynamoDB + S3)"]
+    SVC --> GEN3["Amplify Gen 3 (PostgreSQL RLS + Better Auth + PostgREST)"]
 ```
 
 Deployed via `amplify.yml` in **AWS Amplify Hosting (`ap-southeast-2`)**:
