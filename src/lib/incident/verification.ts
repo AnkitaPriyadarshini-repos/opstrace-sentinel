@@ -56,6 +56,10 @@ function isCheckoutScenario(session: IncidentSession, citations: CitationExcerpt
 }
 
 function isAuthRefusalScenario(session: IncidentSession, citations: CitationExcerpt[]): boolean {
+  if (session.verdict !== 'insufficient_evidence') {
+    return false;
+  }
+
   const combined = [
     session.workspaceId,
     session.title,

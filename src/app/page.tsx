@@ -25,6 +25,7 @@ import {
 } from '@/lib/engine/parser';
 import { CitationAuditProofResult, runCitationAuditProof } from '@/lib/engine/validator';
 import { downloadPostMortemMarkdown } from '@/lib/exportPostMortem';
+import { enforceGroundedOutput } from '@/lib/incident/guardrail';
 import {
   buildDependencyChain,
   ControlVerificationResult,
@@ -111,6 +112,7 @@ function OpsTraceDashboardInner() {
   const [engineUsed, setEngineUsed] = useState<string>('local-engine');
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
   const [auditProofResult, setAuditProofResult] = useState<CitationAuditProofResult | null>(null);
+  const [recheckOutcome, setRecheckOutcome] = useState<'stayed_refused' | 'upgraded' | null>(null);
   const [controlVerifications, setControlVerifications] = useState<
     Record<string, ControlVerificationResult>
   >({});
@@ -297,6 +299,7 @@ function OpsTraceDashboardInner() {
     setLiveRefuted(undefined);
     setLiveMissing(undefined);
     setAuditProofResult(null);
+    setRecheckOutcome(null);
     setDocPreviewCitations([]);
     const [docs, sess] = await Promise.all([
       backend.listDocuments(workspaceId),
@@ -392,7 +395,8 @@ function OpsTraceDashboardInner() {
     targetDocs: KnowledgeDocument[],
     targetWorkspace: Workspace,
     forceFreshSession = false,
-    reuseSession?: IncidentSession | null
+    reuseSession?: IncidentSession | null,
+    options?: { isEvidenceRecheck?: boolean }
   ) {
     setIsAnalyzing(true);
     setInspectedDocId(null);
@@ -401,6 +405,9 @@ function OpsTraceDashboardInner() {
     setLiveRefuted(undefined);
     setLiveMissing(undefined);
     setAuditProofResult(null);
+    if (!options?.isEvidenceRecheck) {
+      setRecheckOutcome(null);
+    }
     setDocPreviewCitations([]);
 
     const currentActive = reuseSession ? null : forceFreshSession ? null : activeSession;
@@ -554,7 +561,19 @@ function OpsTraceDashboardInner() {
         throw new Error(errPayload.error || `Analysis endpoint failed (HTTP ${response.status})`);
       }
 
-      const result = (await response.json()) as AnalyzeIncidentResponse;
+      const rawResult = (await response.json()) as AnalyzeIncidentResponse;
+      const gated = enforceGroundedOutput(
+        rawResult,
+        targetDocs.map((d) => ({
+          id: d.id,
+          title: d.title,
+          fileName: d.fileName,
+          fileType: d.fileType,
+          category: d.category,
+          content: d.content,
+        }))
+      );
+      const result = gated.safeResponse;
       const finalizedSteps: TraceStep[] = result.traceSteps.map((s) => ({
         ...s,
         id: createId('step'),
@@ -615,6 +634,12 @@ function OpsTraceDashboardInner() {
       const persisted = await backend.saveSession(completedSession);
       setSessions((prev) => prev.map((s) => (s.id === sessionId ? persisted : s)));
       setActiveSessionId(persisted.id);
+
+      if (options?.isEvidenceRecheck) {
+        const nextControl = runControlVerification(persisted);
+        setControlVerifications((prev) => ({ ...prev, [persisted.id]: nextControl }));
+        setRecheckOutcome(result.verdict === 'grounded' ? 'upgraded' : 'stayed_refused');
+      }
 
       if (result.citations.length > 0) {
         setSelectedCitationId(result.citations[0].id);
@@ -756,6 +781,35 @@ function OpsTraceDashboardInner() {
     await runIncidentAnalysis(query, targetDocs, activeWorkspace, false);
   }
 
+  async function handleRecheckEvidence(pastedOutput: string) {
+    if (!activeWorkspace || !pastedOutput.trim() || isAnalyzing) return;
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(11, 19);
+    const fileName = `followup-evidence-${stamp}.log`;
+    const category = inferDocumentCategory(fileName, 'log', pastedOutput);
+    const summary = summarizeDocument(fileName, category, pastedOutput);
+    const saved = await backend.uploadDocument({
+      workspaceId: activeWorkspace.id,
+      title: `Follow-up Diagnostic Output (${stamp})`,
+      fileName,
+      fileType: 'log',
+      category,
+      content: pastedOutput,
+      summary,
+    });
+    const nextDocs = [saved, ...documents];
+    setDocuments(nextDocs);
+    setSelectedDocumentId(saved.id);
+
+    await runIncidentAnalysis(
+      `Re-evaluate root cause with newly supplied diagnostic output (${fileName}).`,
+      nextDocs,
+      activeWorkspace,
+      false,
+      null,
+      { isEvidenceRecheck: true }
+    );
+  }
+
   async function handleUpdateStatus(status: IncidentStatus) {
     if (!activeSession) return;
     setSessions((prev) =>
@@ -819,6 +873,7 @@ function OpsTraceDashboardInner() {
             setLiveRefuted(undefined);
             setLiveMissing(undefined);
             setAuditProofResult(null);
+            setRecheckOutcome(null);
           }}
         />
       )}
@@ -855,8 +910,10 @@ function OpsTraceDashboardInner() {
             dependencyChain={activeDependencyChain}
             episodicRecall={activeEpisodicRecall}
             controlVerification={activeControlVerification}
+            recheckOutcome={recheckOutcome}
             followupPrompts={activeFollowupPrompts}
             onSendQuery={handleSendQuery}
+            onRecheckEvidence={handleRecheckEvidence}
             onUploadFiles={handleUploadFiles}
             onUpdateStatus={handleUpdateStatus}
             onOpenCitation={handleOpenCitation}
@@ -866,6 +923,7 @@ function OpsTraceDashboardInner() {
               setLiveSteps([]);
               setIsTraceOpen(false);
               setIsDrawerOpen(false);
+              setRecheckOutcome(null);
             }}
             onToggleDrawer={() => setIsDrawerOpen((o) => !o)}
             onToggleTrace={() => setIsTraceOpen((o) => !o)}

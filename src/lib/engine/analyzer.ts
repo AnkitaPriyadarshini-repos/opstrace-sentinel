@@ -11,6 +11,7 @@ import {
 import { computeEvidenceConfidence, computeStepConfidence } from './confidence';
 import { ForensicMatch, matchForensicProfile } from './forensics';
 import { computeLineId, computeSnippetHash, normalizeSnippetText } from './hash';
+import { hasPositiveFailureEvidence } from './negation';
 import { extractLogSignals, ParsedLogSignals, retrieveRelevantCitations } from './parser';
 import { validateAnalysisCitations } from './validator';
 
@@ -223,17 +224,34 @@ interface TelemetryObservation {
   citation?: CitationExcerpt;
 }
 
+interface DistinguishingFinding {
+  kind: 'dns' | 'vpc' | 'idp';
+  label: string;
+  citation: CitationExcerpt;
+}
+
 interface TelemetryEvaluation {
   dbPool: TelemetryObservation;
   redis: TelemetryObservation;
   jwksLines: Array<{ doc: SourceDoc; lineNum: number; text: string }>;
+  distinguishingFindings: DistinguishingFinding[];
   declaredMissingTelemetry: string[];
   causalPatterns: RegExp[];
 }
 
+const DNS_FAILURE_RX =
+  /\b(?:i\/o timeout|servfail|nxdomain)\b|;;\s*connection timed out|\bno servers could be reached\b|\bdns(?:_|\s+)(?:timeout|failure)\b/i;
+
+const VPC_DROP_FAILURE_RX =
+  /\bREJECT\b|\bpacket\s+drop(?:ped|s)?\b|\bport_allocation_error\b/i;
+
+const IDP_FAILURE_RX =
+  /\b(?:certificate\s+(?:expired|verify\s+failed)|x509:|idp-jwks-server[^,;\r\n]*(?:502|503|504|saturated|exhausted)|\.well-known\/jwks\.json[^,;\r\n]*(?:timeout|502|503|504|reset|code=(?:000|5\d\d)))\b/i;
+
 function evaluateTelemetryHypotheses(docs: SourceDoc[]): TelemetryEvaluation {
   const jwksLines: TelemetryEvaluation['jwksLines'] = [];
   const declaredMissingSet = new Set<string>();
+  const distinguishingFindings: DistinguishingFinding[] = [];
 
   let dbCandidate: {
     priority: number;
@@ -281,8 +299,64 @@ function evaluateTelemetryHypotheses(docs: SourceDoc[]): TelemetryEvaluation {
       const line = lines[idx];
       const lineNum = idx + 1;
 
-      if (/\bJWKSFetchTimeout\b|idp-jwks[^\s"']*:443/i.test(line)) {
+      if (hasPositiveFailureEvidence(line, /\bJWKSFetchTimeout\b|idp-jwks[^\s"']*:443/i)) {
         jwksLines.push({ doc, lineNum, text: line.trim() });
+      }
+
+      // Inspect only log/telemetry artifacts (never runbooks) and skip missing_telemetry declarations / client symptom lines
+      const isRuntimeLogOrTelemetry = doc.category === 'log' || doc.category === 'telemetry';
+      if (isRuntimeLogOrTelemetry && !/missing_telemetry/i.test(line)) {
+        if (
+          hasPositiveFailureEvidence(line, DNS_FAILURE_RX) &&
+          !distinguishingFindings.some((f) => f.kind === 'dns' && f.citation.documentId === doc.id && f.citation.startLine === lineNum)
+        ) {
+          distinguishingFindings.push({
+            kind: 'dns',
+            label: 'CoreDNS / DNS lookup timeout',
+            citation: buildExactLineCitation(
+              doc,
+              lineNum,
+              lineNum,
+              'Verified DNS / CoreDNS failure line from uploaded diagnostic output',
+              0.96
+            ),
+          });
+        }
+
+        if (
+          /\b(?:vpc[-_\s]?flow|eni-|srcaddr|dstaddr|nat|nacl|conntrack)\b/i.test(line) &&
+          hasPositiveFailureEvidence(line, VPC_DROP_FAILURE_RX) &&
+          !distinguishingFindings.some((f) => f.kind === 'vpc' && f.citation.documentId === doc.id && f.citation.startLine === lineNum)
+        ) {
+          distinguishingFindings.push({
+            kind: 'vpc',
+            label: 'VPC Flow Log / NAT packet drop',
+            citation: buildExactLineCitation(
+              doc,
+              lineNum,
+              lineNum,
+              'Verified VPC Flow / NAT packet drop line from uploaded diagnostic output',
+              0.96
+            ),
+          });
+        }
+
+        if (
+          hasPositiveFailureEvidence(line, IDP_FAILURE_RX) &&
+          !distinguishingFindings.some((f) => f.kind === 'idp' && f.citation.documentId === doc.id && f.citation.startLine === lineNum)
+        ) {
+          distinguishingFindings.push({
+            kind: 'idp',
+            label: 'Upstream IdP JWKS TLS/HTTP failure',
+            citation: buildExactLineCitation(
+              doc,
+              lineNum,
+              lineNum,
+              'Verified IdP JWKS upstream TLS/HTTP failure from uploaded diagnostic output',
+              0.96
+            ),
+          });
+        }
       }
 
       // 1. Parse DB pool metrics from log lines (active_conns=used/max) or JSON telemetry
@@ -457,11 +531,21 @@ function evaluateTelemetryHypotheses(docs: SourceDoc[]): TelemetryEvaluation {
   if (redis.status === 'supported') {
     causalPatterns.push(/\bredis\b.*\bp99_latency_ms|\bredis_p99_ms\b/i);
   }
+  if (distinguishingFindings.some((f) => f.kind === 'dns')) {
+    causalPatterns.push(DNS_FAILURE_RX);
+  }
+  if (distinguishingFindings.some((f) => f.kind === 'vpc')) {
+    causalPatterns.push(VPC_DROP_FAILURE_RX);
+  }
+  if (distinguishingFindings.some((f) => f.kind === 'idp')) {
+    causalPatterns.push(IDP_FAILURE_RX);
+  }
 
   return {
     dbPool,
     redis,
     jwksLines,
+    distinguishingFindings,
     declaredMissingTelemetry: Array.from(declaredMissingSet),
     causalPatterns,
   };
@@ -660,6 +744,166 @@ function buildTelemetryHypothesisAnalysis(
         engineUsed: 'local-engine',
         traceSteps,
         citations: bottleneckCitations,
+      },
+      docs,
+      { causalPatterns: telemetry.causalPatterns }
+    );
+  }
+
+  // Case B-Upgraded: New uploaded diagnostic evidence isolated the upstream DNS / VPC / IdP fault
+  if (telemetry.distinguishingFindings.length > 0) {
+    const primaryFinding = telemetry.distinguishingFindings[0];
+    const upgradedCitations = dedupeCitations([
+      ...telemetry.distinguishingFindings.map((f) => f.citation).slice(0, 3),
+      ...jwksCitations,
+      ...(telemetry.dbPool.citation ? [telemetry.dbPool.citation] : []),
+      ...(telemetry.redis.citation ? [telemetry.redis.citation] : []),
+      ...runbookCitations,
+    ]);
+
+    const traceSteps: RawTraceStep[] = [
+      {
+        stepOrder: 1,
+        stage: STAGE_ORDER[0].stage,
+        title: STAGE_ORDER[0].title,
+        status: 'completed',
+        latencyMs: 36,
+        confidence: 0,
+        summary: `Parsed ${signals.totalLines} lines across ${docs.length} artifacts, including ${telemetry.distinguishingFindings.length} newly corroborated upstream diagnostic line(s).`,
+        details: telemetry.distinguishingFindings
+          .slice(0, 4)
+          .map((f) => `[${f.citation.fileName}:${f.citation.startLine}] ${f.citation.excerpt}`)
+          .join('\n'),
+        findings: [
+          ...telemetry.distinguishingFindings.slice(0, 3).map((f) => `Matched: ${f.label}`),
+          telemetry.dbPool.detail,
+          telemetry.redis.detail,
+        ],
+        citations: dedupeCitations([
+          ...telemetry.distinguishingFindings.map((f) => f.citation).slice(0, 2),
+          ...jwksCitations.slice(0, 1),
+        ]),
+      },
+      {
+        stepOrder: 2,
+        stage: STAGE_ORDER[1].stage,
+        title: STAGE_ORDER[1].title,
+        status: 'completed',
+        latencyMs: 42,
+        confidence: 0,
+        summary: `Evaluated DB/Redis rule-outs and correlated newly supplied ${primaryFinding.label} evidence.`,
+        details:
+          runbookCitations.map((c) => `${c.fileName} (L${c.startLine}-${c.endLine})`).join('\n') ||
+          'Correlated newly supplied diagnostic logs with edge JWKS timeouts.',
+        findings: [
+          ...refutedHypotheses.map((r) => `Refuted: ${r.hypothesis}`),
+          `Isolating failure observed: ${primaryFinding.label}`,
+        ],
+        citations: runbookCitations,
+      },
+      {
+        stepOrder: 3,
+        stage: STAGE_ORDER[2].stage,
+        title: STAGE_ORDER[2].title,
+        status: 'completed',
+        latencyMs: 55,
+        confidence: 0,
+        summary: `${primaryFinding.label} confirmed in ${primaryFinding.citation.fileName}:L${primaryFinding.citation.startLine} while DB pool & Redis stayed healthy.`,
+        details: `${primaryFinding.citation.fileName}:L${primaryFinding.citation.startLine}: ${primaryFinding.citation.excerpt}`,
+        findings: [
+          `Root cause isolated: ${primaryFinding.label}`,
+          ...refutedHypotheses.map((r) => `Ruled out: ${r.hypothesis}`),
+        ],
+        citations: telemetry.distinguishingFindings.map((f) => f.citation).slice(0, 3),
+      },
+      {
+        stepOrder: 4,
+        stage: STAGE_ORDER[3].stage,
+        title: STAGE_ORDER[3].title,
+        status: 'completed',
+        latencyMs: 47,
+        confidence: 0,
+        summary: `Verified ${primaryFinding.label} directly against uploaded diagnostic lines (100% fail-closed citation check).`,
+        details: primaryFinding.citation.excerpt,
+        findings: [
+          `Confirmed ${primaryFinding.label} in ${primaryFinding.citation.fileName}`,
+          ...untestedList.map((u) => `Still untested: ${u}`),
+        ],
+        citations: upgradedCitations.slice(0, 3),
+      },
+      {
+        stepOrder: 5,
+        stage: STAGE_ORDER[4].stage,
+        title: STAGE_ORDER[4].title,
+        status: 'completed',
+        latencyMs: 39,
+        confidence: 0,
+        summary:
+          primaryFinding.kind === 'dns'
+            ? 'Target CoreDNS / VPC DNS forwarding health and upstream lookup latency—avoid touching healthy DB/Redis pools.'
+            : primaryFinding.kind === 'vpc'
+              ? 'Remediate VPC Security Group / NAT / NACL drops on egress UDP/53 or TCP/443—avoid touching healthy DB/Redis pools.'
+              : 'Inspect IdP JWKS TLS certificate/ingress saturation directly—avoid touching healthy DB/Redis pools.',
+        details:
+          primaryFinding.kind === 'dns'
+            ? '1. Inspect CoreDNS forwarder timeouts to 10.0.0.2:53 and node-local DNS cache health.\n2. Confirm dig lookup latency clears before monitoring auth 504 rate.'
+            : primaryFinding.kind === 'vpc'
+              ? '1. Inspect rejected ENI flow log rules (SG/NACL/NAT port allocation) matching the cited REJECT lines.\n2. Verify egress path recovers before clearing incident.'
+              : '1. Inspect IdP JWKS certificate validity / TLS termination errors cited in the diagnostic output.',
+        findings: [
+          `Scoped strictly to ${primaryFinding.label}`,
+          'Healthy DB pool & Redis components left untouched',
+        ],
+        citations: telemetry.distinguishingFindings.map((f) => f.citation).slice(0, 2),
+      },
+    ];
+
+    const answer = [
+      `### Grounded with New Evidence: ${primaryFinding.label}`,
+      '',
+      `**Root Cause**: Uploaded diagnostic output (\`${primaryFinding.citation.fileName}:L${primaryFinding.citation.startLine}\`) isolates **${primaryFinding.label}** as the driver of the upstream \`JWKSFetchTimeout\` errors, while internal DB pool and Redis remain healthy.`,
+      '',
+      '**Newly Verified Evidence**:',
+      ...telemetry.distinguishingFindings
+        .slice(0, 3)
+        .map(
+          (f) =>
+            `- \`${f.citation.fileName}:L${f.citation.startLine}\`: \`${f.citation.excerpt}\``
+        ),
+      ...(refutedHypotheses.length > 0
+        ? [
+            '',
+            '**Ruled Out by Telemetry**:',
+            ...refutedHypotheses.map((r) => `- **${r.hypothesis}**: ${r.counterEvidence}`),
+          ]
+        : []),
+      '',
+      '**Targeted Next Step**:',
+      primaryFinding.kind === 'dns'
+        ? '1. Restore CoreDNS / VPC DNS resolver reachability (udp/53) and confirm `dig +time=2` succeeds before re-checking auth 504s.'
+        : primaryFinding.kind === 'vpc'
+          ? '1. Fix the rejected VPC Security Group / NACL / NAT Gateway rule identified in flow logs.'
+          : '1. Remediate the upstream IdP JWKS TLS/endpoint failure identified in the diagnostic probe.',
+    ].join('\n');
+
+    const totalLatencyMs =
+      traceSteps.reduce((acc, s) => acc + s.latencyMs, 0) +
+      Math.round(performance.now() - startedAt);
+
+    return finalizeWithFailClosedValidation(
+      {
+        sessionTitle: `SEV-2: ${primaryFinding.label} Isolated via Diagnostic Output`,
+        severity: 'sev2',
+        verdict: 'grounded',
+        answer,
+        summary: `Isolated ${primaryFinding.label} from newly provided diagnostic evidence (${primaryFinding.citation.fileName}:L${primaryFinding.citation.startLine}) while keeping DB pool & Redis ruled out.`,
+        totalLatencyMs,
+        refutedHypotheses,
+        missingEvidence: [],
+        verificationChecksPassed: 2,
+        engineUsed: 'local-engine',
+        traceSteps,
+        citations: upgradedCitations,
       },
       docs,
       { causalPatterns: telemetry.causalPatterns }
@@ -883,17 +1127,19 @@ function isCheckoutPoolEvidence(
   docs: AnalyzeIncidentRequest['documents'],
   signals: ReturnType<typeof extractLogSignals>
 ): boolean {
-  const combined = docs.map((d) => d.content).join('\n');
-  const hasPgBouncerSaturation =
-    /\bPGPoolExhaustedError\b/i.test(combined) ||
-    /\bquery_wait_timeout\b/i.test(combined) ||
-    (/\bsv_active\b/i.test(combined) && /\bcl_waiting\b/i.test(combined));
+  const lines = docs.flatMap((d) => d.content.split(/\r?\n/));
+  const hasPgBouncerSaturation = lines.some(
+    (l) =>
+      hasPositiveFailureEvidence(l, /\bPGPoolExhaustedError\b/i) ||
+      hasPositiveFailureEvidence(l, /\bquery_wait_timeout\b/i) ||
+      (/\bsv_active\b/i.test(l) && /\bcl_waiting\s*[=:]\s*[1-9]\d*/i.test(l))
+  );
   const hasProxyOrReadinessFailure =
     signals.keywordsDetected.includes('upstream_reset') ||
     (signals.httpStatusCounts['502'] ?? 0) > 0 ||
-    /\bHealthCheckTimeout\b/i.test(combined);
+    lines.some((l) => hasPositiveFailureEvidence(l, /\bHealthCheckTimeout\b/i));
   const hasOrderAuditOrPoolContext =
-    /\border_audit_events\b/i.test(combined) ||
+    lines.some((l) => hasPositiveFailureEvidence(l, /\border_audit_events\b/i)) ||
     (signals.keywordsDetected.includes('pgbouncer') &&
       signals.keywordsDetected.includes('upstream_reset'));
 

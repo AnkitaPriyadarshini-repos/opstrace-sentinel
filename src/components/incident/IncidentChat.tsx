@@ -14,12 +14,14 @@ import {
   FileText,
   GitBranch,
   Loader2,
+  MoreHorizontal,
   PanelRight,
   Paperclip,
   Plus,
   Send,
   ShieldAlert,
   ShieldCheck,
+  Terminal,
   X,
 } from 'lucide-react';
 import { CitationDrawer } from '@/components/incident/CitationDrawer';
@@ -28,6 +30,10 @@ import { TelemetrySparkline } from '@/components/incident/TelemetrySparkline';
 import { DemoScenarioId } from '@/data/demoIncident';
 import { CUSTOM_LOG_SAMPLES, CustomLogSample } from '@/data/sampleLogs';
 import { getClientAuthHeaders } from '@/lib/amplify/client';
+import {
+  buildReadOnlyDiagnosticCommands,
+  SAMPLE_EVIDENCE_FOLLOWUPS,
+} from '@/lib/engine/evidenceLoop';
 import { buildPostMortemMarkdown } from '@/lib/exportPostMortem';
 import {
   ControlVerificationResult,
@@ -61,8 +67,10 @@ interface IncidentChatProps {
   dependencyChain?: DependencyNode[];
   episodicRecall?: EpisodicRecallItem[];
   controlVerification?: ControlVerificationResult | null;
+  recheckOutcome?: 'stayed_refused' | 'upgraded' | null;
   followupPrompts: string[];
   onSendQuery: (query: string, pastedLog?: string) => Promise<void>;
+  onRecheckEvidence?: (pastedOutput: string) => Promise<void>;
   onUploadFiles?: (files: FileList) => Promise<void>;
   onUpdateStatus: (status: IncidentStatus) => Promise<void>;
   onOpenCitation: (citationId: string) => void;
@@ -312,8 +320,10 @@ export function IncidentChat({
   dependencyChain,
   episodicRecall,
   controlVerification,
+  recheckOutcome,
   followupPrompts,
   onSendQuery,
+  onRecheckEvidence,
   onUploadFiles,
   onUpdateStatus,
   onOpenCitation,
@@ -326,6 +336,9 @@ export function IncidentChat({
   onRunSampleLog,
 }: IncidentChatProps) {
   const [input, setInput] = useState('');
+  const [recheckInput, setRecheckInput] = useState('');
+  const [copiedCmdId, setCopiedCmdId] = useState<string | null>(null);
+  const [showMoreSamples, setShowMoreSamples] = useState(false);
   const [pastedLogBuffer, setPastedLogBuffer] = useState<string | null>(null);
   const [isDraggingOverComposer, setIsDraggingOverComposer] = useState(false);
   const [attachFeedback, setAttachFeedback] = useState<string | null>(null);
@@ -347,12 +360,18 @@ export function IncidentChat({
   } | null>(null);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const lastAssistantCardRef = useRef<HTMLElement | null>(null);
   const endOfMessagesRef = useRef<HTMLDivElement | null>(null);
   const prevSessionIdRef = useRef<string | null>(null);
   const prevMessageCountRef = useRef<number>(0);
   const attachFileInputRef = useRef<HTMLInputElement | null>(null);
   const welcomeTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const bottomTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const diagnosticCommands = useMemo(() => {
+    if (session?.verdict !== 'insufficient_evidence') return [];
+    return buildReadOnlyDiagnosticCommands(session.missingEvidence ?? [], documents ?? []);
+  }, [session, documents]);
 
   const inspectedDoc = useMemo(() => {
     if (!selectedDocumentId) return null;
@@ -382,9 +401,13 @@ export function IncidentChat({
     }
 
     if (messages.length > prevCount) {
-      endOfMessagesRef.current?.scrollIntoView({ behavior: 'smooth' });
+      if (lastAssistantCardRef.current) {
+        lastAssistantCardRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else {
+        endOfMessagesRef.current?.scrollIntoView({ behavior: 'smooth' });
+      }
     }
-  }, [session?.id, messages.length, isAnalyzing]);
+  }, [session?.id, messages.length, isAnalyzing, recheckOutcome]);
 
   useEffect(() => {
     if (!exportMenuOpen) return;
@@ -651,18 +674,16 @@ export function IncidentChat({
                   <button
                     type="button"
                     onClick={() => setExportMenuOpen((v) => !v)}
+                    aria-label="More actions"
+                    title="Export report & webhooks"
                     className={cn(
-                      'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 font-sans text-xs font-medium transition-colors duration-150',
+                      'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 py-1 font-sans text-xs font-medium transition-colors duration-150',
                       exportMenuOpen
                         ? 'bg-white/[0.1] text-[#f4f4f5]'
                         : 'bg-white/[0.04] text-[#d4d4d8] hover:bg-white/[0.08] hover:text-[#f4f4f5]'
                     )}
                   >
-                    <Download className="h-3.5 w-3.5 text-[#71717a]" />
-                    <span>
-                      Export<span className="hidden xl:inline"> Report</span>
-                    </span>
-                    <ChevronDown className="h-3 w-3 text-[#71717a]" />
+                    <MoreHorizontal className="h-3.5 w-3.5 text-[#a1a1aa]" />
                   </button>
 
                   {exportMenuOpen && (
@@ -872,20 +893,30 @@ export function IncidentChat({
               </button>
             </div>
 
-            {/* Quiet Sample Log Chips */}
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5">
-              <span className="font-sans text-[11px] text-[#71717a]">Or test raw logs:</span>
-              {CUSTOM_LOG_SAMPLES.map((sample) => (
-                <button
-                  key={sample.id}
-                  type="button"
-                  disabled={isAnalyzing}
-                  onClick={() => onRunSampleLog(sample)}
-                  className="rounded-full border border-white/[0.06] bg-[#111113] px-2.5 py-0.5 font-sans text-[11px] text-[#a1a1aa] transition-colors hover:border-white/[0.16] hover:text-[#f4f4f5] disabled:opacity-50"
-                >
-                  {sample.label}
-                </button>
-              ))}
+            {/* Quiet Collapsed Extra Sample Logs Toggle */}
+            <div className="mt-4 flex flex-col items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowMoreSamples((v) => !v)}
+                className="font-sans text-[11px] text-[#71717a] transition-colors hover:text-[#d4d4d8]"
+              >
+                {showMoreSamples ? 'Hide sample logs' : 'More sample logs'}
+              </button>
+              {showMoreSamples && (
+                <div className="flex flex-wrap items-center justify-center gap-1.5">
+                  {CUSTOM_LOG_SAMPLES.map((sample) => (
+                    <button
+                      key={sample.id}
+                      type="button"
+                      disabled={isAnalyzing}
+                      onClick={() => onRunSampleLog(sample)}
+                      className="rounded-full border border-white/[0.06] bg-[#111113] px-2.5 py-0.5 font-sans text-[11px] text-[#a1a1aa] transition-colors hover:border-white/[0.16] hover:text-[#f4f4f5] disabled:opacity-50"
+                    >
+                      {sample.label}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         ) : isDocInspectIdle && inspectedDoc ? (
@@ -951,11 +982,16 @@ export function IncidentChat({
                 : isHoldSingleSource
                   ? 'bg-sky-400'
                   : 'bg-emerald-400';
-              const verdictPillLabel = isInsufficient
-                ? 'Refused — Missing Evidence'
-                : isHoldSingleSource
-                  ? 'Hold — Verify Manually'
-                  : 'Verified Root Cause';
+              const verdictPillLabel =
+                isLastAssistant && recheckOutcome === 'stayed_refused' && isInsufficient
+                  ? 'Still Insufficient Evidence'
+                  : isLastAssistant && recheckOutcome === 'upgraded' && !isInsufficient
+                    ? 'Grounded with New Evidence'
+                    : isInsufficient
+                      ? 'Refused — Missing Evidence'
+                      : isHoldSingleSource
+                        ? 'Hold — Verify Manually'
+                        : 'Verified Root Cause';
               const verdictPillClasses = isInsufficient
                 ? 'border-amber-500/20 bg-amber-500/[0.08] text-amber-300'
                 : isHoldSingleSource
@@ -978,8 +1014,9 @@ export function IncidentChat({
                 msg.citations.find((c) => c.id === inlinePreviewCitationId) ?? null;
 
               return (
+                <div key={msg.id} className="space-y-4">
                 <article
-                  key={msg.id}
+                  ref={isLastAssistant ? lastAssistantCardRef : undefined}
                   className="w-full min-w-0 overflow-hidden rounded-2xl border border-white/[0.06] bg-[#111113] px-5 py-6 sm:px-7 space-y-5"
                 >
                   {/* 1. One-line Verdict Pill + Headline */}
@@ -1041,14 +1078,62 @@ export function IncidentChat({
                     )
                   )}
 
-                  {/* 3. Recommended Next Step (or What to Check First) */}
+                  {/* 3. Recommended Next Step (or Read-Only Diagnostic Commands + What to Check First) */}
                   {isInitialCheckoutBrief(msg.content) ? (
                     <CheckoutNextStepsBody />
                   ) : (
-                    <div className="space-y-2">
+                    <div className="space-y-3">
                       <h4 className="font-sans text-xs font-medium uppercase tracking-[0.05em] text-[#71717a]">
-                        {isInsufficient ? 'What to Check First' : 'Recommended Next Step'}
+                        {isInsufficient ? 'Read-Only Diagnostic Commands' : 'Recommended Next Step'}
                       </h4>
+
+                      {isInsufficient && isLastAssistant && diagnosticCommands.length > 0 && (
+                        <div className="space-y-2">
+                          {diagnosticCommands.map((cmdItem) => (
+                            <div
+                              key={cmdItem.id}
+                              className="rounded-xl border border-white/[0.06] bg-black px-3.5 py-2.5 space-y-1.5"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="inline-flex items-center gap-1.5 font-sans text-xs font-medium text-[#d4d4d8]">
+                                  <Terminal className="h-3.5 w-3.5 text-amber-400/80" />
+                                  <span>{cmdItem.label}</span>
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    try {
+                                      await navigator.clipboard.writeText(cmdItem.command);
+                                      setCopiedCmdId(cmdItem.id);
+                                      window.setTimeout(() => setCopiedCmdId(null), 1600);
+                                    } catch {
+                                      // ignore
+                                    }
+                                  }}
+                                  className="inline-flex shrink-0 items-center gap-1 rounded px-2 py-0.5 font-sans text-[11px] text-[#a1a1aa] transition-colors hover:bg-white/[0.06] hover:text-[#f4f4f5]"
+                                >
+                                  {copiedCmdId === cmdItem.id ? (
+                                    <>
+                                      <Check className="h-3 w-3 text-emerald-400" />
+                                      <span className="text-emerald-400">Copied</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Copy className="h-3 w-3" />
+                                      <span>Copy</span>
+                                    </>
+                                  )}
+                                </button>
+                              </div>
+                              <pre className="overflow-x-auto font-mono text-[11.5px] leading-relaxed text-[#e4e4e7]">
+                                <code>{cmdItem.command}</code>
+                              </pre>
+                              <p className="font-sans text-[11px] text-[#71717a]">{cmdItem.note}</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
                       <IncidentMarkdown content={stripDuplicateSummaryHeading(msg.content)} />
                     </div>
                   )}
@@ -1218,6 +1303,80 @@ export function IncidentChat({
                     </div>
                   )}
                 </article>
+
+                {/* Inline "Paste output to re-check" Evidence Loop Box */}
+                {isLastAssistant && isInsufficient && onRecheckEvidence && (
+                  <div className="rounded-2xl border border-white/[0.08] bg-[#111113] p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-sans text-xs font-medium text-[#f4f4f5]">
+                        Paste output to re-check
+                      </span>
+                      {recheckOutcome === 'stayed_refused' && (
+                        <span className="rounded-full border border-amber-500/20 bg-amber-500/[0.08] px-2.5 py-0.5 font-sans text-[11px] text-amber-300">
+                          Still Insufficient Evidence — missing signals remain unresolved
+                        </span>
+                      )}
+                    </div>
+
+                    <textarea
+                      value={recheckInput}
+                      onChange={(e) => setRecheckInput(e.target.value)}
+                      rows={3}
+                      disabled={isAnalyzing}
+                      placeholder="Paste command output (dig, kubectl logs, pg_stat_activity, or VPC flow logs) to verify fail-closed..."
+                      className="w-full min-w-0 resize-y rounded-xl border border-white/[0.08] bg-black px-3 py-2 font-mono text-xs leading-relaxed text-[#f4f4f5] placeholder:text-[#71717a] focus:border-white/[0.2] focus:outline-none disabled:opacity-60"
+                    />
+
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-3 font-sans text-[11px] text-[#71717a]">
+                        <button
+                          type="button"
+                          disabled={isAnalyzing}
+                          onClick={() => {
+                            const sample = SAMPLE_EVIDENCE_FOLLOWUPS.dnsTimeoutOutput;
+                            setRecheckInput(sample);
+                            void onRecheckEvidence(sample);
+                          }}
+                          className="underline decoration-white/20 underline-offset-2 transition-colors hover:text-[#e4e4e7] disabled:opacity-50"
+                        >
+                          Try sample DNS timeout output
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isAnalyzing}
+                          onClick={() => {
+                            const sample = SAMPLE_EVIDENCE_FOLLOWUPS.noisyUnrelatedOutput;
+                            setRecheckInput(sample);
+                            void onRecheckEvidence(sample);
+                          }}
+                          className="underline decoration-white/20 underline-offset-2 transition-colors hover:text-[#e4e4e7] disabled:opacity-50"
+                        >
+                          Try noisy unrelated output
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={!recheckInput.trim() || isAnalyzing}
+                        onClick={() => {
+                          const payload = recheckInput.trim();
+                          if (!payload) return;
+                          setRecheckInput('');
+                          void onRecheckEvidence(payload);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[#f4f4f5] px-3.5 py-1.5 font-sans text-xs font-medium text-black transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        {isAnalyzing ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <ShieldCheck className="h-3.5 w-3.5" />
+                        )}
+                        <span>Re-check Verdict</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+                </div>
               );
             })}
 
@@ -1266,22 +1425,7 @@ export function IncidentChat({
       {/* Centered Bottom Prompt Composer */}
       {!isWelcomeIdle && (
         <div className="min-w-0 shrink-0 border-t border-white/[0.06] bg-black px-4 py-3">
-          <div className="mx-auto w-full min-w-0 max-w-3xl space-y-2">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="font-sans text-[11px] text-[#71717a]">Sample logs:</span>
-              {CUSTOM_LOG_SAMPLES.map((sample) => (
-                <button
-                  key={sample.id}
-                  type="button"
-                  disabled={isAnalyzing}
-                  onClick={() => onRunSampleLog(sample)}
-                  className="rounded-full border border-white/[0.06] bg-[#111113] px-2.5 py-0.5 font-sans text-[11px] text-[#a1a1aa] transition-colors duration-150 hover:border-white/[0.16] hover:text-[#f4f4f5] disabled:opacity-50"
-                >
-                  {sample.label}
-                </button>
-              ))}
-            </div>
-
+          <div className="mx-auto w-full min-w-0 max-w-3xl">
             <form
               onSubmit={handleSubmit}
               onDragOver={(e) => {
