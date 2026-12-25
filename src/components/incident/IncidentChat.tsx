@@ -170,6 +170,10 @@ function looksLikeRawLogPaste(text: string): boolean {
   return lines.some((l) => logPattern.test(l)) || lines.length >= 4;
 }
 
+function formatLineRange(startLine: number, endLine: number): string {
+  return startLine === endLine ? `L${startLine}` : `L${startLine}–${endLine}`;
+}
+
 function getTakeawayHeadline(session: IncidentSession | null, content: string): string {
   if (isInitialCheckoutBrief(content)) {
     return 'Unindexed query in checkout-api v2.18.4 saturated PgBouncer and triggered Envoy 502s.';
@@ -1006,7 +1010,12 @@ export function IncidentChat({
                     'PgBouncer checkout_primary saturated all 20 connections (148 waiting), timing out /readyz and causing Envoy 502s.',
                     'External payment-gateway remained healthy (64ms p95, 0.02% errors), ruling out a Stripe/Adyen outage.',
                   ]
-                : msg.citations.slice(0, 3).map((cit) => `${cit.fileName} (L${cit.startLine}–${cit.endLine}): ${cit.reason}`);
+                : msg.citations
+                    .slice(0, 3)
+                    .map(
+                      (cit) =>
+                        `${cit.fileName} (${formatLineRange(cit.startLine, cit.endLine)}): ${cit.reason}`
+                    );
 
               const contextExpanded = expandedContextMsgId === msg.id;
               const baselineExpanded = expandedBaselineMsgId === msg.id;
@@ -1046,7 +1055,7 @@ export function IncidentChat({
                   </div>
 
                   {/* 2. Key Evidence / What's Missing (2–3 crisp bullets immediately readable) */}
-                  {isInsufficient && isLastAssistant && (missingBullets.length > 0 || (session?.refutedHypotheses?.length ?? 0) > 0) ? (
+                  {isInsufficient && isLastAssistant && missingBullets.length > 0 ? (
                     <div className="space-y-2">
                       <h4 className="font-sans text-xs font-medium uppercase tracking-[0.05em] text-[#71717a]">
                         What&apos;s Missing
@@ -1054,12 +1063,6 @@ export function IncidentChat({
                       <ul className="list-disc space-y-1.5 pl-5 font-sans text-sm leading-relaxed text-[#d4d4d8] marker:text-amber-400/70">
                         {missingBullets.map((item) => (
                           <li key={item}>{item}</li>
-                        ))}
-                        {(session?.refutedHypotheses ?? []).slice(0, 2).map((refuted) => (
-                          <li key={refuted.hypothesis} className="text-[#a1a1aa]">
-                            <span className="text-[#d4d4d8]">Ruled out:</span> {refuted.hypothesis} —{' '}
-                            {refuted.counterEvidence}
-                          </li>
                         ))}
                       </ul>
                     </div>
@@ -1166,7 +1169,7 @@ export function IncidentChat({
                                 [{idx + 1}]
                               </span>
                               <span>
-                                {cit.fileName} · L{cit.startLine}–{cit.endLine}
+                                {cit.fileName} · {formatLineRange(cit.startLine, cit.endLine)}
                               </span>
                             </button>
                           );
@@ -1177,8 +1180,11 @@ export function IncidentChat({
                         <div className="rounded-xl border border-white/[0.08] bg-black p-3 space-y-2">
                           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                             <span className="font-mono text-[#d4d4d8]">
-                              {inlinePreviewCitation.fileName}:L{inlinePreviewCitation.startLine}–
-                              {inlinePreviewCitation.endLine}
+                              {inlinePreviewCitation.fileName}:
+                              {formatLineRange(
+                                inlinePreviewCitation.startLine,
+                                inlinePreviewCitation.endLine
+                              )}
                             </span>
                             <div className="flex items-center gap-2">
                               <button

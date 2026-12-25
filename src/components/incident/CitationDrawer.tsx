@@ -137,7 +137,9 @@ export function CitationDrawer({
                       {citation.fileName}
                     </span>
                     <Badge variant="default">
-                      L{citation.startLine}–L{citation.endLine}
+                      {citation.startLine === citation.endLine
+                        ? `L${citation.startLine}`
+                        : `L${citation.startLine}–L${citation.endLine}`}
                     </Badge>
                     <Badge variant="default">{citation.category}</Badge>
                   </div>

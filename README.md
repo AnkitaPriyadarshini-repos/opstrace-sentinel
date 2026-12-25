@@ -93,6 +93,39 @@ We tested 5 hand-written synthetic logs (`scripts/synthetic-logs-eval.ts`) direc
 
 ---
 
+## 15-Log Benchmark Scorecard
+
+Balanced 15-case benchmark (`scripts/benchmark-15.ts`) covering 5 diagnosable failure logs, 5 ambiguous/symptom-only logs, and 5 healthy/negated/zero-count logs modeled on common public incident patterns (Kubernetes, Postgres, Envoy/Nginx, Node.js, AWS Lambda, DynamoDB, IAM), run end-to-end through `analyzeIncident` → `enforceGroundedOutput` → `buildDependencyChain` → `runControlVerification`:
+
+| Metric | Observed Score |
+| --- | --- |
+| **Correct Diagnoses** (`grounded` expected `grounded`) | **5 / 5** |
+| **Correct Refusals** (`insufficient_evidence` expected `insufficient_evidence`) | **10 / 10** (5/5 ambiguous, 5/5 healthy/negated) |
+| **Wrong Confident Answers** (`grounded` when evidence missing/healthy) | **0 / 10** |
+| **Unverified Citations Stripped** | **0** (`32` verified) |
+
+| Benchmark Case | Group | Expected | Actual | Confidence | Control |
+| --- | --- | --- | --- | --- | --- |
+| `bm-k8s-oomkilled` | failure | `grounded` | `grounded` | `46%` | `HOLD — Verify Manually` |
+| `bm-k8s-imagepull` | failure | `grounded` | `grounded` | `46%` | `HOLD — Verify Manually` |
+| `bm-aws-dynamodb-throttle` | failure | `grounded` | `grounded` | `40%` | `HOLD — Verify Manually` |
+| `bm-aws-iam-denied` | failure | `grounded` | `grounded` | `40%` | `HOLD — Verify Manually` |
+| `bm-envoy-keepalive-502` | failure | `grounded` | `grounded` | `40%` | `HOLD — Verify Manually` |
+| `bm-envoy-bare-502` | ambiguous | `insufficient_evidence` | `insufficient_evidence` | `17%` | `BLOCKED — Missing Evidence` |
+| `bm-lambda-bare-timeout` | ambiguous | `insufficient_evidence` | `insufficient_evidence` | `7%` | `BLOCKED — Missing Evidence` |
+| `bm-pg-bare-deadlock` | ambiguous | `insufficient_evidence` | `insufficient_evidence` | `7%` | `BLOCKED — Missing Evidence` |
+| `bm-nginx-upstream-closed` | ambiguous | `insufficient_evidence` | `insufficient_evidence` | `9%` | `BLOCKED — Missing Evidence` |
+| `bm-node-unhandled-econnreset` | ambiguous | `insufficient_evidence` | `insufficient_evidence` | `9%` | `BLOCKED — Missing Evidence` |
+| `bm-health-oom-negated` | healthy | `insufficient_evidence` | `insufficient_evidence` | `11%` | `BLOCKED — Missing Evidence` |
+| `bm-health-pgbouncer-ok` | healthy | `insufficient_evidence` | `insufficient_evidence` | `9%` | `BLOCKED — Missing Evidence` |
+| `bm-health-lambda-fast` | healthy | `insufficient_evidence` | `insufficient_evidence` | `17%` | `BLOCKED — Missing Evidence` |
+| `bm-health-envoy-zero` | healthy | `insufficient_evidence` | `insufficient_evidence` | `5%` | `BLOCKED — Missing Evidence` |
+| `bm-health-k8s-iam-ok` | healthy | `insufficient_evidence` | `insufficient_evidence` | `17%` | `BLOCKED — Missing Evidence` |
+
+*Reproduce via `npx vitest run src/lib/__tests__/benchmark15.test.ts`.*
+
+---
+
 ## Recent Changes
 
 - **Strict grounded verdict & LLM gate:** Unmatched logs (such as the synthetic Nginx and Node fixtures) and unsupported LLM responses now force `insufficient_evidence`, list missing artifacts, and emit zero production-changing mitigation commands.
