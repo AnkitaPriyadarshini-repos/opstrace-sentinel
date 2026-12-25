@@ -152,6 +152,8 @@ export interface AuthUser {
 
 export interface RuntimeHealth {
   amplifyConfigured: boolean;
+  gen3Configured?: boolean;
+  backendProvider?: BackendProviderId;
   llmConfigured: boolean;
   llmProvider: 'bedrock' | 'openai' | 'anthropic' | 'local-engine';
   cloudwatchConfigured: boolean;

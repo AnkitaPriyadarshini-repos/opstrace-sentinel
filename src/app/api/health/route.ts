@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isGen3Configured } from '@/lib/amplify/gen3Adapter';
 import { getLogIngestionStatus } from '@/lib/ingestion/cloudwatch';
 import { isDemoModeAllowed, loadAmplifyOutputs } from '@/lib/security/authGuard';
-import { RuntimeHealth } from '@/types/opstrace';
+import { BackendProviderId, RuntimeHealth } from '@/types/opstrace';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,6 +10,7 @@ export async function GET(request: NextRequest) {
   const includeOutputs = request.nextUrl.searchParams.get('includeOutputs') === '1';
   const amplifyOutputs = loadAmplifyOutputs();
   const amplifyConfigured = Boolean(amplifyOutputs);
+  const gen3Configured = isGen3Configured();
 
   const hasBedrock = Boolean(process.env.BEDROCK_MODEL_ID || process.env.AWS_BEDROCK_MODEL_ID);
   const hasOpenAi = Boolean(process.env.OPENAI_API_KEY);
@@ -24,11 +26,23 @@ export async function GET(request: NextRequest) {
   const { cloudwatchConfigured, ingestionMode } = getLogIngestionStatus();
   const allowDemoMode = isDemoModeAllowed();
   const forceLocalMode = process.env.NEXT_PUBLIC_FORCE_LOCAL_MODE === 'true';
+  const configuredProvider = process.env.NEXT_PUBLIC_BACKEND_PROVIDER;
+
+  const backendProvider: BackendProviderId = forceLocalMode
+    ? 'local'
+    : configuredProvider === 'amplify-gen3'
+      ? 'amplify-gen3'
+      : amplifyConfigured
+        ? 'amplify-gen2'
+        : 'local';
+
   const recommendedMode: RuntimeHealth['recommendedMode'] =
-    forceLocalMode || !amplifyConfigured ? 'local' : 'aws';
+    forceLocalMode || (!amplifyConfigured && !gen3Configured) ? 'local' : 'aws';
 
   const body: RuntimeHealth & { amplifyOutputs?: Record<string, unknown> | null } = {
     amplifyConfigured,
+    gen3Configured,
+    backendProvider,
     llmConfigured: hasBedrock || hasOpenAi || hasAnthropic,
     llmProvider,
     cloudwatchConfigured,
