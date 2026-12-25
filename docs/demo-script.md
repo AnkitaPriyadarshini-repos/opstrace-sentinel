@@ -1,43 +1,43 @@
-# OpsTrace Sentinel — Demo Video Script (2:40)
+# OpsTrace Sentinel — Under-3-Minute Demo Video Script (`2:35`)
 
-**Target URL:** `https://opstrace-sentinel.amplify.app`  
-**Viewport:** `1440×900` desktop dark mode · **Total Runtime:** `2:40`
+**Live URL:** `https://opstrace-sentinel.amplify.app`  
+**Viewport:** `1280×800` or `1440×900` desktop (`#000000` pure-black workspace) · **Total Runtime:** `2:35`
 
 ---
 
-## `0:00–0:20` — Hook: The 3 AM On-Call Problem
-- **Screen:** Start directly on `https://opstrace-sentinel.amplify.app` showing the Swiss-grid landing view (`SIMULATED` / `LIVE` badge in the top bar, `Deterministic Incident Forensics.` heading, `01 / Checkout 502` and `02 / Auth 504` Scenario Grid cards, and System Guarantees bar). Do **not** tour `package.json` or talk about the tech stack.
+## `0:00–0:20` — Hook: The 3 AM Problem & Pure-Black Triage Welcome
+- **Screen:** Start directly on `https://opstrace-sentinel.amplify.app` (`What incident are we investigating?` centered composer with `+` attach button, `Auth 504 Refusal` card first, `Checkout 502` card second, and `K8s OOMKilled` / `Lambda Timeout` / `Envoy 502 UC` pills). Do **not** show `package.json` or talk about frameworks.
 - **Narration:**
-  > "It’s 3:02 AM, you get paged for a production outage, and an AI chat box tells you to restart the database—citing a log line it just made up. During a SEV-1, hallucinated confidence is worse than no AI at all. This is OpsTrace Sentinel: an AI incident copilot that proves every claim against real log lines—and refuses to guess when evidence is missing."
+  > "It’s 3:02 AM, you get paged for a 504 outage, and a typical AI chat box invents a root cause—or tells you to restart a database that’s completely healthy. This is OpsTrace Sentinel: an AI incident copilot built on Next.js and AWS Amplify that verifies every claim against exact line numbers and refuses to guess when evidence is missing."
 
 ---
 
-## `0:20–1:10` — Scenario 1 (`checkout-502`): Live Trace, Sparkline, Citations & 98% Math
+## `0:20–1:25` — Refusal First (`Auth 504 Refusal`): Disproving False Leads & Inspecting Proof
 - **Action:**
-  1. Click the **Checkout 502 & PgBouncer** (`SEV-1`) launch card right in the center panel.
-  2. Watch the 5-stage Reasoning Trace (`Parse → Retrieve → Hypothesize → Verify → Mitigate`) stream sequentially with the live stopwatch.
-  3. Point out the inline SVG **502 Error Rate** sparkline (`0.0% → 28.4%` right after the `v2.18.4 deploy` marker).
-  4. Click a citation chip (e.g., `checkout-ingress-502.log:L4-6`) so the **Cited Source Excerpts** drawer opens, highlights the card, and scrolls it into view; click a second chip from `runbook-checkout-502-latency.md` or `telemetry-snapshot.json`.
-  5. Click **Formula** in the Evidence Confidence bar to show the `98%` score breakdown (`0.40 diversity + 0.30 citations + 0.30 verification - 0.00 penalty`).
+  1. Click **Auth 504 Refusal** right below the composer (`auth-edge-prod`).
+  2. Scroll to the top of the card to show the amber **`Refused — Missing Evidence`** pill, `33% confidence` score, plain-English headline, and **`What's Missing`** bullets (`vpc-flow-logs`, `coredns-metrics`, `idp-jwks-server-logs`).
+  3. Click citation badge **`[1] auth-gateway-timeout.log · L4–4`** (or **`[4]`**) to reveal the inline excerpt preview right inside the card without jumping away, then click **`Open in Sources →`** to open the **Cited Source Excerpts** drawer (`line_id` + `snippetHash`).
+  4. Click **`Baseline Check`** in the bottom chip row to expand the flat emerald baselines (**DB Pool: 24% · Redis: 1.8ms**) and **`BLOCKED — Missing Evidence`**.
+  5. Click **`Reasoning Trace`** -> **`Audit Proof: Inject Bad Citation`** to trigger the live guardrail banner (`1 citation rejected — fail-closed` for synthetic line `999`), then close the Trace panel.
 - **Narration:**
-  > "First, let’s launch Checkout 502. Watch the 5-stage Reasoning Trace stream step by step—correlating the 28.4% error spike right after the v2.18.4 deploy, pulling the rollback runbook, and verifying that the external payment gateway is healthy. Every claim links to exact line numbers across logs, runbooks, and telemetry—click any chip and OpsTrace jumps straight to the highlighted source lines. And that 98% confidence score isn’t a made-up number: click Formula and you see the exact math across three distinct source types."
+  > "First, let’s run Auth 504 Refusal. OpsTrace parses the uploaded telemetry, computes that Postgres is at 24% pool utilization and Redis is responding in 1.8 milliseconds, rules both out, and halts honestly at Refused — Missing Evidence with a 33% confidence cap—no blind restart commands. Hover or click any citation pill to preview exact log lines in place, expand Baseline Check to see why promotion is blocked, or open Reasoning Trace and click Audit Proof: Inject Bad Citation to watch our fail-closed validator strip a synthetic line 999 live."
 
 ---
 
-## `1:10–2:15` — Scenario 2 (`auth-timeout-ambiguous`): Refutation, Flat Baselines & Live Audit Proof
+## `1:25–2:10` — Grounded Incident (`Checkout 502`) & Exportable COE
 - **Action:**
-  1. In the left sidebar under **Demo Scenarios**, select **Auth 504 (Refuted Hypothesis)** and click **Run Live Demo Incident**.
-  2. Point out the flat emerald **DB Pool: 24%** and **Redis: 1.8ms** baseline sparklines below the `85%` saturation threshold, the red **REFUTED** badge on Stage 3, the amber **INSUFFICIENT** badges on Stages 4 & 5, the **Refuted Hypotheses (2)** + **Missing Evidence Gate** callouts, and the **33%** capped confidence score.
-  3. Click **Audit Proof: Inject Bad Citation** in the Reasoning Trace bar to trigger the live guardrail banner (`1 citation rejected — fail-closed`).
+  1. Click **`New Session`** in the sub-header, then click **`Checkout 502`**.
+  2. Highlight **`Verified Root Cause`** (`98% confidence`), crisp **`Key Evidence`** bullets (`PR #4821` unindexed scan on `order_audit_events`, PgBouncer `148 waiting`, healthy `payment-gateway`), and the copyable **`Recommended Next Step`** rollback/SQL block.
+  3. Click **`Context & Dependency Path`** chip (shows `envoy-ingress -> checkout-api v2.18.4 -> pgbouncer -> checkout_primary DB`) and **`Baseline Check`** chip (pointing out the explicit **`Simulated demo data`** label on the `0`, `< 0.2%`, `~42ms` recovery check).
+  4. Click **`Export Report`** → **`Preview COE Report`** (show **`Copy Markdown`** / **`Download .md`** / **`Send to Webhook...`**), then close with `Esc`.
 - **Narration:**
-  > "Now watch what happens when evidence is ambiguous. On this Auth 504 incident, intuition says the database pool or Redis stalled. OpsTrace checks the metrics, plots flat green baselines for DB Pool at 24% and Redis at 1.8 milliseconds, explicitly refutes both, and halts at Insufficient Evidence with confidence capped at 33%—listing the exact missing VPC, CoreDNS, and IdP logs instead of recommending a blind restart. Better yet, click Audit Proof: Inject Bad Citation—it injects a synthetic line 999 into the pipeline, and our fail-closed validator catches and strips it live."
+  > "When logs, runbooks, and telemetry corroborate each other—as in Checkout 502—OpsTrace switches cleanly to Verified Root Cause at 98% confidence, surfacing the exact rollback commands, dependency path, and clearly labeled simulated baseline check. And with one click on Export Report, you get a complete Correction of Errors report or webhook dispatch."
 
 ---
 
-## `2:15–2:40` — Sample Logs, In-App COE Preview, Webhook Dispatch & Close
+## `2:10–2:35` — Custom Raw Log Paste / Symptom Refusal & Close
 - **Action:**
-  1. Point to the 3 one-click **Sample logs** chips (`K8s OOMKilled`, `Lambda Timeout`, `Envoy 502 UC`) above the composer (optionally click **K8s OOMKilled** for a 3-second custom log trace).
-  2. Click **Preview COE** in the chat header to show the live Markdown modal (**Copy Markdown** / **Download .md**) alongside **Export COE** and **Send COE to Webhook** for Slack/Discord/Telegram dispatch.
-  3. Close cleanly on `https://opstrace-sentinel.amplify.app` and mention the GitHub repo.
+  1. Click **`New Session`** and click **`Lambda Timeout`** (or paste a multi-line log directly into the composer / attach via **`+`**) to show how OpsTrace separates a bare timeout symptom (`Hold / Refused — Insufficient Evidence`) from a proven root cause rather than guessing VPC NAT drops.
+  2. End cleanly on `https://opstrace-sentinel.amplify.app`.
 - **Narration:**
-  > "With one click on Export COE, OpsTrace generates a structured Correction of Errors report—complete with verified line ranges, refuted hypotheses, and Five Whys action items—ready for post-incident review. Try OpsTrace Sentinel live at opstrace-sentinel.amplify.app or inspect the full test suite and architecture on GitHub."
+  > "You can also drop `.log` or `.json` files straight into the composer, paste raw logs directly, or test custom samples like Lambda Timeout—where OpsTrace recognizes the 30-second timeout symptom but refuses to invent a VPC NAT root cause without flow logs. Try it live at opstrace-sentinel.amplify.app."

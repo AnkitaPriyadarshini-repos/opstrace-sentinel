@@ -10,7 +10,7 @@
 >
 > **Live Demo (`ap-southeast-2`):** https://opstrace-sentinel.amplify.app *(zero login required in demo mode)*
 
-Every claim is checked against exact 1-based line ranges and `snippetHash` digests (`src/lib/engine/validator.ts` + `src/lib/incident/guardrail.ts`). If telemetry is missing or citations fail verification, OpsTrace halts at `insufficient_evidence` and blocks promotion rather than guessing a fix.
+Every citation is checked against exact 1-based line ranges and `snippetHash` digests (`src/lib/engine/validator.ts` + `src/lib/incident/guardrail.ts`)—confirming excerpt provenance while relying on forensic rules and human review for causal correctness. If telemetry is missing or citations fail verification, OpsTrace halts at `insufficient_evidence` and blocks promotion rather than guessing a fix.
 
 - **Also included:** 5-stage collapsible Reasoning Trace (`Parse → Retrieve → Hypothesize → Verify → Mitigate`), one-click COE Markdown preview/export, SSRF-guarded Slack/Discord/Telegram dispatch (`POST /api/dispatch`), and 3 custom log sample chips.
 
@@ -143,7 +143,7 @@ npm run build       # Production Next.js App Router SSR build
 | **Auth, Database & Storage** | **Simulated** via `LocalMockBackendAdapter` (`localStorage` + zero login for judges) | **Real** via AWS Amplify Gen 2/3 backend config (`amplify/auth`, `amplify/data`, `amplify/storage` — Cognito, AppSync/DynamoDB `allow.owner()`, S3, fail-closed `401`/`403` on `/api/dispatch` & live CloudWatch) |
 | **COE Export & Webhook** | **Real** Markdown COE preview/export + SSRF-guarded HTTPS webhook dispatch | Enforces valid Cognito JWT before dispatching external webhooks |
 
-- **Cognito Demo Account (when `AMPLIFY_OUTPUTS_JSON` is configured):** `<DEMO_COGNITO_EMAIL>` / `<DEMO_COGNITO_PASSWORD>` (or self-register via **Sign In → Sign Up**).
+- **Cognito Authentication (when `AMPLIFY_OUTPUTS_JSON` is configured):** Sign in with your provisioned AWS Cognito user or self-register via **Sign In → Sign Up**; hosted demo evaluation runs without login when `NEXT_PUBLIC_ALLOW_DEMO_MODE=true`.
 
 ---
 

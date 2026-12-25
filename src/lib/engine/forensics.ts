@@ -1,4 +1,5 @@
 import { AnalyzeIncidentRequest, IncidentSeverity } from '@/types/opstrace';
+import { hasPositiveFailureEvidence } from './negation';
 import { ParsedLogSignals } from './parser';
 
 export type ForensicEvidenceSufficiency = 'causal' | 'symptom_only';
@@ -29,6 +30,7 @@ interface ForensicRule {
   id: string;
   domain: string;
   patterns: RegExp[];
+  isTriggered?: (ctx: { combinedText: string; peakLatency: number }) => boolean;
   build: (ctx: {
     workspaceName: string;
     query: string;
@@ -305,6 +307,14 @@ const FORENSIC_RULES: ForensicRule[] = [
       /\binit_duration\b/i,
       /\breport requestid\b/i,
     ],
+    isTriggered: ({ combinedText, peakLatency }) => {
+      const lines = combinedText.split(/\r?\n/);
+      const hasTimeoutLine = lines.some((l) => hasPositiveFailureEvidence(l, /\btask timed out\b/i));
+      const initMatch = combinedText.match(/\bInit Duration:\s*(\d+(?:\.\d+)?)\s*ms/i) ??
+        combinedText.match(/"Init Duration"\s*:\s*(\d+(?:\.\d+)?)/i);
+      const initMs = initMatch ? Number(initMatch[1]) : 0;
+      return hasTimeoutLine || peakLatency >= 5000 || initMs >= 3000;
+    },
     build: ({ workspaceName, query, combinedText, signals, matchedSnippets, peakLatency }) => {
       const initMatch = combinedText.match(/\bInit Duration:\s*(\d+(?:\.\d+)?)\s*ms/i) ??
         combinedText.match(/"Init Duration"\s*:\s*(\d+(?:\.\d+)?)/i);
@@ -534,7 +544,10 @@ const FORENSIC_RULES: ForensicRule[] = [
       /\bdeadlock detected\b/i,
       /\btoo many connections\b/i,
       /\bremaining connection slots are reserved\b/i,
-      /\bpgbouncer\b/i,
+      /\bPGPoolExhaustedError\b/i,
+      /\bquery_wait_timeout\b/i,
+      /\bcl_waiting\s*[=:]\s*[1-9]\d*/i,
+      /\bpgbouncer\b.*\b(?:exhausted|saturated|timeout|deadlock|fatal|exceeded)\b/i,
     ],
     build: ({ workspaceName, combinedText, signals, matchedSnippets }) => {
       const hasQueryOrActivityEvidence =
@@ -723,8 +736,14 @@ export function matchForensicProfile(
   );
 
   for (const rule of FORENSIC_RULES) {
+    if (rule.isTriggered && !rule.isTriggered({ combinedText, peakLatency: signals.latencyPeaksMs[0] ?? 0 })) {
+      continue;
+    }
+
     const matched = combinedLines.filter(
-      (entry) => entry.text.length > 0 && rule.patterns.some((rx) => rx.test(entry.text))
+      (entry) =>
+        entry.text.length > 0 &&
+        rule.patterns.some((rx) => hasPositiveFailureEvidence(entry.text, rx))
     );
 
     if (matched.length > 0) {

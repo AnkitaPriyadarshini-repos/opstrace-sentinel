@@ -5,6 +5,7 @@ import {
   SupportedFileExtension,
 } from '@/types/opstrace';
 import { computeLineId, computeSnippetHash } from './hash';
+import { hasPositiveFailureEvidence } from './negation';
 
 export interface ParsedLogSignals {
   totalLines: number;
@@ -147,9 +148,21 @@ export function extractLogSignals(
     const rawLevel = String(obj.level ?? obj.severity ?? obj.status ?? '').toUpperCase();
     const rawMsg = String(obj.message ?? obj.msg ?? obj.error ?? obj.reason ?? obj.err ?? '');
     const combined = `${rawLevel} ${rawMsg} ${JSON.stringify(obj)}`;
+    const isHealthyJsonStat =
+      /^(|INFO|DEBUG|TRACE|OK|HEALTH)$/.test(rawLevel) &&
+      (obj.count === 0 ||
+        obj.errors === 0 ||
+        obj.failures === 0 ||
+        obj.ok === true ||
+        obj.healthy === true);
 
+    const failureText = rawMsg || combined;
     if (
-      /ERROR|CRITICAL|FATAL|FAIL|OOMKILLED|CRASHLOOP|TIMEOUT|EXCEPTION|THROTTL|DENIED/i.test(combined) &&
+      !isHealthyJsonStat &&
+      hasPositiveFailureEvidence(
+        failureText,
+        /(ERROR|CRITICAL|FATAL|FAIL|OOMKILLED|CRASHLOOP|TIMEOUT|EXCEPTION|THROTTL|DENIED)/i
+      ) &&
       !errorLines.some((e) => e.documentId === docId && e.line === lineNum)
     ) {
       errorLines.push({
@@ -171,7 +184,10 @@ export function extractLogSignals(
     }
 
     const codeCandidate = obj.statusCode ?? obj.status_code ?? obj.httpStatus ?? obj.status;
-    if (typeof codeCandidate === 'number' || (typeof codeCandidate === 'string' && /^\d{3}$/.test(codeCandidate))) {
+    if (
+      !isHealthyJsonStat &&
+      (typeof codeCandidate === 'number' || (typeof codeCandidate === 'string' && /^\d{3}$/.test(codeCandidate)))
+    ) {
       const codeStr = String(codeCandidate);
       if (/^(500|502|503|504|429)$/.test(codeStr)) {
         httpStatusCounts[codeStr] = (httpStatusCounts[codeStr] ?? 0) + 1;
@@ -185,10 +201,11 @@ export function extractLogSignals(
       }
     }
 
-    const lowerJson = combined.toLowerCase();
-    for (const term of diagnosticTerms) {
-      if (lowerJson.includes(term)) {
-        keywords.add(term);
+    if (!isHealthyJsonStat) {
+      for (const term of diagnosticTerms) {
+        if (hasPositiveFailureEvidence(combined, term)) {
+          keywords.add(term);
+        }
       }
     }
   }
@@ -233,8 +250,9 @@ export function extractLogSignals(
 
       if (doc.category === 'log' || doc.fileType === 'log' || doc.category === 'telemetry') {
         if (
-          /\b(ERROR|CRITICAL|FATAL|Exception|Exhausted|Timeout|OOMKilled|CrashLoopBackOff|ImagePullBackOff|Task timed out|deadlock detected|too many connections|AccessDeniedException|ThrottlingException|ProvisionedThroughputExceededException)\b/i.test(
-            line
+          hasPositiveFailureEvidence(
+            line,
+            /\b(ERROR|CRITICAL|FATAL|Exception|Exhausted|Timeout|OOMKilled|CrashLoopBackOff|ImagePullBackOff|Task timed out|deadlock detected|too many connections|AccessDeniedException|ThrottlingException|ProvisionedThroughputExceededException|upstream_reset|137)\b/i
           ) &&
           !errorLines.some((e) => e.documentId === doc.id && e.line === lineNum)
         ) {
@@ -250,7 +268,7 @@ export function extractLogSignals(
       const statusMatches = line.matchAll(/\bstatus[=:]\s*(\d{3})\b|\b(502|503|504|500|429)\b/g);
       for (const m of statusMatches) {
         const code = m[1] || m[2];
-        if (code) {
+        if (code && /^(500|502|503|504|429)$/.test(code) && hasPositiveFailureEvidence(line, new RegExp(`\\b${code}\\b`))) {
           httpStatusCounts[code] = (httpStatusCounts[code] ?? 0) + 1;
         }
       }
@@ -270,9 +288,8 @@ export function extractLogSignals(
         deployMarkers.add(revMatch[1]);
       }
 
-      const lower = line.toLowerCase();
       for (const term of diagnosticTerms) {
-        if (lower.includes(term)) {
+        if (hasPositiveFailureEvidence(line, term)) {
           keywords.add(term);
         }
       }
