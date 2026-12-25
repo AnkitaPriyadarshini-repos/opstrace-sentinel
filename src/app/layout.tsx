@@ -14,7 +14,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark">
-      <body className="font-sans bg-[#09090B] text-[#FAFAFA] selection:bg-zinc-200 selection:text-zinc-950">
+      <body className="font-sans bg-black text-[#f4f4f5] selection:bg-zinc-200 selection:text-zinc-950">
         {children}
       </body>
     </html>

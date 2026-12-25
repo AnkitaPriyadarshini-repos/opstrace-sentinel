@@ -63,8 +63,8 @@ export function CitationDrawer({
   }
 
   return (
-    <div className="flex max-h-[54%] min-h-[240px] flex-col border-t border-[#26262a] bg-[#141416]">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#26262a] px-4 py-2">
+    <div className="flex max-h-[54%] min-h-[240px] flex-col border-t border-white/[0.06] bg-[#0d0d0f]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-4 py-2">
         <div className="flex items-center gap-2">
           <BookOpen className="h-3.5 w-3.5 text-[#a1a1aa]" />
           <span className="font-sans text-xs font-semibold text-[#f4f4f5]">
@@ -74,7 +74,7 @@ export function CitationDrawer({
         </div>
 
         <div className="flex items-center gap-1.5">
-          <div className="flex items-center gap-0.5 rounded-[5px] border border-[#26262a] bg-[#0c0c0d] p-0.5">
+          <div className="flex items-center gap-0.5 rounded-[5px] border border-white/[0.06] bg-black p-0.5">
             {(['all', 'log', 'runbook', 'telemetry', 'postmortem'] as const).map((cat) => (
               <button
                 key={cat}
@@ -83,7 +83,7 @@ export function CitationDrawer({
                 className={cn(
                   'rounded-[3px] px-2 py-0.5 font-sans text-[11px] capitalize transition-colors duration-150',
                   activeFilter === cat
-                    ? 'bg-[#1c1c20] text-[#f4f4f5]'
+                    ? 'bg-[#111113] text-[#f4f4f5]'
                     : 'text-[#71717a] hover:text-[#a1a1aa]'
                 )}
               >
@@ -94,7 +94,7 @@ export function CitationDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="rounded p-1 text-[#71717a] transition-colors duration-150 hover:bg-[#1c1c20] hover:text-[#f4f4f5]"
+            className="rounded p-1 text-[#71717a] transition-colors duration-150 hover:bg-white/[0.06] hover:text-[#f4f4f5]"
             title="Close drawer"
           >
             <X className="h-3.5 w-3.5" />
@@ -124,13 +124,13 @@ export function CitationDrawer({
                 }}
                 onClick={() => onSelectCitation(citation.id)}
                 className={cn(
-                  'cursor-pointer rounded-md border transition-colors duration-150',
+                  'cursor-pointer rounded-lg border transition-colors duration-150',
                   isSelected
-                    ? 'border-[#f4f4f5]/40 bg-[#1c1c20]'
-                    : 'border-[#26262a] bg-[#0c0c0d] hover:border-[#3f3f46] hover:bg-[#1c1c20]/60'
+                    ? 'border-white/[0.25] bg-[#16161a]'
+                    : 'border-white/[0.06] bg-[#111113] hover:border-white/[0.12]'
                 )}
               >
-                <div className="flex items-center justify-between gap-2 border-b border-[#26262a] px-3 py-1.5">
+                <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] px-3 py-1.5">
                   <div className="flex min-w-0 items-center gap-2">
                     <FileCode2 className="h-3.5 w-3.5 shrink-0 text-[#71717a]" />
                     <span className="truncate font-mono text-[11px] font-medium text-[#f4f4f5]">
@@ -163,7 +163,7 @@ export function CitationDrawer({
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#26262a] bg-[#0c0c0d]/80 px-3 py-1 font-mono text-[10px] text-[#a1a1aa]">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] bg-black/50 px-3 py-1 font-mono text-[10px] text-[#a1a1aa]">
                   <span>{citation.reason}</span>
                   {(citation.line_id || citation.snippetHash) && (
                     <span className="text-[#71717a] tabular-nums">
@@ -173,7 +173,7 @@ export function CitationDrawer({
                   )}
                 </div>
 
-                <div className="overflow-x-auto bg-[#0c0c0d] px-3 py-2 font-mono text-[11px] leading-relaxed">
+                <div className="overflow-x-auto bg-black px-3 py-2 font-mono text-[11px] leading-relaxed">
                   {lines.map((line, idx) => (
                     <div key={idx} className="flex gap-3">
                       <span className="w-7 shrink-0 select-none text-right text-[#71717a] tabular-nums">

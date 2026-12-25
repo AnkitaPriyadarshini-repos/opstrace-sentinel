@@ -30,7 +30,7 @@ export function TelemetrySparkline({ session }: TelemetrySparklineProps) {
     const areaPoints = `8,54 ${points} 232,54`;
 
     return (
-      <div className="rounded-lg bg-white/[0.025] px-4 py-3">
+      <div className="rounded-lg border border-white/[0.06] bg-[#111113] px-4 py-3">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
@@ -42,7 +42,7 @@ export function TelemetrySparkline({ session }: TelemetrySparklineProps) {
             </span>
           </div>
           <span className="font-sans text-[11px] text-[#71717a] tabular-nums">
-            05:45–05:53 UTC
+            Simulated demo data · 05:45–05:53 UTC
           </span>
         </div>
 
@@ -90,7 +90,7 @@ export function TelemetrySparkline({ session }: TelemetrySparklineProps) {
   }
 
   return (
-    <div className="rounded-lg bg-white/[0.025] px-4 py-3">
+    <div className="rounded-lg border border-white/[0.06] bg-[#111113] px-4 py-3">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />

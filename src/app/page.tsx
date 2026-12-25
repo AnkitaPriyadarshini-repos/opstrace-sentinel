@@ -57,24 +57,24 @@ const STREAM_DELAYS_MS = [280, 320, 360, 300, 340] as const;
 
 function DashboardSkeleton() {
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-[#0c0c0d] text-[#f4f4f5]">
-      <div className="flex h-full w-60 shrink-0 flex-col border-r border-[#26262a] bg-[#141416] p-4 space-y-4">
-        <div className="h-6 w-28 animate-pulse rounded bg-[#1c1c20]" />
-        <div className="h-9 w-full animate-pulse rounded bg-[#1c1c20]" />
+    <div className="flex h-screen w-full overflow-hidden bg-black text-[#f4f4f5]">
+      <div className="hidden xl:flex h-full w-60 shrink-0 flex-col border-r border-white/[0.06] bg-[#0d0d0f] p-4 space-y-4">
+        <div className="h-6 w-28 animate-pulse rounded bg-[#111113]" />
+        <div className="h-9 w-full animate-pulse rounded bg-[#111113]" />
         <div className="space-y-2 pt-2">
-          <div className="h-3 w-20 animate-pulse rounded bg-[#1c1c20]" />
-          <div className="h-8 w-full animate-pulse rounded bg-[#1c1c20]/70" />
-          <div className="h-8 w-full animate-pulse rounded bg-[#1c1c20]/50" />
+          <div className="h-3 w-20 animate-pulse rounded bg-[#111113]" />
+          <div className="h-8 w-full animate-pulse rounded bg-[#111113]/80" />
+          <div className="h-8 w-full animate-pulse rounded bg-[#111113]/60" />
         </div>
       </div>
-      <div className="flex flex-1 flex-col min-w-0">
-        <div className="h-10 border-b border-[#26262a] bg-[#141416] px-4 flex items-center justify-between">
-          <div className="h-4 w-48 animate-pulse rounded bg-[#1c1c20]" />
-          <div className="h-6 w-44 animate-pulse rounded bg-[#1c1c20]" />
+      <div className="flex flex-1 flex-col min-w-0 bg-black">
+        <div className="h-11 border-b border-white/[0.06] bg-black px-4 flex items-center justify-between">
+          <div className="h-4 w-48 animate-pulse rounded bg-[#111113]" />
+          <div className="h-6 w-32 animate-pulse rounded bg-[#111113]" />
         </div>
-        <div className="flex flex-1 min-h-0 flex-col p-6 space-y-3">
-          <div className="h-10 w-full animate-pulse rounded-md bg-[#141416]" />
-          <div className="h-64 w-full animate-pulse rounded-md bg-[#141416]/70" />
+        <div className="flex flex-1 min-h-0 flex-col items-center justify-center p-6 space-y-4">
+          <div className="h-7 w-72 animate-pulse rounded-md bg-[#111113]" />
+          <div className="h-24 w-full max-w-2xl animate-pulse rounded-2xl bg-[#111113]" />
         </div>
       </div>
     </div>
@@ -89,7 +89,7 @@ function OpsTraceDashboardInner() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
   const [selectedScenarioId, setSelectedScenarioId] = useState<DemoScenarioId>('checkout-502');
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isTraceOpen, setIsTraceOpen] = useState(false);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([DEMO_WORKSPACE]);
   const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>(DEMO_WORKSPACE_ID);
@@ -258,6 +258,7 @@ function OpsTraceDashboardInner() {
       }
 
       if (!cancelled) {
+        setIsSidebarOpen(typeof window !== 'undefined' && window.innerWidth >= 1280);
         setMode(detectedMode);
         await hydrateWorkspaceData(detectedMode, DEMO_WORKSPACE_ID);
         if (!cancelled) setIsBootstrapping(false);
@@ -726,9 +727,28 @@ function OpsTraceDashboardInner() {
     await runIncidentAnalysis(sample.query, nextDocs, targetWs, true);
   }
 
-  async function handleSendQuery(query: string) {
+  async function handleSendQuery(query: string, pastedLog?: string) {
     if (!activeWorkspace) return;
-    await runIncidentAnalysis(query, documents, activeWorkspace, false);
+    let targetDocs = documents;
+    if (pastedLog && pastedLog.trim()) {
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(11, 19);
+      const fileName = `pasted-log-${stamp}.log`;
+      const category = inferDocumentCategory(fileName, 'log', pastedLog);
+      const summary = summarizeDocument(fileName, category, pastedLog);
+      const saved = await backend.uploadDocument({
+        workspaceId: activeWorkspace.id,
+        title: fileName,
+        fileName,
+        fileType: 'log',
+        category,
+        content: pastedLog,
+        summary,
+      });
+      targetDocs = [saved, ...documents];
+      setDocuments(targetDocs);
+      setSelectedDocumentId(saved.id);
+    }
+    await runIncidentAnalysis(query, targetDocs, activeWorkspace, false);
   }
 
   async function handleUpdateStatus(status: IncidentStatus) {
@@ -771,7 +791,7 @@ function OpsTraceDashboardInner() {
   }
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-[#0c0c0d] text-[#f4f4f5]">
+    <div className="flex h-screen w-full overflow-hidden bg-black text-[#f4f4f5]">
       {isSidebarOpen && (
         <Sidebar
           workspaces={workspaces}
@@ -832,6 +852,7 @@ function OpsTraceDashboardInner() {
             controlVerification={activeControlVerification}
             followupPrompts={activeFollowupPrompts}
             onSendQuery={handleSendQuery}
+            onUploadFiles={handleUploadFiles}
             onUpdateStatus={handleUpdateStatus}
             onOpenCitation={handleOpenCitation}
             onReturnToLogs={() => {

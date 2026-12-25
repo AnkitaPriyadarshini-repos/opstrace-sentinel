@@ -33,8 +33,8 @@ export function TopBar({
   const isLocalSession = !user || mode === 'local' || user.provider === 'local';
 
   return (
-    <header className="flex h-11 w-full min-w-0 shrink-0 items-center justify-between gap-2 border-b border-white/[0.06] bg-[#0e0e11] px-2.5 sm:px-3 lg:px-4 overflow-hidden">
-      <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2 overflow-hidden text-xs">
+    <header className="flex h-11 w-full min-w-0 shrink-0 items-center justify-between gap-2 border-b border-white/[0.06] bg-black px-3 sm:px-4 overflow-hidden">
+      <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden text-xs">
         <button
           type="button"
           onClick={onToggleSidebar}
@@ -47,25 +47,15 @@ export function TopBar({
         <span className="shrink-0 font-sans text-[13px] font-medium tracking-[-0.01em] text-[#f4f4f5]">
           OpsTrace
         </span>
-        <span className="shrink-0 text-[#52525b]">/</span>
+        <span className="shrink-0 text-[#52525b]">·</span>
         <span className="min-w-0 truncate font-sans text-xs text-[#a1a1aa]">
           {workspace?.name ?? 'loading'}
         </span>
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
-        <span
-          className={cn(
-            'hidden lg:inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-white/[0.04] px-2 py-0.5 font-sans text-[11px] font-medium',
-            isLiveFeed ? 'text-emerald-400' : 'text-[#a1a1aa]'
-          )}
-        >
-          {isLiveFeed && <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />}
-          <span>{ingestionMode}</span>
-        </span>
-
         <div
-          className="flex shrink-0 items-center rounded-md bg-white/[0.04] p-0.5"
+          className="flex shrink-0 items-center rounded-md bg-[#111113] border border-white/[0.06] p-0.5"
           title={
             amplifyReady
               ? 'Switch between Local and AWS Amplify mode'
@@ -78,7 +68,7 @@ export function TopBar({
             className={cn(
               'whitespace-nowrap rounded-[4px] px-2 py-0.5 font-sans text-[11px] font-medium transition-colors duration-150',
               mode === 'local'
-                ? 'bg-white/[0.1] text-[#f4f4f5]'
+                ? 'bg-white/[0.12] text-[#f4f4f5]'
                 : 'text-[#71717a] hover:text-[#a1a1aa]'
             )}
           >
@@ -90,7 +80,7 @@ export function TopBar({
             className={cn(
               'whitespace-nowrap rounded-[4px] px-2 py-0.5 font-sans text-[11px] font-medium transition-colors duration-150',
               mode === 'aws'
-                ? 'bg-white/[0.1] text-[#f4f4f5]'
+                ? 'bg-white/[0.12] text-[#f4f4f5]'
                 : 'text-[#71717a] hover:text-[#a1a1aa]'
             )}
           >
@@ -99,8 +89,17 @@ export function TopBar({
         </div>
 
         {isLocalSession ? (
-          <span className="inline-flex shrink-0 whitespace-nowrap rounded-md bg-white/[0.04] px-2 py-0.5 font-sans text-[11px] font-medium text-[#a1a1aa]">
-            Demo<span className="hidden xl:inline">&nbsp;Session</span>
+          <span
+            title={`Ingestion mode: ${ingestionMode}`}
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-white/[0.06] bg-[#111113] px-2 py-0.5 font-sans text-[11px] font-medium text-[#a1a1aa]"
+          >
+            <span
+              className={cn(
+                'h-1.5 w-1.5 rounded-full',
+                isLiveFeed ? 'bg-emerald-400' : 'bg-[#71717a]'
+              )}
+            />
+            <span>Demo</span>
           </span>
         ) : user ? (
           <div className="flex shrink-0 items-center gap-1.5 rounded-md bg-white/[0.04] px-2 py-0.5">

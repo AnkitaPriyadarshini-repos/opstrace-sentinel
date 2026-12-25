@@ -33,7 +33,7 @@ function CopyableCodeBlock({
   }
 
   return (
-    <div className="my-3 w-full min-w-0 max-w-full overflow-hidden rounded-lg bg-[#0b0b0d]">
+    <div className="my-3 w-full min-w-0 max-w-full overflow-hidden rounded-lg border border-white/[0.06] bg-[#09090b]">
       <div className="flex items-center justify-between border-b border-white/[0.06] px-3.5 py-1.5">
         <span className="font-sans text-[11px] font-medium uppercase tracking-[0.04em] text-[#71717a]">
           {language || 'command'}
@@ -157,7 +157,7 @@ function renderInlineTokens(text: string, keyPrefix = 'in'): ReactNode[] {
       nodes.push(
         <code
           key={`${keyPrefix}-c-${tokenIdx++}`}
-          className="rounded border border-[#26262a] bg-[#0c0c0d] px-1.5 py-0.5 font-mono text-[11.5px] text-[#f4f4f5]"
+          className="rounded border border-white/[0.06] bg-[#111113] px-1.5 py-0.5 font-mono text-[11.5px] text-[#f4f4f5]"
         >
           {next.inner}
         </code>
@@ -268,7 +268,7 @@ function renderTextBlocks(text: string, keyPrefix: string): ReactNode[] {
     blocks.push(
       <p
         key={`${keyPrefix}-p-${blockIdx++}`}
-        className="font-sans text-[13.5px] leading-relaxed text-[#d4d4d8]"
+        className="font-sans text-sm leading-relaxed text-[#d4d4d8]"
       >
         {renderInlineTokens(paraLines.join(' '), `${keyPrefix}-pi-${blockIdx}`)}
       </p>

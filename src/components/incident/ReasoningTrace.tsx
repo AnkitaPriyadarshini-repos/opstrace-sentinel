@@ -108,9 +108,9 @@ export function ReasoningTrace({
   const displayedDurationMs = isAnalyzing ? liveElapsedMs : totalLatencyMs;
 
   return (
-    <section className="flex h-full w-[34%] min-w-[296px] max-w-[400px] shrink-0 flex-col overflow-hidden border-l border-[#26262a] bg-[#141416]">
+    <section className="flex h-full w-[300px] lg:w-[330px] xl:w-[360px] shrink-0 flex-col overflow-hidden border-l border-white/[0.06] bg-[#0d0d0f]">
       {/* Header */}
-      <div className="flex h-11 min-w-0 shrink-0 items-center justify-between gap-2 border-b border-[#26262a] bg-[#141416] px-3">
+      <div className="flex h-11 min-w-0 shrink-0 items-center justify-between gap-2 border-b border-white/[0.06] bg-[#0d0d0f] px-3">
         <div className="flex min-w-0 items-center gap-1.5">
           <Cpu
             className={cn(
@@ -160,7 +160,7 @@ export function ReasoningTrace({
 
       {/* Evidence-Computed Confidence Breakdown Bar */}
       {!isAnalyzing && confidenceBreakdown && (
-        <div className="border-b border-[#26262a] bg-[#0c0c0d] px-3 py-2 xl:px-4 space-y-2">
+        <div className="border-b border-white/[0.06] bg-black px-3 py-2 xl:px-4 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             {verdict && (
               <span className="inline-flex items-center gap-1.5 font-sans text-[11px] font-medium text-[#d4d4d8]">
@@ -203,7 +203,7 @@ export function ReasoningTrace({
                 'inline-flex shrink-0 items-center gap-1 rounded-[4px] border px-2 py-0.5 font-mono text-[10px] font-medium transition-colors duration-150',
                 auditProofActive
                   ? 'border-amber-500/35 bg-amber-500/10 text-amber-300'
-                  : 'border-[#26262a] bg-[#141416] text-[#a1a1aa] hover:border-[#3f3f46] hover:bg-[#1c1c20] hover:text-[#f4f4f5]'
+                  : 'border-white/[0.06] bg-[#111113] text-[#a1a1aa] hover:border-white/[0.16] hover:text-[#f4f4f5]'
               )}
             >
               <FlaskConical className="h-3 w-3" />
@@ -233,7 +233,7 @@ export function ReasoningTrace({
           )}
 
           {showConfidenceDetail && (
-            <div className="mt-2 rounded border border-[#26262a] bg-[#141416] p-2 font-mono text-[10px] text-[#71717a] tabular-nums space-y-1">
+            <div className="mt-2 rounded border border-white/[0.06] bg-[#111113] p-2 font-mono text-[10px] text-[#71717a] tabular-nums space-y-1">
               <div className="grid grid-cols-2 gap-1">
                 <span>
                   Diversity ({confidenceBreakdown.sourceDiversityCount}/3):{' '}
@@ -260,7 +260,7 @@ export function ReasoningTrace({
                   </strong>
                 </span>
               </div>
-              <div className="border-t border-[#26262a] pt-1 text-[#a1a1aa]">
+              <div className="border-t border-white/[0.06] pt-1 text-[#a1a1aa]">
                 {confidenceBreakdown.rationale}
               </div>
             </div>
@@ -298,8 +298,8 @@ export function ReasoningTrace({
         )}
 
         {steps.length === 0 ? (
-          <div className="rounded-md border border-[#26262a] bg-[#0c0c0d] p-3.5">
-            <div className="mb-3 flex items-center justify-between border-b border-[#26262a] pb-2">
+          <div className="rounded-md border border-white/[0.06] bg-[#111113] p-3.5">
+            <div className="mb-3 flex items-center justify-between border-b border-white/[0.06] pb-2">
               <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-[#71717a]">
                 Execution Pipeline
               </span>
@@ -324,7 +324,7 @@ export function ReasoningTrace({
                     {!isLast && (
                       <div
                         aria-hidden="true"
-                        className="absolute left-[18px] top-7 -bottom-1 w-px bg-[#26262a]"
+                        className="absolute left-[18px] top-7 -bottom-1 w-px bg-white/[0.06]"
                       />
                     )}
                     <span
@@ -332,7 +332,7 @@ export function ReasoningTrace({
                         'relative z-10 flex h-5 w-5 shrink-0 items-center justify-center rounded-[4px] border font-mono text-[10px] font-semibold tabular-nums transition-colors duration-150',
                         isStarting
                           ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-400'
-                          : 'border-[#26262a] bg-[#141416] text-[#a1a1aa] group-hover:border-[#3f3f46] group-hover:text-[#f4f4f5]'
+                          : 'border-white/[0.06] bg-black text-[#a1a1aa] group-hover:border-white/[0.16] group-hover:text-[#f4f4f5]'
                       )}
                     >
                       0{idx + 1}
@@ -384,14 +384,14 @@ export function ReasoningTrace({
                   className={cn(
                     'rounded-md border transition-colors duration-150',
                     step.status === 'running'
-                      ? 'border-[#3f3f46] bg-[#1c1c20]'
+                      ? 'border-white/[0.16] bg-[#16161a]'
                       : step.status === 'refuted'
                         ? 'border-rose-500/25 bg-rose-950/10'
                         : step.status === 'insufficient_evidence'
                           ? 'border-dashed border-amber-500/30 bg-amber-950/10'
                           : step.status === 'completed'
-                            ? 'border-[#26262a] bg-[#0c0c0d] hover:border-[#3f3f46]'
-                            : 'border-[#26262a]/60 bg-[#0c0c0d] opacity-60'
+                            ? 'border-white/[0.06] bg-[#111113] hover:border-white/[0.14]'
+                            : 'border-white/[0.04] bg-[#111113] opacity-60'
                   )}
                 >
                   {/* Card Header */}
@@ -462,13 +462,13 @@ export function ReasoningTrace({
                   </button>
 
                   {/* Card Summary */}
-                  <div className="border-t border-[#26262a] px-3 py-2 font-sans text-xs leading-relaxed text-[#a1a1aa]">
+                  <div className="border-t border-white/[0.06] px-3 py-2 font-sans text-xs leading-relaxed text-[#a1a1aa]">
                     {step.summary}
                   </div>
 
                   {/* Expanded Evidence & Findings */}
                   {isExpanded && isFinished && (
-                    <div className="border-t border-[#26262a] bg-[#141416] px-3 py-2.5 space-y-2.5">
+                    <div className="border-t border-white/[0.06] bg-black/50 px-3 py-2.5 space-y-2.5">
                       {step.findings.length > 0 && (
                         <ul className="space-y-1">
                           {step.findings.map((finding, fIdx) => (
@@ -494,7 +494,7 @@ export function ReasoningTrace({
                       )}
 
                       {step.details && (
-                        <pre className="overflow-x-auto rounded border border-[#26262a] bg-[#0c0c0d] p-2 font-mono text-[10.5px] leading-relaxed text-[#a1a1aa] whitespace-pre-wrap">
+                        <pre className="overflow-x-auto rounded border border-white/[0.06] bg-black p-2 font-mono text-[10.5px] leading-relaxed text-[#a1a1aa] whitespace-pre-wrap">
                           {step.details}
                         </pre>
                       )}
@@ -509,7 +509,7 @@ export function ReasoningTrace({
                               key={cit.id}
                               type="button"
                               onClick={() => onOpenCitation(cit.id)}
-                              className="rounded-[4px] border border-[#26262a] bg-[#0c0c0d] px-1.5 py-0.5 font-mono text-[10px] text-[#d4d4d8] tabular-nums transition-colors duration-150 hover:border-[#3f3f46] hover:bg-[#1c1c20] hover:text-[#f4f4f5]"
+                              className="rounded-[4px] border border-white/[0.06] bg-black px-1.5 py-0.5 font-mono text-[10px] text-[#d4d4d8] tabular-nums transition-colors duration-150 hover:border-white/[0.16] hover:text-[#f4f4f5]"
                             >
                               {cit.fileName}:L{cit.startLine}-{cit.endLine}
                             </button>

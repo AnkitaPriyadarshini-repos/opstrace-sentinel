@@ -101,7 +101,7 @@ export function Sidebar({
   })();
 
   return (
-    <aside className="flex h-full w-44 md:w-52 lg:w-56 xl:w-60 shrink-0 flex-col border-r border-white/[0.06] bg-[#101013]">
+    <aside className="flex h-full w-56 xl:w-60 shrink-0 flex-col border-r border-white/[0.06] bg-[#0d0d0f]">
       {/* Scrollable Workbench Navigation */}
       <div className="flex-1 overflow-y-auto px-3 py-3 space-y-5">
         {/* Workspaces */}
@@ -123,21 +123,21 @@ export function Sidebar({
           {isCreatingWs && (
             <form
               onSubmit={handleCreateSubmit}
-              className="mb-2 space-y-2 rounded-md border border-[#26262a] bg-[#0c0c0d] p-2"
+              className="mb-2 space-y-2 rounded-md border border-white/[0.06] bg-[#111113] p-2"
             >
               <input
                 type="text"
                 value={newWsName}
                 onChange={(e) => setNewWsName(e.target.value)}
                 placeholder="payments-edge-prod"
-                className="w-full rounded-[4px] border border-[#26262a] bg-[#141416] px-2 py-1 font-mono text-xs text-[#f4f4f5] placeholder:text-[#71717a] focus:border-[#52525b] focus:outline-none"
+                className="w-full rounded-[4px] border border-white/[0.06] bg-black px-2 py-1 font-mono text-xs text-[#f4f4f5] placeholder:text-[#71717a] focus:border-white/[0.2] focus:outline-none"
                 autoFocus
               />
               <div className="flex items-center justify-between gap-2">
                 <select
                   value={newWsEnv}
                   onChange={(e) => setNewWsEnv(e.target.value as EnvironmentTier)}
-                  className="rounded-[4px] border border-[#26262a] bg-[#141416] px-2 py-1 font-mono text-[11px] text-[#a1a1aa] focus:outline-none"
+                  className="rounded-[4px] border border-white/[0.06] bg-black px-2 py-1 font-mono text-[11px] text-[#a1a1aa] focus:outline-none"
                 >
                   <option value="production">production</option>
                   <option value="staging">staging</option>
@@ -145,7 +145,7 @@ export function Sidebar({
                 </select>
                 <button
                   type="submit"
-                  className="rounded-[4px] bg-[#f4f4f5] px-2.5 py-1 font-sans text-[11px] font-medium text-[#0c0c0d] hover:bg-white"
+                  className="rounded-[4px] bg-[#f4f4f5] px-2.5 py-1 font-sans text-[11px] font-medium text-black hover:bg-white"
                 >
                   Create
                 </button>
@@ -162,10 +162,10 @@ export function Sidebar({
                   type="button"
                   onClick={() => onSelectWorkspace(ws.id)}
                   className={cn(
-                    'flex w-full items-center justify-between rounded-[5px] border px-2 py-1.5 text-left transition-colors duration-150',
+                    'flex w-full items-center justify-between rounded-md border px-2 py-1.5 text-left transition-colors duration-150',
                     active
-                      ? 'border-[#26262a] bg-[#1c1c20] text-[#f4f4f5]'
-                      : 'border-transparent text-[#a1a1aa] hover:bg-[#1c1c20]/60 hover:text-[#f4f4f5]'
+                      ? 'border-white/[0.08] bg-[#111113] text-[#f4f4f5]'
+                      : 'border-transparent text-[#a1a1aa] hover:bg-white/[0.04] hover:text-[#f4f4f5]'
                   )}
                 >
                   <span className="flex min-w-0 items-center gap-2">
@@ -201,10 +201,10 @@ export function Sidebar({
               void handleFiles(e.dataTransfer.files);
             }}
             className={cn(
-              'mb-2.5 rounded-[5px] border border-dashed p-2 text-center transition-colors duration-150',
+              'mb-2.5 rounded-md border border-dashed p-2 text-center transition-colors duration-150',
               isDragging
-                ? 'border-[#a1a1aa] bg-[#1c1c20]'
-                : 'border-[#26262a] bg-[#0c0c0d]/60 hover:border-[#3f3f46] hover:bg-[#1c1c20]/60'
+                ? 'border-white/[0.25] bg-[#111113]'
+                : 'border-white/[0.08] bg-[#111113]/60 hover:border-white/[0.16] hover:bg-[#111113]'
             )}
           >
             <input
@@ -244,10 +244,10 @@ export function Sidebar({
                   <div
                     key={doc.id}
                     className={cn(
-                      'group flex items-start justify-between gap-1 rounded-[5px] border px-2 py-1.5 transition-colors duration-150',
+                      'group flex items-start justify-between gap-1 rounded-md border px-2 py-1.5 transition-colors duration-150',
                       isSelected
-                        ? 'border-[#26262a] bg-[#1c1c20] text-[#f4f4f5]'
-                        : 'border-transparent text-[#a1a1aa] hover:bg-[#1c1c20]/60 hover:text-[#f4f4f5]'
+                        ? 'border-white/[0.08] bg-[#111113] text-[#f4f4f5]'
+                        : 'border-transparent text-[#a1a1aa] hover:bg-white/[0.04] hover:text-[#f4f4f5]'
                     )}
                   >
                     <button
@@ -304,10 +304,10 @@ export function Sidebar({
                     type="button"
                     onClick={() => onSelectSession(session.id)}
                     className={cn(
-                      'w-full rounded-[5px] border px-2 py-1.5 text-left transition-colors duration-150',
+                      'w-full rounded-md border px-2 py-1.5 text-left transition-colors duration-150',
                       active
-                        ? 'border-[#26262a] bg-[#1c1c20] text-[#f4f4f5]'
-                        : 'border-transparent text-[#a1a1aa] hover:bg-[#1c1c20]/60 hover:text-[#f4f4f5]'
+                        ? 'border-white/[0.08] bg-[#111113] text-[#f4f4f5]'
+                        : 'border-transparent text-[#a1a1aa] hover:bg-white/[0.04] hover:text-[#f4f4f5]'
                     )}
                   >
                     <div className="truncate font-sans text-xs font-medium">{session.title}</div>

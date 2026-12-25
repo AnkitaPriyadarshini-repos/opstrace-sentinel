@@ -7,15 +7,16 @@
 
 :root {
   color-scheme: dark;
-  --bg-canvas: #0c0c0d;
-  --bg-panel: #141416;
-  --border-hairline: #26262a;
+  --bg-canvas: #000000;
+  --bg-sidebar: #0d0d0f;
+  --bg-panel: #111113;
+  --border-hairline: rgba(255, 255, 255, 0.06);
 }
 
 html,
 body {
   height: 100%;
-  background-color: #0c0c0d;
+  background-color: #000000;
   color: #f4f4f5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
