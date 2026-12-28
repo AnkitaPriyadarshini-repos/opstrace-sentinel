@@ -177,6 +177,10 @@ const FORENSIC_RULES: ForensicRule[] = [
         );
 
       if (!hasProbeOrExitCause) {
+        const hasCrashLoopToken = /\bcrashloopbackoff\b/i.test(combinedText);
+        const restartLabel = hasCrashLoopToken
+          ? '`CrashLoopBackOff` restart events'
+          : 'pod restart events in the matched log lines';
         const missingEvidence = [
           'Previous container stdout/stderr (`kubectl logs <pod> --previous`)',
           'Kubelet probe failure details (`kubectl describe pod`)',
@@ -186,16 +190,19 @@ const FORENSIC_RULES: ForensicRule[] = [
           domain: 'Kubernetes CrashLoop / Probes',
           evidenceSufficiency: 'symptom_only',
           missingEvidence,
-          sessionTitle: `SEV-2: CrashLoopBackOff Symptom Observed in ${workspaceName} (Insufficient Evidence)`,
+          sessionTitle: hasCrashLoopToken
+            ? `SEV-2: CrashLoopBackOff Symptom Observed in ${workspaceName} (Insufficient Evidence)`
+            : `SEV-2: Pod Restart / Probe Symptom Observed in ${workspaceName} (Insufficient Evidence)`,
           severity: 'sev2',
           queryBoost: 'CrashLoopBackOff back-off restarting failed container',
           runbookBoost: 'crashloop logs previous container',
-          hypothesisSummary:
-            'Symptom observed: CrashLoopBackOff shows container restarts, without container stderr or probe failure reasons.',
-          causalChainDetails: `CrashLoopBackOff restart symptom lines:\n${matchedSnippets.join('\n')}`,
-          hypothesisFindings: ['Restarts observed, but exit reason / stderr logs are absent'],
+          hypothesisSummary: `Symptom observed in the matched log lines (${restartLabel}), without container stderr or probe failure details explaining why the container exited.`,
+          causalChainDetails: `Matched restart symptom lines:\n${matchedSnippets.join('\n')}`,
+          hypothesisFindings: [
+            `Observed ${restartLabel}; container exit reason and stderr logs are absent`,
+          ],
           verificationSummary:
-            'Insufficient evidence: CrashLoopBackOff is a restart symptom; container exit reason is missing.',
+            'Insufficient evidence: container restarts in the matched log lines are a symptom; container exit reason is missing.',
           verificationDetails: `Missing artifacts:\n${missingEvidence.map((m) => `- ${m}`).join('\n')}`,
           verificationFindings: [`Missing evidence: ${missingEvidence.join(', ')}`],
           mitigationSummary:
@@ -203,9 +210,9 @@ const FORENSIC_RULES: ForensicRule[] = [
           mitigationDetails: `Read-only diagnostic collection only:\n- \`kubectl logs <pod> --previous -n <namespace>\``,
           mitigationFindings: ['Production changes withheld until container exit logs are inspected'],
           answerMarkdown: [
-            `### Symptom Observed: \`CrashLoopBackOff\` in \`${workspaceName}\` (Insufficient Evidence)`,
+            `### Symptom Observed: ${hasCrashLoopToken ? '`CrashLoopBackOff`' : 'Pod Restart / Probe Failure'} in \`${workspaceName}\` (Insufficient Evidence)`,
             '',
-            '**Status**: Kubelet restart events confirm the pod is looping, but the uploaded log does not include container stderr or probe error details.',
+            `**Status**: The matched log lines confirm ${restartLabel}, but do not include container stderr or exit details explaining the root failure.`,
             '',
             '**Observed Evidence**:',
             ...matchedSnippets.map((line) => `- \`${line}\``),
@@ -226,19 +233,17 @@ const FORENSIC_RULES: ForensicRule[] = [
         queryBoost: 'CrashLoopBackOff readiness liveness probe failed back-off restarting',
         runbookBoost: 'crashloop readiness liveness startup probe rollback',
         hypothesisSummary:
-          'Containers are failing startup or readiness/liveness probes, triggering kubelet restarts and CrashLoopBackOff.',
+          'Containers failed startup/probe or entrypoint execution per the matched kubelet log lines, triggering container restarts.',
         causalChainDetails: `Detected probe/restart failures${peakLatency ? ` (peak latency ${peakLatency}ms)` : ''}:\n${matchedSnippets.join('\n')}`,
         hypothesisFindings: [
           'Kubelet terminated or unrouted pods after repeated probe or entrypoint failures',
           `Observed ${signals.errorLines.length} error lines and ${signals.warnLines.length} warnings`,
         ],
         verificationSummary:
-          'Verified CrashLoopBackOff and probe/exit failure events directly in container/cluster logs.',
+          'Verified probe/exit failure events directly in the matched log lines.',
         verificationDetails:
-          'Probe/exit details explain both endpoint removal from Service endpoints and exponential restart backoff.',
-        verificationFindings: [
-          'Confirmed kubelet probe/exit failure event in source lines',
-        ],
+          'Probe/exit details explain endpoint removal and container restart backoff.',
+        verificationFindings: ['Confirmed kubelet probe/exit failure event in matched log lines'],
         mitigationSummary:
           'Inspect previous container crash logs, relax aggressive probe thresholds, or roll back broken config/env vars.',
         mitigationDetails:
@@ -247,9 +252,9 @@ const FORENSIC_RULES: ForensicRule[] = [
           'Captures exact exit stack trace via `--previous` before pod rotation',
         ],
         answerMarkdown: [
-          `### Incident Assessment: Kubernetes \`CrashLoopBackOff\` / Probe Failure`,
+          `### Incident Assessment: Kubernetes Probe / Startup Failure`,
           '',
-          `**Root Cause**: Logs in \`${workspaceName}\` show kubelet probe failures or container startup exit causes driving \`CrashLoopBackOff\`.`,
+          `**Root Cause**: The matched log lines in \`${workspaceName}\` show kubelet probe failures or container startup exit causes driving restarts.`,
           '',
           '**Verified Evidence**:',
           ...matchedSnippets.map((line) => `- \`${line}\``),
@@ -265,38 +270,43 @@ const FORENSIC_RULES: ForensicRule[] = [
     id: 'k8s-imagepull',
     domain: 'Kubernetes Registry / ImagePull',
     patterns: [/\bimagepullbackoff\b/i, /\berrimagepull\b/i, /\bmanifest unknown\b/i],
-    build: ({ workspaceName, matchedSnippets }) => ({
-      id: 'k8s-imagepull',
-      domain: 'Kubernetes Registry / ImagePull',
-      evidenceSufficiency: 'causal',
-      missingEvidence: [],
-      sessionTitle: `SEV-2: ImagePullBackOff / Registry Auth Failure in ${workspaceName}`,
-      severity: 'sev2',
-      queryBoost: 'ImagePullBackOff ErrImagePull manifest unknown repository pull',
-      runbookBoost: 'imagepullbackoff ecr registry secret tag',
-      hypothesisSummary:
-        'Nodes cannot pull the container image tag or lack valid registry credentials (ImagePullBackOff / ErrImagePull).',
-      causalChainDetails: `Image pull errors found:\n${matchedSnippets.join('\n')}`,
-      hypothesisFindings: [
-        'Container runtime rejected image pull due to missing manifest tag or expired ECR/registry auth',
-      ],
-      verificationSummary: 'Confirmed ImagePullBackOff / ErrImagePull event in uploaded logs.',
-      verificationDetails: 'Failure occurs prior to container start; application code is not yet executing.',
-      verificationFindings: ['Isolated failure to image tag/registry pull stage'],
-      mitigationSummary:
-        'Verify image tag exists in ECR/registry, check IAM node role / imagePullSecrets, and restore last known good tag.',
-      mitigationDetails:
-        '1. Verify image URI & tag in registry (`aws ecr describe-images ...`)\n2. Refresh `imagePullSecrets` or node IAM `ecr:GetDownloadUrlForLayer`\n3. Pin Deployment back to the prior verified digest.',
-      mitigationFindings: ['Zero code changes required; fixes scheduling immediately'],
-      answerMarkdown: [
-        `### Incident Assessment: \`ImagePullBackOff\` in \`${workspaceName}\``,
-        '',
-        '**Root Cause**: Kubelet failed to fetch the target image manifest or authenticate to the container registry.',
-        '',
-        '**Verified Evidence**:',
-        ...matchedSnippets.map((line) => `- \`${line}\``),
-      ].join('\n'),
-    }),
+    build: ({ workspaceName, combinedText, matchedSnippets }) => {
+      const hasPullBackOff = /\bimagepullbackoff\b/i.test(combinedText);
+      const isEcr = /\becr\b/i.test(combinedText);
+      return {
+        id: 'k8s-imagepull',
+        domain: 'Kubernetes Registry / ImagePull',
+        evidenceSufficiency: 'causal',
+        missingEvidence: [],
+        sessionTitle: `SEV-2: ${hasPullBackOff ? 'ImagePullBackOff' : 'Container Image Pull'} / Registry Failure in ${workspaceName}`,
+        severity: 'sev2',
+        queryBoost: 'ImagePullBackOff ErrImagePull manifest unknown repository pull',
+        runbookBoost: 'imagepullbackoff ecr registry secret tag',
+        hypothesisSummary:
+          'Nodes cannot pull the target container image manifest or lack registry credentials per the matched log lines.',
+        causalChainDetails: `Image pull errors found:\n${matchedSnippets.join('\n')}`,
+        hypothesisFindings: [
+          'Container runtime rejected image pull per the matched registry/manifest log lines',
+        ],
+        verificationSummary: 'Confirmed image pull / manifest failure in the matched log lines.',
+        verificationDetails:
+          'Failure occurs prior to container start; application code is not yet executing.',
+        verificationFindings: ['Isolated failure to container image pull stage'],
+        mitigationSummary:
+          'Verify the target image tag exists in the container registry, check pull credentials, and restore last known good tag.',
+        mitigationDetails:
+          '1. Verify image URI & tag in the container registry\n2. Refresh `imagePullSecrets` or node pull role permissions\n3. Pin Deployment back to the prior verified digest.',
+        mitigationFindings: ['Zero code changes required; fixes scheduling immediately'],
+        answerMarkdown: [
+          `### Incident Assessment: ${hasPullBackOff ? '`ImagePullBackOff`' : 'Container Image Pull Failure'} in \`${workspaceName}\``,
+          '',
+          `**Root Cause**: The matched log lines show kubelet failed to fetch the target image manifest or authenticate to the ${isEcr ? 'ECR ' : ''}container registry.`,
+          '',
+          '**Verified Evidence**:',
+          ...matchedSnippets.map((line) => `- \`${line}\``),
+        ].join('\n'),
+      };
+    },
   },
   {
     id: 'aws-lambda-timeout',
@@ -390,7 +400,7 @@ const FORENSIC_RULES: ForensicRule[] = [
           answerMarkdown: [
             `### Symptom Observed: AWS Lambda Timeout in \`${workspaceName}\` (Insufficient Evidence)`,
             '',
-            `**Status: Insufficient Evidence for Root Cause** — CloudWatch confirms the invocation hit its execution ceiling (\`Task timed out\`${peakLatency ? `, \`${peakLatency}ms\`` : ''}), which is a **symptom**, not a root cause. ${initNote}`,
+            `**Status: Insufficient Evidence for Root Cause** — The matched log lines confirm the invocation hit its execution ceiling${peakLatency ? ` (\`${peakLatency}ms\`)` : ''}, which is a **symptom**, not a root cause. ${initNote}`,
             '',
             ...(asksVpcOrNat && !hasVpcEvidence
               ? [
@@ -455,50 +465,56 @@ const FORENSIC_RULES: ForensicRule[] = [
   },
   {
     id: 'aws-throttling',
-    domain: 'AWS Throttling / DynamoDB Quota',
+    domain: 'AWS Throttling / Quota',
     patterns: [
       /\bprovisionedthroughputexceededexception\b/i,
       /\bthrottlingexception\b/i,
       /\bthroughput exceeds the current capacity\b/i,
       /\brate exceeded\b/i,
     ],
-    build: ({ workspaceName, signals, matchedSnippets }) => ({
-      id: 'aws-throttling',
-      domain: 'AWS Throttling / DynamoDB Quota',
-      evidenceSufficiency: 'causal',
-      missingEvidence: [],
-      sessionTitle: `SEV-1: AWS Throttling / DynamoDB Capacity Exhaustion in ${workspaceName}`,
-      severity: 'sev1',
-      queryBoost: 'ProvisionedThroughputExceededException ThrottlingException 429 capacity rate exceeded',
-      runbookBoost: 'dynamodb throttling backoff on-demand quota burst',
-      hypothesisSummary:
-        'Requests are being rejected by AWS throttling limits (ProvisionedThroughputExceededException / ThrottlingException) due to burst traffic or a hot partition key.',
-      causalChainDetails: `Throttling errors matched (${signals.errorLines.length} error lines):\n${matchedSnippets.join('\n')}`,
-      hypothesisFindings: [
-        'AWS API / DynamoDB table rejected requests exceeding provisioned WCU/RCU or account RPS quota',
-      ],
-      verificationSummary:
-        'Confirmed explicit AWS throttling exception codes in uploaded logs/JSON events.',
-      verificationDetails: '429/ProvisionedThroughputExceededException rules out syntax bugs and isolates capacity/partition distribution.',
-      verificationFindings: ['ThrottlingException / ProvisionedThroughputExceededException verified'],
-      mitigationSummary:
-        'Switch DynamoDB table to On-Demand (or raise WCU/RCU), enable SDK adaptive retries with jittered backoff, and check for hot partition keys.',
-      mitigationDetails:
-        '1. Enable DynamoDB Contributor Insights to identify hot partition keys.\n2. Raise provisioned capacity or switch table to On-Demand billing mode.\n3. Verify AWS SDK `maxAttempts` & exponential backoff with jitter.',
-      mitigationFindings: ['Immediately relieves 4xx/5xx throttling errors without redeploy'],
-      answerMarkdown: [
-        `### Incident Assessment: AWS Throttling / Capacity Exhaustion (\`${workspaceName}\`)`,
-        '',
-        '**Root Cause**: Service requests exceeded DynamoDB provisioned throughput or AWS API rate quotas (`ProvisionedThroughputExceededException` / `ThrottlingException`).',
-        '',
-        '**Verified Evidence**:',
-        ...matchedSnippets.map((line) => `- \`${line}\``),
-        '',
-        '**Immediate Action**:',
-        '1. Increase WCU/RCU or switch table to On-Demand capacity.',
-        '2. Inspect CloudWatch Contributor Insights for hot partition keys and enforce jittered exponential backoff.',
-      ].join('\n'),
-    }),
+    build: ({ workspaceName, combinedText, signals, matchedSnippets }) => {
+      const isDynamo = /\b(dynamodb|provisionedthroughputexceededexception|wcu|rcu|hot partition)\b/i.test(
+        combinedText
+      );
+      return {
+        id: 'aws-throttling',
+        domain: isDynamo ? 'AWS Throttling / DynamoDB Quota' : 'AWS Throttling / Quota',
+        evidenceSufficiency: 'causal',
+        missingEvidence: [],
+        sessionTitle: isDynamo
+          ? `SEV-1: AWS Throttling / DynamoDB Capacity Exhaustion in ${workspaceName}`
+          : `SEV-1: AWS API Throttling / Quota Exhaustion in ${workspaceName}`,
+        severity: 'sev1',
+        queryBoost: 'ProvisionedThroughputExceededException ThrottlingException 429 capacity rate exceeded',
+        runbookBoost: 'dynamodb throttling backoff on-demand quota burst',
+        hypothesisSummary: isDynamo
+          ? 'Requests are failing due to DynamoDB provisioned capacity / throttling errors reflected in the matched log lines.'
+          : 'Requests are failing due to rate/throttling quota rejections reflected in the matched log lines.',
+        causalChainDetails: `Throttling errors matched (${signals.errorLines.length} error lines):\n${matchedSnippets.join('\n')}`,
+        hypothesisFindings: [
+          'Target service rejected requests exceeding provisioned throughput or rate quota in matched log lines',
+        ],
+        verificationSummary: 'Confirmed explicit throttling / quota rejection lines in uploaded artifacts.',
+        verificationDetails:
+          'Throttling signals in the matched log lines isolate capacity/rate limits rather than syntax errors.',
+        verificationFindings: ['Throttling / capacity rejection confirmed in matched log lines'],
+        mitigationSummary: isDynamo
+          ? 'Switch table to On-Demand (or raise WCU/RCU), enable SDK adaptive retries with jittered backoff, and check partition distribution.'
+          : 'Inspect service quota limits, enable SDK adaptive retries with jittered backoff, and smooth request bursts.',
+        mitigationDetails: isDynamo
+          ? '1. Check CloudWatch Contributor Insights for hot partition keys.\n2. Raise provisioned capacity or switch table to On-Demand billing mode.\n3. Verify AWS SDK `maxAttempts` & exponential backoff with jitter.'
+          : '1. Inspect account/API rate quota utilization.\n2. Enforce exponential backoff with jitter and client-side rate limiting.',
+        mitigationFindings: ['Relieves throttling pressure without introducing unverified config changes'],
+        answerMarkdown: [
+          `### Incident Assessment: AWS Throttling / Capacity Exhaustion (\`${workspaceName}\`)`,
+          '',
+          '**Root Cause**: The matched log lines show service requests exceeded rate or capacity quotas.',
+          '',
+          '**Verified Evidence**:',
+          ...matchedSnippets.map((line) => `- \`${line}\``),
+        ].join('\n'),
+      };
+    },
   },
   {
     id: 'aws-iam-denied',
@@ -514,23 +530,23 @@ const FORENSIC_RULES: ForensicRule[] = [
       queryBoost: 'AccessDeniedException authorized perform iam policy role',
       runbookBoost: 'iam policy accessdenied role kms s3 dynamodb',
       hypothesisSummary:
-        'Workload execution role lacks an explicit IAM or resource-policy permission for a required AWS API action.',
+        'Workload execution role lacks an explicit IAM or resource-policy permission for the denied API action in the matched log lines.',
       causalChainDetails: `Authorization failures:\n${matchedSnippets.join('\n')}`,
       hypothesisFindings: [
-        'Explicit AWS IAM AccessDeniedException logged on service call',
+        'Authorization denial logged on service call in the matched log lines',
       ],
-      verificationSummary: 'Confirmed AccessDeniedException / authorization denial in logs.',
-      verificationDetails: 'Deterministic IAM denial requires policy grant rather than retries.',
-      verificationFindings: ['Verified AccessDeniedException in uploaded log lines'],
+      verificationSummary: 'Confirmed IAM authorization denial directly in the matched log lines.',
+      verificationDetails: 'Deterministic IAM denial requires policy alignment rather than retries.',
+      verificationFindings: ['Verified authorization denial in matched log lines'],
       mitigationSummary:
-        'Grant the missing least-privilege IAM action on the execution role and check KMS key / bucket policies.',
+        'Grant the missing least-privilege IAM action for the exact principal, action, and resource named in the matched log lines.',
       mitigationDetails:
-        '1. Extract the denied `action` and `resource` ARN from the logged `AccessDeniedException`.\n2. Update IAM execution role policy (and KMS `kms:Decrypt` / `kms:GenerateDataKey` if encrypted).\n3. Confirm CloudTrail `errorCode=AccessDenied` clears.',
-      mitigationFindings: ['Eliminates non-retryable 403/AccessDenied failures'],
+        '1. Extract the denied action and resource ARN from the matched log lines.\n2. Update IAM execution role / resource policy to allow the required least-privilege action.\n3. Confirm CloudTrail authorization errors clear.',
+      mitigationFindings: ['Eliminates non-retryable authorization failures'],
       answerMarkdown: [
-        `### Incident Assessment: AWS IAM \`AccessDeniedException\``,
+        `### Incident Assessment: AWS IAM Authorization Denial`,
         '',
-        `**Root Cause**: Workload in \`${workspaceName}\` is missing an IAM, SCP, or resource-based permission.`,
+        `**Root Cause**: Workload in \`${workspaceName}\` is missing an IAM, SCP, or resource-based permission for the call shown in the matched log lines.`,
         '',
         '**Verified Evidence**:',
         ...matchedSnippets.map((line) => `- \`${line}\``),
@@ -550,56 +566,63 @@ const FORENSIC_RULES: ForensicRule[] = [
       /\bpgbouncer\b.*\b(?:exhausted|saturated|timeout|deadlock|fatal|exceeded)\b/i,
     ],
     build: ({ workspaceName, combinedText, signals, matchedSnippets }) => {
-      const hasQueryOrActivityEvidence =
-        /\b(pg_stat_activity|wait_event_type|idle in transaction|statement:\s|seq_scan)\b/i.test(
+      // Require actual cause evidence (blocking SQL, pg_stat_activity rows/locks, or slow-query proof).
+      // Queue wait counts (cl_waiting=<n>), sv_active/sv_idle, and PGPoolExhaustedError alone are symptoms only.
+      const hasSlowOrLongQueryEvidence =
+        /\b(seq_scan(?:_rows)?|mean_exec_ms|duration:\s*[1-9]\d{2,}(?:\.\d+)?\s*ms|slow query|long[- ]running query|unindexed query)\b/i.test(
           combinedText
         ) ||
-        /\bSELECT\s+.+\s+FROM\b|\bUPDATE\s+\w+\s+SET\b|\bINSERT\s+INTO\b/i.test(combinedText);
-      const hasPoolConfigTelemetry =
-        /\b(cl_waiting|sv_active|sv_idle|max_connections\s*=|default_pool_size|query_wait_timeout)\b/i.test(
+        (/\b(SELECT|UPDATE|INSERT|DELETE)\b/i.test(combinedText) &&
+          /\b(wait_event|blocked|blocking|lock|duration_ms=[1-9]\d{2,}|seq_scan|slow)\b/i.test(
+            combinedText
+          ));
+      const hasBlockerOrActivityEvidence =
+        /\b(pg_stat_activity|wait_event_type\s*=|wait_event\s*=|blocked_pid|blocking_pid|idle in transaction|statement:\s)\b/i.test(
           combinedText
-        );
+        ) || hasSlowOrLongQueryEvidence;
 
-      if (!hasQueryOrActivityEvidence && !hasPoolConfigTelemetry) {
+      if (!hasBlockerOrActivityEvidence) {
         const missingEvidence = [
           'Blocking SQL statements and pg_stat_activity snapshot (active vs idle-in-transaction)',
           'Database max_connections and application/PgBouncer pool configuration metrics',
-          'Application stack trace or recent release/migration diff',
+          'Slow-query execution durations or recent release/migration diff',
         ];
+        const isPgBouncerText = /\b(pgbouncer|PGPoolExhaustedError|cl_waiting|query_wait_timeout)\b/i.test(
+          combinedText
+        );
         return {
           id: 'db-lock-pool',
           domain: 'Database Locks / Connection Pool',
           evidenceSufficiency: 'symptom_only',
           missingEvidence,
-          sessionTitle: `SEV-2: Database Lock / Client Exhaustion Symptom in ${workspaceName} (Insufficient Evidence)`,
+          sessionTitle: `SEV-2: Database / Pool Contention Symptom Observed in ${workspaceName} (Insufficient Evidence)`,
           severity: 'sev2',
-          queryBoost: 'deadlock detected too many connections ledger_balances detail context',
+          queryBoost: 'pg_stat_activity wait_event_type slow query blocking statement',
           runbookBoost: 'pg_stat_activity max_connections deadlock trace',
-          hypothesisSummary:
-            'Symptom observed: PostgreSQL logged transaction deadlock and client-slot exhaustion (`too many clients`), without blocking SQL query text, `pg_stat_activity`, or pool config showing why locks or connections leaked.',
-          causalChainDetails: `Truncated DB contention symptom signals (${signals.errorLines.length} errors):\n${matchedSnippets.join('\n')}`,
+          hypothesisSummary: `Symptom observed in the matched log lines${isPgBouncerText ? ' (connection-pool wait/exhaustion signals)' : ''}, without blocking SQL statements, pg_stat_activity rows/locks, or slow-query execution timings needed to verify why saturation occurred.`,
+          causalChainDetails: `Matched contention symptom lines (${signals.errorLines.length} error line(s)):\n${matchedSnippets.join('\n')}`,
           hypothesisFindings: [
-            'Symptoms verified: transaction deadlock and connection-slot saturation occurred',
-            'Insufficient evidence: blocking SQL queries, pg_stat_activity breakdown, and pool ceilings are absent',
+            `Matched log lines: ${matchedSnippets.join(' | ')}`,
+            'Insufficient evidence: blocking SQL, pg_stat_activity lock rows, and slow-query durations are absent (queue counts like cl_waiting or pool errors alone are symptoms, not causal proof)',
           ],
           verificationSummary:
-            'Insufficient evidence: deadlock and too-many-clients lines document downstream DB symptoms, not the upstream code or pool configuration cause.',
-          verificationDetails: `Refused fail-closed.\nMissing evidence:\n${missingEvidence.map((m) => `- ${m}`).join('\n')}`,
+            'Insufficient evidence: the matched log lines document downstream database/pool contention symptoms without blocking SQL or pg_stat_activity cause proof.',
+          verificationDetails: `Refused fail-closed.\nMatched lines:\n${matchedSnippets.map((l) => `- ${l}`).join('\n')}\nMissing evidence:\n${missingEvidence.map((m) => `- ${m}`).join('\n')}`,
           verificationFindings: [
-            'Database symptom lines verified without causal query or pool config proof',
+            'Pool / database symptom lines verified without causal SQL or pg_stat_activity proof',
             `Missing evidence: ${missingEvidence.join(', ')}`,
           ],
           mitigationSummary:
-            'Do NOT alter max_connections or bounce database connections blindly. Collect `pg_stat_activity` blocker rows and SQL statement logs first.',
+            'Do NOT alter max_connections or bounce database connections blindly. Collect `pg_stat_activity` blocker rows and slow SQL statement logs first.',
           mitigationDetails: `Read-only diagnostic collection only (no production-changing commands emitted):\n${missingEvidence.map((m) => `- Collect \`${m}\``).join('\n')}`,
           mitigationFindings: [
             'Production DB parameter / restart commands withheld under symptom-only gate',
             `Required telemetry: ${missingEvidence.join(', ')}`,
           ],
           answerMarkdown: [
-            `### Symptom Observed: Database Deadlock / Client Saturation in \`${workspaceName}\` (Insufficient Evidence)`,
+            `### Symptom Observed: Database / Pool Contention in \`${workspaceName}\` (Insufficient Evidence)`,
             '',
-            '**Status: Insufficient Evidence for Root Cause** — The log proves PostgreSQL experienced a lock conflict (`deadlock detected`) and reached its connection limit (`too many clients already`), which are **symptoms**. Without blocking SQL statements, `pg_stat_activity`, or pool configuration telemetry, the originating query or connection leak cannot be isolated.',
+            '**Status: Insufficient Evidence for Root Cause** — The matched log lines show database or connection-pool contention symptoms (including any queue counts such as `cl_waiting` or pool exhaustion errors), which do not prove *why* the pool saturated without blocking SQL, `pg_stat_activity` rows/locks, or slow-query timings.',
             '',
             '**Observed Evidence**:',
             ...matchedSnippets.map((line) => `- \`${line}\``),
@@ -621,29 +644,29 @@ const FORENSIC_RULES: ForensicRule[] = [
         missingEvidence: [],
         sessionTitle: isPgBouncer
           ? `SEV-1: PgBouncer / Database Connection Saturation in ${workspaceName}`
-          : `SEV-1: Database Connection Saturation / Deadlock in ${workspaceName}`,
+          : `SEV-1: Database Connection Saturation / Contention in ${workspaceName}`,
         severity: 'sev1',
-        queryBoost: 'deadlock detected too many connections pgbouncer pool_size',
+        queryBoost: 'pg_stat_activity wait_event_type slow query statement pgbouncer',
         runbookBoost: 'postgres deadlock connection pool pgbouncer statement_timeout',
         hypothesisSummary:
-          'Database connection limits or transaction lock contention caused query stalls and request failures, corroborated by query/pool telemetry.',
+          'Database pool saturation or lock contention was corroborated by blocking SQL, pg_stat_activity state, or slow-query timings in the matched log lines.',
         causalChainDetails: `Database contention signals (${signals.errorLines.length} errors):\n${matchedSnippets.join('\n')}`,
         hypothesisFindings: [
-          'Detected database deadlock or connection slot exhaustion corroborated by SQL/pool metrics',
+          'Detected database/pool contention corroborated by blocking SQL, pg_stat_activity, or slow-query timings in matched log lines',
         ],
         verificationSummary:
-          'Verified database connection/lock error signatures alongside SQL/pool metrics.',
-        verificationDetails: 'Confirmed PostgreSQL/Aurora contention pattern with causal context.',
-        verificationFindings: ['Verified database contention + SQL/pool telemetry in artifacts'],
+          'Verified database/pool contention alongside blocking SQL or pg_stat_activity evidence in the matched log lines.',
+        verificationDetails: 'Confirmed database contention pattern with causal SQL/activity context.',
+        verificationFindings: ['Verified database contention + causal SQL/activity telemetry'],
         mitigationSummary:
           'Inspect pg_stat_activity blockers, enforce statement_timeout, and route connections through PgBouncer/RDS Proxy.',
         mitigationDetails:
           '1. Query `pg_stat_activity` for `wait_event_type = Lock` or idle-in-transaction sessions.\n2. Route application pools through RDS Proxy / PgBouncer transaction pooling.\n3. Enforce `statement_timeout` & consistent table lock ordering.',
         mitigationFindings: ['Prevents cascading worker exhaustion during traffic spikes'],
         answerMarkdown: [
-          `### Incident Assessment: Database Connection / Lock Contention (\`${workspaceName}\`)`,
+          `### Incident Assessment: Database / Pool Contention (\`${workspaceName}\`)`,
           '',
-          '**Root Cause**: Uploaded logs and query/pool telemetry confirm database connection slot exhaustion or transaction deadlock.',
+          '**Root Cause**: The matched log lines correlate database/pool contention with blocking SQL, `pg_stat_activity`, or slow-query timing evidence.',
           '',
           '**Verified Evidence**:',
           ...matchedSnippets.map((line) => `- \`${line}\``),
@@ -657,7 +680,7 @@ const FORENSIC_RULES: ForensicRule[] = [
     patterns: [/\b(502|503|504)\b.*\b(UC|UF|UT|URX|NR)\b/, /\bupstream_reset\b/i],
     build: ({ workspaceName, combinedText, signals, matchedSnippets, peakLatency }) => {
       const hasUpstreamCause =
-        /\b(keepalive_timeout|idle_timeout|readyz|pgbouncer|worker.*closed|upstream-svc|oomkilled)\b/i.test(
+        /\b(keepalive_timeout|idle_timeout|readyz|worker.*closed|upstream-svc|oomkilled)\b/i.test(
           combinedText
         );
 
@@ -685,10 +708,10 @@ const FORENSIC_RULES: ForensicRule[] = [
             : 'Upstream application logs missing — cannot isolate keepalive mismatch vs backend crash',
         ],
         verificationSummary: hasUpstreamCause
-          ? 'Confirmed Envoy upstream response flags alongside upstream socket/keepalive evidence.'
-          : 'Insufficient evidence: Envoy proxy reset flags alone do not isolate the upstream cause.',
+          ? 'Confirmed Envoy proxy errors alongside upstream socket/keepalive evidence in the matched log lines.'
+          : 'Insufficient evidence: proxy reset entries in the matched log lines alone do not isolate the upstream cause.',
         verificationDetails: hasUpstreamCause
-          ? 'Envoy flags and upstream logs isolate proxy-to-upstream socket drops (UC/UF).'
+          ? 'Matched proxy entries and upstream logs isolate proxy-to-upstream connection drops.'
           : 'Missing upstream application logs / keepalive configuration.',
         verificationFindings: [
           hasUpstreamCause
@@ -710,7 +733,7 @@ const FORENSIC_RULES: ForensicRule[] = [
           ? [
               `### Incident Assessment: Envoy Upstream Proxy 5xx (\`${workspaceName}\`)`,
               '',
-              '**Root Cause**: Envoy ingress logs and upstream service telemetry confirm upstream connection resets or timeouts (`UC`/`UF`/`UT`/`URX`).',
+              '**Root Cause**: The matched Envoy and upstream log lines confirm upstream connection drops or keepalive mismatch.',
               '',
               '**Verified Evidence**:',
               ...matchedSnippets.map((line) => `- \`${line}\``),
@@ -718,7 +741,7 @@ const FORENSIC_RULES: ForensicRule[] = [
           : [
               `### Symptom Observed: Envoy Upstream Reset (\`${workspaceName}\`) — Insufficient Evidence`,
               '',
-              '**Status**: Envoy recorded upstream reset flags (`UC`/`UF`/`UT`/`URX`), which is a proxy-layer symptom. Upstream application logs are needed to verify why connections dropped.',
+              '**Status**: The matched Envoy log lines record proxy-layer upstream resets without backend logs explaining why upstream connections dropped.',
               '',
               '**Observed Evidence**:',
               ...matchedSnippets.map((line) => `- \`${line}\``),

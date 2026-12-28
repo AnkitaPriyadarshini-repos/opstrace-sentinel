@@ -81,4 +81,71 @@ describe('P0 #1 Regression: Custom Logs Never Leak Canned Checkout-502 Diagnosis
     const control = runControlVerification(session);
     expect(control.verdict).toBe('BLOCKED — Missing Evidence');
   });
+
+  it('classifies cl_waiting=40 alongside billing-worker, billing-gateway, PgBouncer, order_audit_events, and 502 as symptom_only / insufficient_evidence', async () => {
+    const clWaitingDocs = [
+      {
+        id: 'doc_billing_clw',
+        title: 'Billing Logs with Queue Count',
+        fileName: 'billing-clw.log',
+        fileType: 'log' as const,
+        category: 'log' as const,
+        content: [
+          '2026-12-28T09:00:01Z ERROR billing-worker PgBouncer cl_waiting=40 sv_active=20 sv_idle=0 on order_audit_events',
+          '2026-12-28T09:00:02Z ERROR billing-gateway POST /v1/invoices -> status=502 upstream_reset',
+        ].join('\n'),
+      },
+    ];
+
+    const result = await analyzeIncident({
+      workspaceId: 'ws_billing_clw',
+      workspaceName: 'billing-prod',
+      query: 'Diagnose 502s and PgBouncer cl_waiting=40 in billing',
+      documents: clWaitingDocs,
+      history: [],
+      preferLocalEngine: true,
+    });
+
+    expect(result.verdict).toBe('insufficient_evidence');
+    expect(result.severity).not.toBe('sev1');
+    expect(result.answer).not.toContain('checkout-api');
+    expect(result.answer).not.toContain('deadlock detected');
+    expect(result.answer).not.toContain('too many clients already');
+  });
+
+  it('fails closed on single-line PGPoolExhaustedError without fabricating deadlock detected or too many clients already text', async () => {
+    const singleLineDocs = [
+      {
+        id: 'doc_pool_single',
+        title: 'Worker Log',
+        fileName: 'worker.log',
+        fileType: 'log' as const,
+        category: 'log' as const,
+        content: 'ERROR billing-worker PGPoolExhaustedError: pool exhausted',
+      },
+    ];
+
+    const result = await analyzeIncident({
+      workspaceId: 'ws_single_pool',
+      workspaceName: 'billing-prod',
+      query: 'Investigate pool exhaustion error',
+      documents: singleLineDocs,
+      history: [],
+      preferLocalEngine: true,
+    });
+
+    const combinedOutput = [
+      result.sessionTitle,
+      result.summary,
+      result.answer,
+      ...result.traceSteps.map((s) => `${s.summary} ${s.details} ${s.findings.join(' ')}`),
+    ]
+      .join('\n')
+      .toLowerCase();
+
+    expect(result.verdict).toBe('insufficient_evidence');
+    expect(combinedOutput).not.toContain('deadlock detected');
+    expect(combinedOutput).not.toContain('too many clients already');
+    expect(result.answer).toContain('PGPoolExhaustedError: pool exhausted');
+  });
 });

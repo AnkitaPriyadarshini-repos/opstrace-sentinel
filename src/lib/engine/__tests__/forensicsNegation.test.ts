@@ -200,7 +200,7 @@ describe('Negated & Healthy Logs Never Trigger Grounded SEV-1 Incidents', () => 
           'doc_pos_pool',
           'checkout-pool.log',
           [
-            '2026-12-25T05:51:04Z ERROR checkout-api PGPoolExhaustedError: sv_active=20 sv_idle=0 cl_waiting=84 order_audit_events scan',
+            '2026-12-25T05:51:04Z ERROR checkout-api PGPoolExhaustedError: sv_active=20 sv_idle=0 cl_waiting=84 pg_stat_activity wait_event_type=Lock statement: SELECT * FROM order_audit_events duration_ms=4200ms',
             '2026-12-25T05:51:05Z ERROR envoy-ingress upstream_reset status=502 response_flags=UC',
           ].join('\n')
         ),
