@@ -55,7 +55,7 @@ When logs, runbooks, and telemetry corroborate each other, OpsTrace surfaces the
 > Analyze the 502 Bad Gateway spike and p99 latency surge in checkout-api over the last 15 minutes.
   workspace: checkout-core-prod (4 artifacts · 73 indexed lines · SIMULATED mode)
 
-  ● SEV-1 · Verified Root Cause                                        98% confidence
+  ● SEV-1 · Likely cause (pattern match) — verify manually                 98% confidence
   ───────────────────────────────────────────────────────────────────────────────────
   Dependency Path:
     envoy-ingress (degraded) -> checkout-api v2.18.4 (degraded)
@@ -117,6 +117,7 @@ We tested 5 hand-written synthetic logs (`scripts/synthetic-logs-eval.ts`) direc
 - **Hand-written synthetic fixtures today:** Current multi-log stress cases are hand-written synthetic logs; external public incident captures with source URLs and ground-truth labels still need to be added.
 - **Partial structured log key extraction:** `buildDependencyChain` extracts `pod=`, `in pod`, `service=`, and `function=` tokens cleanly, but non-standard JSON keys like `"svc"` still fall back to the file name stem.
 - **`valid citation ≠ causal correctness`:** Verified `line_id` and `snippetHash` digests prove that a log line exists in an uploaded artifact, not that it caused the outage—`Run Baseline Check` keeps humans as the approval boundary.
+- **Pattern-match correlation ≠ confirmed causality:** The local engine cannot tell whether a slow query or wait event actually caused pool exhaustion. Unrelated database activity in the same log (such as an idle `ClientRead` connection, a successful nightly report query, or a `seq_scan` on a small table) can still produce a 'likely cause' result, so verify before acting. Note: the API field still returns `verdict: "grounded"` for compatibility, so downstream automation should not treat that field as confirmed without human review.
 
 ---
 

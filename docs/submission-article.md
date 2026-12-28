@@ -37,7 +37,7 @@ Right below the card sits **`Paste output to re-check`**:
 
 ![Auth 504 trace upgraded to Grounded with New Evidence citing the newly pasted CoreDNS timeout artifact](PASTE_SCREENSHOT_3_URL)
 
-When logs, runbooks, and telemetry corroborate each other—as in **`Checkout 502`**—OpsTrace reports **`Verified Root Cause`** (`98%` confidence) and explicitly tags fixed demo recovery metrics (`0`, `< 0.2%`, `~42ms`, `PASS — Safe to Promote`) as **`Simulated demo data`**. Clicking **`Audit Proof: Inject Bad Citation`** inside **Reasoning Trace** injects a synthetic line `999` live so judges can watch `validator.ts` strip it fail-closed.
+When logs, runbooks, and telemetry corroborate each other—as in **`Checkout 502`**—OpsTrace reports **`Likely cause (pattern match) — verify manually`** (`98%` confidence) and explicitly tags fixed demo recovery metrics (`0`, `< 0.2%`, `~42ms`, `PASS — Safe to Promote`) as **`Simulated demo data`**. Clicking **`Audit Proof: Inject Bad Citation`** inside **Reasoning Trace** injects a synthetic line `999` live so judges can watch `validator.ts` strip it fail-closed.
 
 ---
 
@@ -65,6 +65,8 @@ Curated by the author during development to test negation traps, zero-count logs
 | **Auth, Data & Storage** | Browser `LocalMockBackendAdapter` (`NEXT_PUBLIC_ALLOW_DEMO_MODE=true`); Gen 2 Cognito/DynamoDB/S3 backend defined in `amplify/` (`amplifyConfigured: false` until `AMPLIFY_OUTPUTS_JSON` is set) | **$0/mo** at demo scale |
 
 If an optional **Amazon Bedrock** LLM proposer is enabled on a public no-login endpoint in future versions, requests will be rate-limited and token-capped per session so cost stays bounded while every LLM draft remains gated by `enforceGroundedOutput`.
+
+*Known Limits:* The local engine cannot tell whether a slow query or wait event actually caused pool exhaustion. Unrelated database activity in the same log (such as an idle `ClientRead` connection, a successful nightly report query, or a `seq_scan` on a small table) can still produce a 'likely cause' result, so verify before acting. Note: the API field still returns `verdict: "grounded"` for compatibility, so downstream automation should not treat that field as confirmed without human review.
 
 ---
 
