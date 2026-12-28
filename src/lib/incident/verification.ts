@@ -38,21 +38,8 @@ export interface ControlVerificationResult {
   checks: ControlCheckItem[];
 }
 
-function isCheckoutScenario(session: IncidentSession, citations: CitationExcerpt[]): boolean {
-  const combined = [
-    session.workspaceId,
-    session.title,
-    session.summary,
-    ...citations.map((c) => `${c.fileName} ${c.excerpt}`),
-  ]
-    .join(' ')
-    .toLowerCase();
-
-  return (
-    session.workspaceId === DEMO_WORKSPACE_ID ||
-    (combined.includes('pgbouncer') &&
-      (combined.includes('checkout-api') || combined.includes('order_audit_events')))
-  );
+function isCheckoutScenario(session: IncidentSession): boolean {
+  return session.workspaceId === DEMO_WORKSPACE_ID;
 }
 
 function isAuthRefusalScenario(session: IncidentSession, citations: CitationExcerpt[]): boolean {
@@ -85,7 +72,7 @@ export function buildDependencyChain(
   session: IncidentSession,
   citations: CitationExcerpt[] = []
 ): DependencyNode[] {
-  if (isCheckoutScenario(session, citations)) {
+  if (isCheckoutScenario(session)) {
     return [
       { name: 'envoy-ingress', status: 'degraded', detail: '502 UC/URX' },
       { name: 'checkout-api v2.18.4', status: 'degraded', detail: 'PR #4821' },
@@ -200,7 +187,7 @@ export function runControlVerification(
     }
   } else {
     const allCits = scenarioOrSession.messages.flatMap((m) => m.citations);
-    if (isCheckoutScenario(scenarioOrSession, allCits)) {
+    if (isCheckoutScenario(scenarioOrSession)) {
       scenarioKey = 'checkout-502';
     } else if (isAuthRefusalScenario(scenarioOrSession, allCits)) {
       scenarioKey = 'auth-timeout-ambiguous';

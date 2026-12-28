@@ -774,14 +774,10 @@ export function IncidentChat({
             >
               <span className="inline-flex items-center gap-1.5 font-medium text-emerald-400">
                 <BarChart3 className="h-3 w-3" />
-                <span>15-Case Dev Set: 0 Wrong</span>
+                <span>Refuses to guess without evidence</span>
               </span>
               <span className="text-[#52525b]">·</span>
-              <span className="text-amber-300">8-Case Snapshot (Inspected): 1/5 Recall, 0 Wrong</span>
-              <span className="text-[#52525b]">·</span>
-              <span>62/62 Tests</span>
-              <span className="text-[#52525b]">·</span>
-              <span>$0/mo Local Demo (AWS billed per usage) →</span>
+              <span>View Benchmark Scorecard →</span>
             </Link>
 
             {/* Centered Gemini-Style Auto-Expanding Composer */}

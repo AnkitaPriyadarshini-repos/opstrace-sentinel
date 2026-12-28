@@ -1,12 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { ingestIncidentLogs } from '@/lib/ingestion/cloudwatch';
+import {
+  ingestIncidentLogs,
+  validateRequestedCloudWatchLogGroup,
+} from '@/lib/ingestion/cloudwatch';
 import { verifyApiAccess } from '@/lib/security/authGuard';
 import { readBoundedJsonBody, sanitizeLogText } from '@/lib/security/validation';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
-  const auth = verifyApiAccess(request, { allowSimulatedDemo: false });
+  const auth = await verifyApiAccess(request, { allowSimulatedDemo: false });
   if (!auth.ok) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
@@ -25,10 +28,16 @@ export async function POST(request: NextRequest) {
     typeof body.workspaceName === 'string' && body.workspaceName.trim()
       ? sanitizeLogText(body.workspaceName).trim().slice(0, 128)
       : 'default-workspace';
-  const logGroupOverride =
+  const requestedLogGroup =
     typeof body.logGroupName === 'string' && body.logGroupName.trim()
       ? sanitizeLogText(body.logGroupName).trim().slice(0, 256)
       : undefined;
+
+  const logGroupCheck = validateRequestedCloudWatchLogGroup(requestedLogGroup);
+  if (!logGroupCheck.ok) {
+    return NextResponse.json({ error: logGroupCheck.error }, { status: logGroupCheck.status });
+  }
+
   const lookbackMinutes =
     typeof body.lookbackMinutes === 'number' && Number.isFinite(body.lookbackMinutes)
       ? body.lookbackMinutes
@@ -39,7 +48,7 @@ export async function POST(request: NextRequest) {
     query: typeof body.query === 'string' ? sanitizeLogText(body.query) : '',
     documents: [],
     preferLive: true,
-    logGroupOverride,
+    logGroupOverride: logGroupCheck.logGroup,
     lookbackMinutes,
   });
 

@@ -69,9 +69,9 @@ export const BENCHMARK_METRICS = {
   verifiedCitations: 32,
   strippedCitations: 0,
   totalAttemptedCitations: 32,
-  vitestPassed: 62,
-  vitestTotal: 62,
-  vitestSuites: 11,
+  vitestPassed: 64,
+  vitestTotal: 64,
+  vitestSuites: 12,
   goldenEvalScenarios: 4,
 } as const;
 

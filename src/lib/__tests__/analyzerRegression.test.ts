@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+import { analyzeIncident } from '@/lib/engine/analyzer';
+import { enforceGroundedOutput } from '@/lib/incident/guardrail';
+import { buildDependencyChain, runControlVerification } from '@/lib/incident/verification';
+import { IncidentSession } from '@/types/opstrace';
+
+describe('P0 #1 Regression: Custom Logs Never Leak Canned Checkout-502 Diagnosis', () => {
+  it('does not inject checkout-api, v2.18.4, PR #4821, 18.4M, or canned rollback commands on a custom billing log mentioning PgBouncer, order_audit_events, and 502', async () => {
+    const customDocs = [
+      {
+        id: 'doc_billing_1',
+        title: 'Billing Gateway & Worker Logs',
+        fileName: 'billing-gateway.log',
+        fileType: 'log' as const,
+        category: 'log' as const,
+        content: [
+          '2026-12-28T08:15:01Z ERROR billing-worker PgBouncer error acquiring backend connection on order_audit_events',
+          '2026-12-28T08:15:02Z ERROR billing-gateway POST /v1/invoices -> 502 Bad Gateway upstream connection dropped',
+          '2026-12-28T08:15:03Z ERROR billing-worker PgBouncer pool exhausted for billing_primary',
+        ].join('\n'),
+      },
+    ];
+
+    const raw = await analyzeIncident({
+      workspaceId: 'ws_custom_billing',
+      workspaceName: 'billing-prod',
+      query: 'Why is billing-gateway returning 502 errors?',
+      documents: customDocs,
+      history: [],
+      preferLocalEngine: true,
+    });
+
+    const gated = enforceGroundedOutput(raw, customDocs);
+    const fullText = [
+      gated.safeResponse.sessionTitle,
+      gated.safeResponse.summary,
+      gated.safeResponse.answer,
+      ...gated.safeResponse.traceSteps.map((s) => `${s.title} ${s.summary} ${s.details} ${s.findings.join(' ')}`),
+    ].join('\n');
+
+    expect(fullText).not.toContain('checkout-api');
+    expect(fullText).not.toContain('v2.18.4');
+    expect(fullText).not.toContain('PR #4821');
+    expect(fullText).not.toContain('18.4M');
+    expect(fullText).not.toContain('kubectl argo rollouts undo');
+
+    // Without SQL query / pool metrics, it must fail closed cleanly rather than guessing a production fix
+    expect(gated.safeResponse.verdict).toBe('insufficient_evidence');
+    expect(gated.strippedCount).toBe(0);
+
+    const session: IncidentSession = {
+      id: 'sess_billing_custom',
+      workspaceId: 'ws_custom_billing',
+      title: gated.safeResponse.sessionTitle,
+      severity: gated.safeResponse.severity,
+      status: 'investigating',
+      verdict: gated.safeResponse.verdict,
+      query: 'Why is billing-gateway returning 502 errors?',
+      summary: gated.safeResponse.summary,
+      totalLatencyMs: gated.safeResponse.totalLatencyMs,
+      overallConfidence: gated.safeResponse.overallConfidence,
+      traceSteps: [],
+      messages: [
+        {
+          id: 'm1',
+          role: 'assistant',
+          content: gated.safeResponse.answer,
+          timestamp: '2026-12-28T08:15:10.000Z',
+          citations: gated.safeResponse.citations,
+        },
+      ],
+      createdAt: '2026-12-28T08:15:10.000Z',
+      updatedAt: '2026-12-28T08:15:10.000Z',
+    };
+
+    const chain = buildDependencyChain(session, gated.safeResponse.citations);
+    expect(chain.some((n) => n.name.includes('checkout-api') || n.name === 'checkout_primary DB')).toBe(
+      false
+    );
+
+    const control = runControlVerification(session);
+    expect(control.verdict).toBe('BLOCKED — Missing Evidence');
+  });
+});

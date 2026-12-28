@@ -1,5 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { CognitoJwtVerifier } from 'aws-jwt-verify';
+import { CognitoJwtVerifierSingleUserPool } from 'aws-jwt-verify/cognito-verifier';
 import { NextRequest } from 'next/server';
 
 export function parseOutputsString(raw: string): Record<string, unknown> | null {
@@ -51,16 +53,77 @@ export function loadAmplifyOutputs(): Record<string, unknown> | null {
   }
 }
 
+export interface CognitoPoolConfig {
+  userPoolId: string;
+  clientId: string | null;
+}
+
+export function getCognitoPoolConfig(): CognitoPoolConfig | null {
+  const outputs = loadAmplifyOutputs();
+  if (outputs && typeof outputs.auth === 'object' && outputs.auth) {
+    const authCfg = outputs.auth as Record<string, unknown>;
+    const userPoolId =
+      typeof authCfg.user_pool_id === 'string' && authCfg.user_pool_id.trim()
+        ? authCfg.user_pool_id.trim()
+        : null;
+    if (userPoolId) {
+      const clientId =
+        typeof authCfg.user_pool_client_id === 'string' && authCfg.user_pool_client_id.trim()
+          ? authCfg.user_pool_client_id.trim()
+          : null;
+      return { userPoolId, clientId };
+    }
+  }
+
+  const envPoolId = process.env.COGNITO_USER_POOL_ID?.trim();
+  if (envPoolId) {
+    return {
+      userPoolId: envPoolId,
+      clientId: process.env.COGNITO_CLIENT_ID?.trim() || null,
+    };
+  }
+
+  return null;
+}
+
+export function hasCognitoAuthConfig(): boolean {
+  return Boolean(getCognitoPoolConfig());
+}
+
 export function isDemoModeAllowed(): boolean {
   if (process.env.NEXT_PUBLIC_ALLOW_DEMO_MODE === 'true') return true;
   if (process.env.NEXT_PUBLIC_ALLOW_DEMO_MODE === 'false') return false;
-  // Unconfigured local/demo environment stays open unless explicitly locked down
-  return !Boolean(loadAmplifyOutputs());
+  return !hasCognitoAuthConfig();
 }
 
 export type AuthCheckOutcome =
   | { ok: true; via: 'cognito' | 'demo'; subject?: string }
   | { ok: false; status: 401 | 403; error: string };
+
+type CachedVerifier = CognitoJwtVerifierSingleUserPool<{
+  userPoolId: string;
+  tokenUse: null;
+  clientId: string | null;
+}>;
+
+const verifierCache = new Map<string, CachedVerifier>();
+
+export function getCognitoJwtVerifier(
+  userPoolId: string,
+  clientId: string | null = null
+): CachedVerifier {
+  const cacheKey = `${userPoolId}::${clientId ?? ''}`;
+  const existing = verifierCache.get(cacheKey);
+  if (existing) return existing;
+
+  const created = CognitoJwtVerifier.create({
+    userPoolId,
+    tokenUse: null,
+    clientId,
+  });
+  verifierCache.set(cacheKey, created);
+  return created;
+}
 
 function decodeBase64UrlJson(segment: string): Record<string, unknown> | null {
   try {
@@ -95,72 +158,64 @@ function extractCognitoTokenFromRequest(request: NextRequest): string | null {
   return null;
 }
 
-function validateCognitoJwtStructure(
+async function verifyCognitoJwt(
   token: string,
-  amplifyOutputs: Record<string, unknown> | null
-): { valid: true; subject: string } | { valid: false; reason: string } {
+  poolConfig: CognitoPoolConfig | null
+): Promise<{ valid: true; subject: string } | { valid: false; error: string }> {
   const parts = token.split('.');
-  if (parts.length !== 3 || !parts[2]) {
-    return { valid: false, reason: 'Malformed Cognito JWT token.' };
+  if (parts.length !== 3 || !parts[2] || !parts[2].trim()) {
+    return { valid: false, error: 'Malformed or unsigned JWT token.' };
   }
 
   const header = decodeBase64UrlJson(parts[0]);
-  const payload = decodeBase64UrlJson(parts[1]);
-  if (!header || !payload || typeof payload.sub !== 'string') {
-    return { valid: false, reason: 'Invalid Cognito JWT claims.' };
+  if (
+    !header ||
+    typeof header.alg !== 'string' ||
+    header.alg.toLowerCase() === 'none'
+  ) {
+    return { valid: false, error: 'Rejected unsigned or disallowed JWT algorithm (alg=none).' };
   }
 
-  const nowSec = Math.floor(Date.now() / 1000);
-  if (typeof payload.exp !== 'number' || payload.exp <= nowSec) {
-    return { valid: false, reason: 'Cognito session token has expired.' };
+  if (!poolConfig) {
+    return {
+      valid: false,
+      error: 'Cognito User Pool configuration is missing; cannot verify JWT signature.',
+    };
   }
 
-  if (amplifyOutputs && typeof amplifyOutputs.auth === 'object' && amplifyOutputs.auth) {
-    const authCfg = amplifyOutputs.auth as Record<string, unknown>;
-    const expectedPoolId =
-      typeof authCfg.user_pool_id === 'string' ? authCfg.user_pool_id : undefined;
-    const expectedClientId =
-      typeof authCfg.user_pool_client_id === 'string' ? authCfg.user_pool_client_id : undefined;
-
-    if (expectedPoolId && typeof payload.iss === 'string' && !payload.iss.endsWith(`/${expectedPoolId}`)) {
-      return { valid: false, reason: 'Token issuer does not match Amplify Cognito User Pool.' };
+  try {
+    const verifier = getCognitoJwtVerifier(poolConfig.userPoolId, poolConfig.clientId);
+    const payload = await verifier.verify(token);
+    if (payload.token_use !== 'id' && payload.token_use !== 'access') {
+      return { valid: false, error: 'Cognito JWT token_use must be id or access.' };
     }
-
-    const tokenAudience =
-      typeof payload.aud === 'string'
-        ? payload.aud
-        : typeof payload.client_id === 'string'
-          ? payload.client_id
-          : undefined;
-    if (expectedClientId && tokenAudience && tokenAudience !== expectedClientId) {
-      return { valid: false, reason: 'Token audience does not match Amplify Cognito client.' };
+    if (typeof payload.sub !== 'string' || !payload.sub) {
+      return { valid: false, error: 'Cognito JWT missing sub claim.' };
     }
+    return { valid: true, subject: payload.sub };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'JWT signature verification failed.';
+    return { valid: false, error: `Invalid or expired Cognito JWT: ${msg}` };
   }
-
-  return { valid: true, subject: payload.sub };
 }
 
 /**
- * Enforces fail-closed auth guards on mutating/live routes:
- * - Always allows valid Cognito sessions.
- * - For `allowSimulatedDemo: true` (e.g. SIMULATED /api/analyze), allows access when
- *   `isDemoModeAllowed()` is true so judges are never blocked by a login gate.
- * - For `allowSimulatedDemo: false` (e.g. /api/dispatch or live CloudWatch ingestion),
- *   fails closed with 401/403 whenever Amplify Auth is configured OR demo mode is explicitly disabled.
+ * Enforces fail-closed auth guards on API routes:
+ * - Always cryptographically verifies Cognito JWTs via aws-jwt-verify (rejects alg=none & forged tokens with 401).
+ * - For `allowSimulatedDemo: true` (e.g. SIMULATED /api/analyze), allows access when `isDemoModeAllowed()` is true.
+ * - For `allowSimulatedDemo: false` (e.g. /api/dispatch or live CloudWatch ingestion), requires verified Cognito auth.
  */
-export function verifyApiAccess(
+export async function verifyApiAccess(
   request: NextRequest,
   options: { allowSimulatedDemo: boolean }
-): AuthCheckOutcome {
-  const outputs = loadAmplifyOutputs();
-  const amplifyAuthActive = Boolean(outputs);
-  const demoExplicitlyDisabled = process.env.NEXT_PUBLIC_ALLOW_DEMO_MODE === 'false';
+): Promise<AuthCheckOutcome> {
+  const poolConfig = getCognitoPoolConfig();
   const token = extractCognitoTokenFromRequest(request);
 
   if (token) {
-    const verified = validateCognitoJwtStructure(token, outputs);
+    const verified = await verifyCognitoJwt(token, poolConfig);
     if (!verified.valid) {
-      return { ok: false, status: 403, error: verified.reason };
+      return { ok: false, status: 401, error: verified.error };
     }
     return { ok: true, via: 'cognito', subject: verified.subject };
   }
@@ -169,17 +224,17 @@ export function verifyApiAccess(
     return { ok: true, via: 'demo' };
   }
 
-  if (!amplifyAuthActive && !demoExplicitlyDisabled && options.allowSimulatedDemo) {
-    return { ok: true, via: 'demo' };
-  }
-
-  if (amplifyAuthActive || demoExplicitlyDisabled) {
+  if (!poolConfig) {
     return {
       ok: false,
-      status: 401,
-      error: 'Authentication required: sign in with Amazon Cognito or enable demo mode.',
+      status: 403,
+      error: 'Endpoint is disabled in local/demo mode without Cognito authentication.',
     };
   }
 
-  return { ok: true, via: 'demo' };
+  return {
+    ok: false,
+    status: 401,
+    error: 'Authentication required: provide a valid Amazon Cognito JWT token.',
+  };
 }

@@ -14,6 +14,7 @@
   "dependencies": {
     "@aws-amplify/data-schema": "^1.26.3",
     "aws-amplify": "^6.22.3",
+    "aws-jwt-verify": "^5.2.1",
     "lucide-react": "^1.94.0",
     "next": "^16.5.3",
     "react": "^19.3.1",

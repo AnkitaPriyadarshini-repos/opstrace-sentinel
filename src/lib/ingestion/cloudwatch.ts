@@ -34,8 +34,41 @@ export interface LogIngestionAdapter {
   ingest(params: LogIngestionParams): Promise<LogIngestionResult>;
 }
 
+export function getAllowedCloudWatchLogGroups(): string[] {
+  return (process.env.ALLOWED_CLOUDWATCH_LOG_GROUPS || '')
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
+}
+
+export function validateRequestedCloudWatchLogGroup(
+  requestedLogGroup?: string
+): { ok: true; logGroup?: string } | { ok: false; status: 403; error: string } {
+  const trimmed = requestedLogGroup?.trim();
+  if (!trimmed) {
+    return { ok: true };
+  }
+
+  const allowed = getAllowedCloudWatchLogGroups();
+  if (allowed.length === 0 || !allowed.includes(trimmed)) {
+    return {
+      ok: false,
+      status: 403,
+      error:
+        'Requested CloudWatch logGroupName is not permitted by server ALLOWED_CLOUDWATCH_LOG_GROUPS allowlist.',
+    };
+  }
+
+  return { ok: true, logGroup: trimmed };
+}
+
 export function resolveCloudWatchConfig(logGroupOverride?: string): CloudWatchConfig | null {
-  const logGroupName = (logGroupOverride || process.env.CLOUDWATCH_LOG_GROUP || '').trim();
+  const overrideCheck = validateRequestedCloudWatchLogGroup(logGroupOverride);
+  if (!overrideCheck.ok) {
+    return null;
+  }
+
+  const logGroupName = (overrideCheck.logGroup || process.env.CLOUDWATCH_LOG_GROUP || '').trim();
   const accessKeyId = (process.env.AWS_ACCESS_KEY_ID || '').trim();
   const secretAccessKey = (process.env.AWS_SECRET_ACCESS_KEY || '').trim();
   const sessionToken = (process.env.AWS_SESSION_TOKEN || '').trim() || undefined;

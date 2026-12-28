@@ -6,11 +6,9 @@
 [![MIT License](https://img.shields.io/badge/License-MIT-10B981?style=flat-square)](LICENSE)
 [![CI](https://github.com/AnkitaPriyadarshini-repos/opstrace-sentinel/actions/workflows/ci.yml/badge.svg)](https://github.com/AnkitaPriyadarshini-repos/opstrace-sentinel/actions/workflows/ci.yml)
 
-> **Most AI SRE tools guess during an outage. OpsTrace Sentinel refuses to guess when the evidence isn't there.**
+> **Most AI SRE tools guess during an outage. OpsTrace Sentinel refuses to guess when evidence is missing, validates every cited line against an exact `line_id` + `snippetHash`, and derives read-only diagnostic commands so engineers verify root cause before mutating production.**
 >
-> **Live Demo (`ap-southeast-2`):** https://opstrace-sentinel.amplify.app *(zero login required in demo mode)*
-
-> **For Hackathon Judges:** Explore the [Live App](https://opstrace-sentinel.amplify.app) · [Local Engine Benchmark Scorecard (`/benchmark`)](https://opstrace-sentinel.amplify.app/benchmark) (`15-case dev set`: `5/5` diagnoses, `10/10` refusals, `0` wrong confident answers; `8-case snapshot (inspected)`: `1/5` diagnosis recall, `4` false refusals, `3/3` correct refusals, `0` wrong confident answers; `25/25` + `32/32` verified citations; `Live AWS model path is not benchmarked by this suite`) · `$0/mo Local Demo` (*Live AWS mode bills per Amplify/managed DB usage*) · Dual [Amplify Gen 2 (`amplify/`)](amplify/backend.ts) & [Amplify Gen 3 (`amplify-gen3/schema.sql`)](amplify-gen3/schema.sql) architecture. AWS Agent Toolkit skill verification logs/screenshots will be linked alongside the final submission video.
+> **Live Demo (`ap-southeast-2`):** https://opstrace-sentinel.amplify.app · **[Interactive Scorecard (`/benchmark`)](https://opstrace-sentinel.amplify.app/benchmark)** · **[Full Benchmark Breakdown (`docs/benchmark.md`)](docs/benchmark.md)** *(zero login required in local demo mode; live AWS mode bills per Amplify/managed DB usage)*
 
 Every citation is checked against exact 1-based line ranges and `snippetHash` digests (`src/lib/engine/validator.ts` + `src/lib/incident/guardrail.ts`)—confirming excerpt provenance while relying on forensic rules and human review for causal correctness. If telemetry is missing or citations fail verification, OpsTrace halts at `insufficient_evidence` and blocks promotion rather than guessing a fix.
 
@@ -95,40 +93,11 @@ We tested 5 hand-written synthetic logs (`scripts/synthetic-logs-eval.ts`) direc
 
 ---
 
-## 15-Log Benchmark Scorecard (Local Engine — Deterministic Path)
+## Local Engine Benchmark Summary
 
-Curated by the author during development to test negation traps, zero-count logs, and missing-evidence scenarios (`scripts/benchmark-15.ts`), covering 5 diagnosable failure logs, 5 ambiguous/symptom-only logs, and 5 healthy/negated/zero-count logs modeled on common public incident patterns (Kubernetes, Postgres, Envoy/Nginx, Node.js, AWS Lambda, DynamoDB, IAM), run end-to-end through `analyzeIncident` → `enforceGroundedOutput` → `buildDependencyChain` → `runControlVerification`:
-
-| Metric | Observed Score |
-| --- | --- |
-| **Correct Diagnoses** (`grounded` expected `grounded`) | **5 / 5** (`0` false refusals) |
-| **Correct Refusals** (`insufficient_evidence` expected `insufficient_evidence`) | **10 / 10** (5/5 ambiguous, 5/5 healthy/negated) |
-| **Wrong Confident Answers (15-case set)** | **0** |
-| **Unverified Citations Stripped** | **0** (`32` verified) |
-
-*Scope note:* Author-written 15-case local regression set — verifies the deterministic local engine path, not a live LLM or production outage distribution. 0/15 failures only bounds risk within this set. With 0 failures in 15 cases, the approximate 95% upper bound on the true failure rate is ~20% (Rule of Three: 3/15). With 1/5 diagnoses on the inspected snapshot, the 95% confidence interval for recall is wide (~0.5% to ~72%). Live AWS model path is not benchmarked by this suite.
-
-*8-Case Snapshot (Inspected) (`src/lib/__tests__/heldOutEval.test.ts`, observed snapshot — not a pass/fail gate):* **1/5** diagnosis recall (`20%`, **4** false refusals: `ho-02`, `ho-03`, `ho-04`, `ho-06`; **3/3** correct refusals: `ho-01`, `ho-05`, `ho-08`), **0** wrong confident answers, and **25/25** verified citations (`0` stripped). Expected labels assigned by the author after inspection. For any future held-out evaluation, expected labels will be committed before running the engine. The deterministic local engine is intentionally **precision-first**: high abstention (`7/8` on this snapshot) with zero guessed root causes. On unfamiliar logs, the tool declines most of the time (`4/5` false refusals on this snapshot). It is a triage assistant, not an autonomous diagnoser, acting in production as a fail-closed safety gate over a live AWS model. (*If tuned against later, these 8 cases become dev set v2 and must not be reported as held out.*)
-
-| Benchmark Case | Group | Expected | Actual | Confidence | Control |
-| --- | --- | --- | --- | --- | --- |
-| `bm-k8s-oomkilled` | failure | `grounded` | `grounded` | `46%` | `HOLD — Verify Manually` |
-| `bm-k8s-imagepull` | failure | `grounded` | `grounded` | `46%` | `HOLD — Verify Manually` |
-| `bm-aws-dynamodb-throttle` | failure | `grounded` | `grounded` | `40%` | `HOLD — Verify Manually` |
-| `bm-aws-iam-denied` | failure | `grounded` | `grounded` | `40%` | `HOLD — Verify Manually` |
-| `bm-envoy-keepalive-502` | failure | `grounded` | `grounded` | `40%` | `HOLD — Verify Manually` |
-| `bm-envoy-bare-502` | ambiguous | `insufficient_evidence` | `insufficient_evidence` | `17%` | `BLOCKED — Missing Evidence` |
-| `bm-lambda-bare-timeout` | ambiguous | `insufficient_evidence` | `insufficient_evidence` | `7%` | `BLOCKED — Missing Evidence` |
-| `bm-pg-bare-deadlock` | ambiguous | `insufficient_evidence` | `insufficient_evidence` | `7%` | `BLOCKED — Missing Evidence` |
-| `bm-nginx-upstream-closed` | ambiguous | `insufficient_evidence` | `insufficient_evidence` | `9%` | `BLOCKED — Missing Evidence` |
-| `bm-node-unhandled-econnreset` | ambiguous | `insufficient_evidence` | `insufficient_evidence` | `9%` | `BLOCKED — Missing Evidence` |
-| `bm-health-oom-negated` | healthy | `insufficient_evidence` | `insufficient_evidence` | `11%` | `BLOCKED — Missing Evidence` |
-| `bm-health-pgbouncer-ok` | healthy | `insufficient_evidence` | `insufficient_evidence` | `9%` | `BLOCKED — Missing Evidence` |
-| `bm-health-lambda-fast` | healthy | `insufficient_evidence` | `insufficient_evidence` | `17%` | `BLOCKED — Missing Evidence` |
-| `bm-health-envoy-zero` | healthy | `insufficient_evidence` | `insufficient_evidence` | `5%` | `BLOCKED — Missing Evidence` |
-| `bm-health-k8s-iam-ok` | healthy | `insufficient_evidence` | `insufficient_evidence` | `17%` | `BLOCKED — Missing Evidence` |
-
-*Reproduce via `npx vitest run src/lib/__tests__/benchmark15.test.ts`.*
+- **15-Case Dev Set (`scripts/benchmark-15.ts`):** `5/5` diagnoses, `10/10` refusals, `0` wrong confident answers, `32/32` verified citations (`Rule of Three: 3/15` -> ~20% 95% error upper bound).
+- **8-Case Snapshot (Inspected) (`src/lib/__tests__/heldOutEval.test.ts`):** `1/5` diagnosis recall (`20%`, wide 95% CI ~0.5% to ~72%), `4` false refusals (`ho-02`, `ho-03`, `ho-04`, `ho-06`), `3/3` correct refusals, `0` wrong confident answers, `25/25` verified citations. Post-hoc labels; precision-first triage assistant, not an autonomous diagnoser. *Live AWS model path is not benchmarked by this suite.*
+- Full per-case tables and statistical disclosures: **[`docs/benchmark.md`](docs/benchmark.md)** & **[`/benchmark`](https://opstrace-sentinel.amplify.app/benchmark)**.
 
 ---
 
@@ -166,7 +135,7 @@ Open [http://localhost:3000](http://localhost:3000) and click **`Auth 504 Refusa
 ```bash
 npm run typecheck   # Strict TypeScript check (noImplicitAny, strictNullChecks)
 npm run lint        # ESLint verification
-npm test            # 57/57 Vitest tests across 9 suites (unit, negation, evidence loop, 15-log benchmark, Gen 3 adapter)
+npm test            # 64 Vitest tests across 12 suites (unit, negation, regression, security/JWT, benchmarks)
 npm run eval        # 4-scenario Golden Eval Harness (100% precision & refusal recall)
 npm run build       # Production Next.js App Router SSR build
 ```

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { POST as analyzePost } from '@/app/api/analyze/route';
@@ -9,21 +10,80 @@ import { computeLineId, computeSnippetHash } from '@/lib/engine/hash';
 import { extractLogSignals } from '@/lib/engine/parser';
 import { validateAnalysisCitations } from '@/lib/engine/validator';
 import { ingestIncidentLogs } from '@/lib/ingestion/cloudwatch';
+import { getCognitoJwtVerifier } from '@/lib/security/authGuard';
 import { CitationExcerpt } from '@/types/opstrace';
 
 const ORIGINAL_ENV = { ...process.env };
+const TEST_POOL_ID = 'us-east-1_TESTPOOL';
+const TEST_CLIENT_ID = 'client_test_abc';
+const TEST_ISSUER = `https://cognito-idp.us-east-1.amazonaws.com/${TEST_POOL_ID}`;
+const TEST_KID = 'test-rsa-key-1';
 
-function makeMockJwt(expOffsetSec: number, sub = 'user_123', iss = 'https://cognito-idp.us-east-1.amazonaws.com/us-east-1_POOL', aud = 'client_abc'): string {
-  const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })).toString('base64url');
+const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', {
+  modulusLength: 2048,
+});
+const PUBLIC_JWK = publicKey.export({ format: 'jwk' });
+
+function signTestCognitoJwt(overrides: {
+  expOffsetSec: number;
+  sub?: string;
+  iss?: string;
+  aud?: string;
+  tokenUse?: string;
+}): string {
+  const header = Buffer.from(
+    JSON.stringify({ alg: 'RS256', typ: 'JWT', kid: TEST_KID })
+  ).toString('base64url');
+  const payload = Buffer.from(
+    JSON.stringify({
+      sub: overrides.sub ?? 'user_123',
+      iss: overrides.iss ?? TEST_ISSUER,
+      aud: overrides.aud ?? TEST_CLIENT_ID,
+      token_use: overrides.tokenUse ?? 'id',
+      exp: Math.floor(Date.now() / 1000) + overrides.expOffsetSec,
+    })
+  ).toString('base64url');
+  const signingInput = `${header}.${payload}`;
+  const sig = crypto
+    .sign('RSA-SHA256', Buffer.from(signingInput), privateKey)
+    .toString('base64url');
+  return `${signingInput}.${sig}`;
+}
+
+function makeAlgNoneJwt(sub = 'forged_admin'): string {
+  const header = Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url');
   const payload = Buffer.from(
     JSON.stringify({
       sub,
-      iss,
-      aud,
-      exp: Math.floor(Date.now() / 1000) + expOffsetSec,
+      iss: TEST_ISSUER,
+      aud: TEST_CLIENT_ID,
+      token_use: 'id',
+      exp: Math.floor(Date.now() / 1000) + 3600,
     })
   ).toString('base64url');
-  return `${header}.${payload}.mocksignature`;
+  return `${header}.${payload}.forged`;
+}
+
+function setupCognitoTestVerifier() {
+  process.env.AMPLIFY_OUTPUTS_JSON = JSON.stringify({
+    auth: {
+      user_pool_id: TEST_POOL_ID,
+      user_pool_client_id: TEST_CLIENT_ID,
+    },
+  });
+
+  const verifier = getCognitoJwtVerifier(TEST_POOL_ID, TEST_CLIENT_ID);
+  verifier.cacheJwks({
+    keys: [
+      {
+        ...PUBLIC_JWK,
+        kty: 'RSA',
+        kid: TEST_KID,
+        use: 'sig',
+        alg: 'RS256',
+      } as Parameters<typeof verifier.cacheJwks>[0]['keys'][number],
+    ],
+  });
 }
 
 afterEach(() => {
@@ -110,7 +170,13 @@ describe('Parser Edge Cases (Empty, Malformed JSON, Injection Strings)', () => {
   it('handles empty logs and malformed JSONL without throwing and fails closed', async () => {
     const signals = extractLogSignals([
       { id: 'd_empty', fileName: 'empty.log', fileType: 'log', category: 'log', content: '   \n  ' },
-      { id: 'd_bad_json', fileName: 'corrupt.json', fileType: 'json', category: 'telemetry', content: '{not-valid-json\n{"level":"ERROR","message":"valid fallback"}\n' },
+      {
+        id: 'd_bad_json',
+        fileName: 'corrupt.json',
+        fileType: 'json',
+        category: 'telemetry',
+        content: '{not-valid-json\n{"level":"ERROR","message":"valid fallback"}\n',
+      },
     ]);
 
     expect(signals.structuredRecordsParsed).toBe(1);
@@ -158,7 +224,7 @@ describe('Parser Edge Cases (Empty, Malformed JSON, Injection Strings)', () => {
   });
 });
 
-describe('CloudWatch Log Ingestion Adapter (LIVE vs SIMULATED)', () => {
+describe('CloudWatch Log Ingestion Adapter (LIVE vs SIMULATED & Allowlist)', () => {
   it('falls back cleanly to SIMULATED mode when CloudWatch credentials are absent', async () => {
     delete process.env.CLOUDWATCH_LOG_GROUP;
     delete process.env.AWS_ACCESS_KEY_ID;
@@ -236,7 +302,7 @@ describe('CloudWatch Log Ingestion Adapter (LIVE vs SIMULATED)', () => {
   });
 });
 
-describe('API Route Validation, Size Bounds & Fail-Closed Auth Guards', () => {
+describe('API Route Validation, Cryptographic JWT Verification & Security Guards', () => {
   it('returns 400 on malformed/empty JSON and 413 on oversized /api/analyze payloads', async () => {
     const badReq = new NextRequest('http://localhost/api/analyze', {
       method: 'POST',
@@ -266,14 +332,29 @@ describe('API Route Validation, Size Bounds & Fail-Closed Auth Guards', () => {
     expect(hugeRes.status).toBe(413);
   });
 
-  it('enforces fail-closed 401/403 on /api/dispatch and /api/ingest when Amplify auth is active, while keeping SIMULATED /api/analyze open for demo judges', async () => {
-    process.env.AMPLIFY_OUTPUTS_JSON = JSON.stringify({
-      auth: {
-        user_pool_id: 'us-east-1_POOL',
-        user_pool_client_id: 'client_abc',
-      },
-    });
+  it('disables /api/dispatch in demo/local mode with HTTP 403 when auth is unconfigured', async () => {
+    delete process.env.AMPLIFY_OUTPUTS_JSON;
+    delete process.env.NEXT_PUBLIC_AMPLIFY_OUTPUTS_JSON;
+    delete process.env.COGNITO_USER_POOL_ID;
+
+    const demoDispatch = await dispatchPost(
+      new NextRequest('http://localhost/api/dispatch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          webhookUrl: 'https://hooks.slack.com/services/T00/B00/XXX',
+          title: 'Test',
+          markdown: '# Report',
+        }),
+      })
+    );
+    expect(demoDispatch.status).toBe(403);
+  });
+
+  it('rejects alg: none and forged JWTs via aws-jwt-verify with 401, restricts /api/dispatch hosts + redirect: error, and enforces CloudWatch allowlist', async () => {
+    setupCognitoTestVerifier();
     process.env.NEXT_PUBLIC_ALLOW_DEMO_MODE = 'true';
+    process.env.ALLOWED_CLOUDWATCH_LOG_GROUPS = '/aws/eks/allowed-prod,/aws/lambda/orders';
 
     const healthRes = await healthGet(new NextRequest('http://localhost/api/health'));
     const healthJson = (await healthRes.json()) as {
@@ -285,29 +366,30 @@ describe('API Route Validation, Size Bounds & Fail-Closed Auth Guards', () => {
     expect(healthJson.allowDemoMode).toBe(true);
     expect(healthJson.ingestionMode).toBe('SIMULATED');
 
-    // Simulated analyze works for judges when NEXT_PUBLIC_ALLOW_DEMO_MODE=true
-    const simReq = new NextRequest('http://localhost/api/analyze', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        query: 'Check pod failure',
-        documents: [
-          {
-            id: 'd1',
-            title: 'K8s',
-            fileName: 'k8s.log',
-            fileType: 'log',
-            category: 'log',
-            content: 'CRITICAL OOMKilled Exit Code 137',
-          },
-        ],
-        preferLocalEngine: true,
-      }),
-    });
-    const simRes = await analyzePost(simReq);
+    // Simulated analyze stays open for judges when NEXT_PUBLIC_ALLOW_DEMO_MODE=true
+    const simRes = await analyzePost(
+      new NextRequest('http://localhost/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          query: 'Check pod failure',
+          documents: [
+            {
+              id: 'd1',
+              title: 'K8s',
+              fileName: 'k8s.log',
+              fileType: 'log',
+              category: 'log',
+              content: 'CRITICAL OOMKilled Exit Code 137',
+            },
+          ],
+          preferLocalEngine: true,
+        }),
+      })
+    );
     expect(simRes.status).toBe(200);
 
-    // /api/dispatch without Cognito token fails closed with 401
+    // 1. /api/dispatch without token -> 401
     const unauthDispatch = await dispatchPost(
       new NextRequest('http://localhost/api/dispatch', {
         method: 'POST',
@@ -321,13 +403,13 @@ describe('API Route Validation, Size Bounds & Fail-Closed Auth Guards', () => {
     );
     expect(unauthDispatch.status).toBe(401);
 
-    // Expired Cognito JWT fails closed with 403
-    const expiredDispatch = await dispatchPost(
+    // 2. Forged alg: none JWT -> strictly rejected with 401
+    const algNoneDispatch = await dispatchPost(
       new NextRequest('http://localhost/api/dispatch', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${makeMockJwt(-120)}`,
+          Authorization: `Bearer ${makeAlgNoneJwt()}`,
         },
         body: JSON.stringify({
           webhookUrl: 'https://hooks.slack.com/services/T00/B00/XXX',
@@ -336,33 +418,97 @@ describe('API Route Validation, Size Bounds & Fail-Closed Auth Guards', () => {
         }),
       })
     );
-    expect(expiredDispatch.status).toBe(403);
+    expect(algNoneDispatch.status).toBe(401);
 
-    // Valid Cognito JWT passes auth guard and reaches SSRF/protocol validation (400 for non-HTTPS)
-    const authedBadUrlDispatch = await dispatchPost(
+    // 3. Expired cryptographically signed JWT -> rejected with 401
+    const expiredDispatch = await dispatchPost(
       new NextRequest('http://localhost/api/dispatch', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${makeMockJwt(3600)}`,
+          Authorization: `Bearer ${signTestCognitoJwt({ expOffsetSec: -120 })}`,
         },
         body: JSON.stringify({
-          webhookUrl: 'http://169.254.169.254/latest/meta-data',
+          webhookUrl: 'https://hooks.slack.com/services/T00/B00/XXX',
           title: 'Test',
           markdown: '# Report',
         }),
       })
     );
-    expect(authedBadUrlDispatch.status).toBe(400);
+    expect(expiredDispatch.status).toBe(401);
 
-    // Live CloudWatch /api/ingest fails closed (401) without Cognito token
-    const unauthIngest = await ingestPost(
-      new NextRequest('http://localhost/api/ingest', {
+    const validToken = signTestCognitoJwt({ expOffsetSec: 3600 });
+
+    // 4. Valid JWT + disallowed non-Slack/Discord/Telegram HTTPS domain -> 400
+    const nonAllowlistedHost = await dispatchPost(
+      new NextRequest('http://localhost/api/dispatch', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ workspaceName: 'prod' }),
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${validToken}`,
+        },
+        body: JSON.stringify({
+          webhookUrl: 'https://evil.example.com/exfiltrate',
+          title: 'Test',
+          markdown: '# Report',
+        }),
       })
     );
-    expect(unauthIngest.status).toBe(401);
+    expect(nonAllowlistedHost.status).toBe(400);
+
+    // 5. Valid JWT + allowlisted Slack host sends redirect: 'error'
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response('ok', { status: 200 })
+    );
+    const allowlistedDispatch = await dispatchPost(
+      new NextRequest('http://localhost/api/dispatch', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${validToken}`,
+        },
+        body: JSON.stringify({
+          webhookUrl: 'https://hooks.slack.com/services/T00/B00/XXX',
+          title: 'Test COE',
+          markdown: '# COE Report',
+        }),
+      })
+    );
+    expect(allowlistedDispatch.status).toBe(200);
+    expect(fetchSpy).toHaveBeenCalledWith(
+      'https://hooks.slack.com/services/T00/B00/XXX',
+      expect.objectContaining({ redirect: 'error' })
+    );
+
+    // 6. Arbitrary CloudWatch logGroupName rejected with 403; allowlisted group permitted
+    const badIngest = await ingestPost(
+      new NextRequest('http://localhost/api/ingest', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${validToken}`,
+        },
+        body: JSON.stringify({
+          workspaceName: 'prod',
+          logGroupName: '/aws/secrets/arbitrary-group',
+        }),
+      })
+    );
+    expect(badIngest.status).toBe(403);
+
+    const okIngest = await ingestPost(
+      new NextRequest('http://localhost/api/ingest', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${validToken}`,
+        },
+        body: JSON.stringify({
+          workspaceName: 'prod',
+          logGroupName: '/aws/eks/allowed-prod',
+        }),
+      })
+    );
+    expect(okIngest.status).toBe(200);
   });
 });

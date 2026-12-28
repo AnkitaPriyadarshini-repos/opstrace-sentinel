@@ -1,0 +1,64 @@
+# OpsTrace Sentinel — Benchmark & Snapshot Scorecard
+
+Live interactive view: [`https://opstrace-sentinel.amplify.app/benchmark`](https://opstrace-sentinel.amplify.app/benchmark)
+
+> **Scope Disclaimer:** Both sets evaluate the **deterministic local engine path** (`preferLocalEngine: true`). **Live AWS model path is not benchmarked by this suite.**
+
+---
+
+## 1. 15-Case Local Regression Set (`scripts/benchmark-15.ts`)
+
+Curated by the author during development to test negation traps, zero-count logs, and missing-evidence scenarios, executed end-to-end through `analyzeIncident` → `enforceGroundedOutput` → `buildDependencyChain` → `runControlVerification`:
+
+| Expected Behavior | Diagnosed (`grounded`) | Refused (`insufficient_evidence`) | Wrong Confident Answers |
+| --- | --- | --- | --- |
+| **Should Diagnose (`5` cases)** | **5** (`0` false refusals) | 0 | 0 |
+| **Should Refuse (`10` cases: 5 ambiguous + 5 healthy/negated)** | 0 | **10** | 0 |
+
+- **Verified Citations:** `32 / 32` (`0` unverified stripped).
+- **Statistical Scope Note:** Author-written 15-case local regression set — verifies the deterministic local engine path, not a live LLM or production outage distribution. `0/15` failures only bounds risk within this set. With `0` failures in `15` cases, the approximate 95% upper bound on the true failure rate is ~20% (Rule of Three: `3/15`).
+
+| Benchmark Case | Group | Expected | Actual | Confidence | Control |
+| --- | --- | --- | --- | --- | --- |
+| `bm-k8s-oomkilled` | failure | `grounded` | `grounded` | `46%` | `HOLD — Verify Manually` |
+| `bm-k8s-imagepull` | failure | `grounded` | `grounded` | `46%` | `HOLD — Verify Manually` |
+| `bm-aws-dynamodb-throttle` | failure | `grounded` | `grounded` | `40%` | `HOLD — Verify Manually` |
+| `bm-aws-iam-denied` | failure | `grounded` | `grounded` | `40%` | `HOLD — Verify Manually` |
+| `bm-envoy-keepalive-502` | failure | `grounded` | `grounded` | `40%` | `HOLD — Verify Manually` |
+| `bm-envoy-bare-502` | ambiguous | `insufficient_evidence` | `insufficient_evidence` | `17%` | `BLOCKED — Missing Evidence` |
+| `bm-lambda-bare-timeout` | ambiguous | `insufficient_evidence` | `insufficient_evidence` | `7%` | `BLOCKED — Missing Evidence` |
+| `bm-pg-bare-deadlock` | ambiguous | `insufficient_evidence` | `insufficient_evidence` | `7%` | `BLOCKED — Missing Evidence` |
+| `bm-nginx-upstream-closed` | ambiguous | `insufficient_evidence` | `insufficient_evidence` | `9%` | `BLOCKED — Missing Evidence` |
+| `bm-node-unhandled-econnreset` | ambiguous | `insufficient_evidence` | `insufficient_evidence` | `9%` | `BLOCKED — Missing Evidence` |
+| `bm-health-oom-negated` | healthy | `insufficient_evidence` | `insufficient_evidence` | `11%` | `BLOCKED — Missing Evidence` |
+| `bm-health-pgbouncer-ok` | healthy | `insufficient_evidence` | `insufficient_evidence` | `9%` | `BLOCKED — Missing Evidence` |
+| `bm-health-lambda-fast` | healthy | `insufficient_evidence` | `insufficient_evidence` | `17%` | `BLOCKED — Missing Evidence` |
+| `bm-health-envoy-zero` | healthy | `insufficient_evidence` | `insufficient_evidence` | `5%` | `BLOCKED — Missing Evidence` |
+| `bm-health-k8s-iam-ok` | healthy | `insufficient_evidence` | `insufficient_evidence` | `17%` | `BLOCKED — Missing Evidence` |
+
+Reproduce via `npx vitest run src/lib/__tests__/benchmark15.test.ts`.
+
+---
+
+## 2. 8-Case Snapshot (Inspected, Untuned) (`src/lib/__tests__/heldOutEval.test.ts`)
+
+Observed snapshot (not a pass/fail gate). Expected labels assigned by the author after inspection. For any future held-out evaluation, expected labels will be committed before running the engine. If tuned against later, these 8 cases become dev set v2 and must not be reported as held out.
+
+- **Diagnosis Recall:** `1 / 5` (`20%`; 95% confidence interval is wide: **~0.5% to ~72%**)
+- **False Refusals:** `4` (`ho-02`, `ho-03`, `ho-04`, `ho-06`)
+- **Correct Refusals:** `3 / 3` (`ho-01`, `ho-05`, `ho-08`)
+- **Wrong Confident Answers:** `0`
+- **Verified Citations:** `25 / 25` (`0` stripped)
+
+| Snapshot Case | Expected | Observed | Outcome | Citations |
+| --- | --- | --- | --- | --- |
+| `ho-01-k8s-crashloop-partial` | `Should Refuse` (missing exit code) | `insufficient_evidence` | `correct refusal` | `3/3` (`15%`) |
+| `ho-02-tls-cert-expiry` | `Should Diagnose` (TLS cert expiry) | `insufficient_evidence` | `false refusal` | `3/3` (`15%`) |
+| `ho-03-redis-oom` | `Should Diagnose` (Redis OOM) | `insufficient_evidence` | `false refusal` | `3/3` (`23%`) |
+| `ho-04-dns-servfail-mixed` | `Should Diagnose` (DNS SERVFAIL) | `insufficient_evidence` | `false refusal` | `4/4` (`29%`) |
+| `ho-05-java-truncated-npe` | `Should Refuse` (truncated stack trace) | `insufficient_evidence` | `correct refusal` | `4/4` (`29%`) |
+| `ho-06-http-429-burst` | `Should Diagnose` (HTTP 429 rate limit) | `insufficient_evidence` | `false refusal` | `3/3` (`23%`) |
+| `ho-07-iam-s3-access-denied` | `Should Diagnose` (IAM AccessDenied on S3) | `grounded` | `correct diagnosis` | `2/2` (`40%`) |
+| `ho-08-healthy-config-timeout` | `Should Refuse` (`timeout` in config key) | `insufficient_evidence` | `correct refusal` | `3/3` (`23%`) |
+
+**Precision-First Architecture Note:** The deterministic local engine is intentionally precision-first (`7/8` abstention on this snapshot, `0` wrong confident answers). On unfamiliar logs, the tool declines most of the time (`4/5` false refusals on this snapshot). It is a triage assistant, not an autonomous diagnoser—designed in production to act as a fail-closed safety gate over a live AWS model.

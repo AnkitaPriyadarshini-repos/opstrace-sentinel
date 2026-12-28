@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { verifyApiAccess } from '@/lib/security/authGuard';
+import { hasCognitoAuthConfig, verifyApiAccess } from '@/lib/security/authGuard';
 import { readBoundedJsonBody, sanitizeLogText } from '@/lib/security/validation';
 import {
   buildWebhookPayload,
+  isAllowedWebhookHost,
   isDisallowedHostname,
   resolveWebhookFormat,
   WebhookFormat,
@@ -18,9 +19,26 @@ interface DispatchRequestBody {
 }
 
 export async function POST(request: NextRequest) {
-  const auth = verifyApiAccess(request, { allowSimulatedDemo: false });
-  if (!auth.ok) {
-    return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status });
+  if (!hasCognitoAuthConfig()) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error:
+          'Outbound webhook dispatch is disabled in demo/local mode. Configure Amazon Cognito authentication to enable.',
+      },
+      { status: 403 }
+    );
+  }
+
+  const auth = await verifyApiAccess(request, { allowSimulatedDemo: false });
+  if (!auth.ok || auth.via !== 'cognito') {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: auth.ok ? 'Amazon Cognito session required for webhook dispatch.' : auth.error,
+      },
+      { status: auth.ok ? 403 : auth.status }
+    );
   }
 
   const parsedJson = await readBoundedJsonBody(request, 64 * 1024);
@@ -29,7 +47,10 @@ export async function POST(request: NextRequest) {
   }
 
   if (!parsedJson.data || typeof parsedJson.data !== 'object' || Array.isArray(parsedJson.data)) {
-    return NextResponse.json({ ok: false, error: 'Request payload must be a JSON object.' }, { status: 400 });
+    return NextResponse.json(
+      { ok: false, error: 'Request payload must be a JSON object.' },
+      { status: 400 }
+    );
   }
 
   const body = parsedJson.data as DispatchRequestBody;
@@ -67,9 +88,13 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  if (isDisallowedHostname(parsedUrl.hostname)) {
+  if (isDisallowedHostname(parsedUrl.hostname) || !isAllowedWebhookHost(parsedUrl.hostname)) {
     return NextResponse.json(
-      { ok: false, error: 'Private or loopback webhook hosts are not permitted.' },
+      {
+        ok: false,
+        error:
+          'Webhook host is not permitted. Allowed hosts: hooks.slack.com, discord.com, discordapp.com, api.telegram.org.',
+      },
       { status: 400 }
     );
   }
@@ -82,6 +107,7 @@ export async function POST(request: NextRequest) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
+      redirect: 'error',
       signal: AbortSignal.timeout(8000),
     });
 

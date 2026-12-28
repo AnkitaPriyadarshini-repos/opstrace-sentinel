@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { analyzeIncident } from '@/lib/engine/analyzer';
 import { enforceGroundedOutput } from '@/lib/incident/guardrail';
-import { ingestIncidentLogs } from '@/lib/ingestion/cloudwatch';
+import {
+  ingestIncidentLogs,
+  validateRequestedCloudWatchLogGroup,
+} from '@/lib/ingestion/cloudwatch';
 import { verifyApiAccess } from '@/lib/security/authGuard';
 import { readBoundedJsonBody, validateAnalyzePayload } from '@/lib/security/validation';
 
@@ -22,11 +25,16 @@ export async function POST(request: NextRequest) {
     const sanitizedRequest = validated.data;
     const requestsLiveCloudWatch = Boolean(sanitizedRequest.useLiveCloudWatch);
 
-    const auth = verifyApiAccess(request, {
+    const auth = await verifyApiAccess(request, {
       allowSimulatedDemo: !requestsLiveCloudWatch,
     });
     if (!auth.ok) {
       return NextResponse.json({ error: auth.error }, { status: auth.status });
+    }
+
+    const logGroupCheck = validateRequestedCloudWatchLogGroup(sanitizedRequest.cloudWatchLogGroup);
+    if (!logGroupCheck.ok) {
+      return NextResponse.json({ error: logGroupCheck.error }, { status: logGroupCheck.status });
     }
 
     const ingested = await ingestIncidentLogs({
@@ -34,7 +42,7 @@ export async function POST(request: NextRequest) {
       query: sanitizedRequest.query,
       documents: sanitizedRequest.documents,
       preferLive: requestsLiveCloudWatch,
-      logGroupOverride: sanitizedRequest.cloudWatchLogGroup,
+      logGroupOverride: logGroupCheck.logGroup,
     });
 
     const result = await analyzeIncident({

@@ -1,5 +1,16 @@
 export type WebhookFormat = 'auto' | 'slack' | 'discord' | 'telegram' | 'generic';
 
+export const ALLOWED_WEBHOOK_HOSTS = new Set<string>([
+  'hooks.slack.com',
+  'discord.com',
+  'discordapp.com',
+  'api.telegram.org',
+]);
+
+export function isAllowedWebhookHost(hostname: string): boolean {
+  return ALLOWED_WEBHOOK_HOSTS.has(hostname.trim().toLowerCase());
+}
+
 export function isDisallowedHostname(hostname: string): boolean {
   const host = hostname.toLowerCase();
   if (

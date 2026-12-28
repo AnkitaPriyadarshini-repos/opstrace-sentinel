@@ -610,12 +610,18 @@ const FORENSIC_RULES: ForensicRule[] = [
         };
       }
 
+      const isPgBouncer = /\b(pgbouncer|PGPoolExhaustedError|cl_waiting|query_wait_timeout)\b/i.test(
+        combinedText
+      );
+
       return {
         id: 'db-lock-pool',
         domain: 'Database Locks / Connection Pool',
         evidenceSufficiency: 'causal',
         missingEvidence: [],
-        sessionTitle: `SEV-1: Database Connection Saturation / Deadlock in ${workspaceName}`,
+        sessionTitle: isPgBouncer
+          ? `SEV-1: PgBouncer / Database Connection Saturation in ${workspaceName}`
+          : `SEV-1: Database Connection Saturation / Deadlock in ${workspaceName}`,
         severity: 'sev1',
         queryBoost: 'deadlock detected too many connections pgbouncer pool_size',
         runbookBoost: 'postgres deadlock connection pool pgbouncer statement_timeout',
