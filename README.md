@@ -10,7 +10,7 @@
 >
 > **Live Demo (`ap-southeast-2`):** https://opstrace-sentinel.amplify.app *(zero login required in demo mode)*
 
-> **For Hackathon Judges:** Explore the [Live App](https://opstrace-sentinel.amplify.app) · [Interactive Benchmark Scorecard (`/benchmark`)](https://opstrace-sentinel.amplify.app/benchmark) (`5/5` diagnoses, `10/10` refusals, `0` hallucinations, `32/32` verified citations) · Dual [Amplify Gen 2 (`amplify/`)](amplify/backend.ts) & [Amplify Gen 3 (`amplify-gen3/schema.sql`)](amplify-gen3/schema.sql) architecture · AWS Agent Toolkit verification screenshot placeholder: `[SCREENSHOT_AGENT_TOOLKIT_PROOF]` (`docs/amplify-gen3-setup.md`).
+> **For Hackathon Judges:** Explore the [Live App](https://opstrace-sentinel.amplify.app) · [Local Engine Benchmark Scorecard (`/benchmark`)](https://opstrace-sentinel.amplify.app/benchmark) (`5/5` diagnoses, `10/10` refusals, `0` wrong confident answers in the 15-case local set, `32/32` verified citations) · Dual [Amplify Gen 2 (`amplify/`)](amplify/backend.ts) & [Amplify Gen 3 (`amplify-gen3/schema.sql`)](amplify-gen3/schema.sql) architecture. AWS Agent Toolkit skill verification logs/screenshots will be linked alongside the final submission video.
 
 Every citation is checked against exact 1-based line ranges and `snippetHash` digests (`src/lib/engine/validator.ts` + `src/lib/incident/guardrail.ts`)—confirming excerpt provenance while relying on forensic rules and human review for causal correctness. If telemetry is missing or citations fail verification, OpsTrace halts at `insufficient_evidence` and blocks promotion rather than guessing a fix.
 
@@ -95,16 +95,18 @@ We tested 5 hand-written synthetic logs (`scripts/synthetic-logs-eval.ts`) direc
 
 ---
 
-## 15-Log Benchmark Scorecard
+## 15-Log Benchmark Scorecard (Local Engine — Deterministic Path)
 
-Balanced 15-case benchmark (`scripts/benchmark-15.ts`) covering 5 diagnosable failure logs, 5 ambiguous/symptom-only logs, and 5 healthy/negated/zero-count logs modeled on common public incident patterns (Kubernetes, Postgres, Envoy/Nginx, Node.js, AWS Lambda, DynamoDB, IAM), run end-to-end through `analyzeIncident` → `enforceGroundedOutput` → `buildDependencyChain` → `runControlVerification`:
+Curated by the author during development to test negation traps, zero-count logs, and missing-evidence scenarios (`scripts/benchmark-15.ts`), covering 5 diagnosable failure logs, 5 ambiguous/symptom-only logs, and 5 healthy/negated/zero-count logs modeled on common public incident patterns (Kubernetes, Postgres, Envoy/Nginx, Node.js, AWS Lambda, DynamoDB, IAM), run end-to-end through `analyzeIncident` → `enforceGroundedOutput` → `buildDependencyChain` → `runControlVerification`:
 
 | Metric | Observed Score |
 | --- | --- |
-| **Correct Diagnoses** (`grounded` expected `grounded`) | **5 / 5** |
+| **Correct Diagnoses** (`grounded` expected `grounded`) | **5 / 5** (`0` false refusals) |
 | **Correct Refusals** (`insufficient_evidence` expected `insufficient_evidence`) | **10 / 10** (5/5 ambiguous, 5/5 healthy/negated) |
-| **Wrong Confident Answers** (`grounded` when evidence missing/healthy) | **0 / 10** |
+| **Wrong Confident Answers (15-case set)** | **0** |
 | **Unverified Citations Stripped** | **0** (`32` verified) |
+
+*Scope note:* Author-written 15-case local regression set — verifies the deterministic local engine path, not a live LLM or production outage distribution. 0/15 failures only bounds risk within this set.
 
 | Benchmark Case | Group | Expected | Actual | Confidence | Control |
 | --- | --- | --- | --- | --- | --- |

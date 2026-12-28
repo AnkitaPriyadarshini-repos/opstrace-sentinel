@@ -774,7 +774,7 @@ export function IncidentChat({
             >
               <span className="inline-flex items-center gap-1.5 font-medium text-emerald-400">
                 <BarChart3 className="h-3 w-3" />
-                <span>15-Log Benchmark: 0 Hallucinations</span>
+                <span>15-Case Local Set: 0 Wrong Confident Answers</span>
               </span>
               <span className="text-[#52525b]">·</span>
               <span>60/60 Automated Tests</span>

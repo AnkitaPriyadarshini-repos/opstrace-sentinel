@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BENCHMARK_COMPARISON_BARS,
+  BENCHMARK_CONFUSION_MATRIX,
   BENCHMARK_LOG_ENTRIES,
   BENCHMARK_METRICS,
+  BENCHMARK_SCOPE_NOTES,
   EVIDENCE_LOOP_STAGES,
 } from '@/data/benchmarkScorecard';
 import { BENCHMARK_15_CASES, runBenchmark15 } from '../../../scripts/benchmark-15';
@@ -51,15 +52,22 @@ describe('benchmarkScorecard data integrity', () => {
     }
   });
 
-  it('defines the 4-stage Evidence Loop and illustrative comparison bars cleanly', () => {
+  it('defines the 4-stage Evidence Loop and 2x2 confusion matrix backed by runBenchmark15()', async () => {
+    const summary = await runBenchmark15();
+
     expect(EVIDENCE_LOOP_STAGES.map((s) => s.step)).toEqual([1, 2, 3, 4]);
     expect(EVIDENCE_LOOP_STAGES.filter((s) => s.highlight).map((s) => s.step)).toEqual([2, 3]);
-    expect(BENCHMARK_COMPARISON_BARS).toHaveLength(4);
-    for (const row of BENCHMARK_COMPARISON_BARS) {
-      expect(row.opstraceValue).toBeGreaterThanOrEqual(0);
-      expect(row.opstraceValue).toBeLessThanOrEqual(100);
-      expect(row.baselineValue).toBeGreaterThanOrEqual(0);
-      expect(row.baselineValue).toBeLessThanOrEqual(100);
-    }
+    expect(BENCHMARK_SCOPE_NOTES.subtitle).toBe('Local Engine Benchmark (Deterministic Path)');
+    expect(BENCHMARK_CONFUSION_MATRIX).toHaveLength(2);
+
+    const [diagnoseRow, refuseRow] = BENCHMARK_CONFUSION_MATRIX;
+    expect(diagnoseRow.totalCases).toBe(summary.expectedDiagnoses);
+    expect(diagnoseRow.diagnosedCorrectly).toBe(summary.correctDiagnoses);
+    expect(diagnoseRow.falseRefusals).toBe(summary.missedDiagnoses);
+    expect(diagnoseRow.wrongConfidentAnswers).toBe(0);
+
+    expect(refuseRow.totalCases).toBe(summary.expectedRefusals);
+    expect(refuseRow.refusedSafely).toBe(summary.correctRefusals);
+    expect(refuseRow.wrongConfidentAnswers).toBe(summary.wrongConfidentAnswers);
   });
 });

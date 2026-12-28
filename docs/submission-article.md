@@ -41,18 +41,18 @@ When logs, runbooks, and telemetry corroborate each other—as in **`Checkout 50
 
 ---
 
-## 15-Log Benchmark Scorecard
+## 15-Log Benchmark Scorecard (Local Engine — Deterministic Path)
 
-I evaluated OpsTrace across a balanced **15-log benchmark** (`scripts/benchmark-15.ts`, also interactive in the app at [/benchmark](https://opstrace-sentinel.amplify.app/benchmark)) covering **5 diagnosable failure logs**, **5 ambiguous/symptom-only logs** (bare Envoy `502 UC`, bare Lambda 30s timeout, bare Postgres deadlock, bare Nginx close, Node `ECONNRESET`), and **5 healthy/negated logs** (`no OOMKilled`, `cl_waiting=0`, fast `REPORT 145ms`, `502=0`, `0 AccessDeniedException`), run end-to-end through `analyzeIncident` → `enforceGroundedOutput` → `buildDependencyChain` → `runControlVerification`:
+Curated by the author during development to test negation traps, zero-count logs, and missing-evidence scenarios, I evaluated OpsTrace across a **15-case local regression set** (`scripts/benchmark-15.ts`, also interactive in the app at [/benchmark](https://opstrace-sentinel.amplify.app/benchmark)) covering **5 diagnosable failure logs**, **5 ambiguous/symptom-only logs** (bare Envoy `502 UC`, bare Lambda 30s timeout, bare Postgres deadlock, bare Nginx close, Node `ECONNRESET`), and **5 healthy/negated logs** (`no OOMKilled`, `cl_waiting=0`, fast `REPORT 145ms`, `502=0`, `0 AccessDeniedException`), run end-to-end through `analyzeIncident` → `enforceGroundedOutput` → `buildDependencyChain` → `runControlVerification`:
 
 | Benchmark Metric | Observed Result |
 | --- | --- |
-| **Correct Diagnoses** (`grounded` expected `grounded`) | **5 / 5** |
+| **Correct Diagnoses** (`grounded` expected `grounded`) | **5 / 5** (`0` false refusals) |
 | **Correct Refusals** (`insufficient_evidence` expected `insufficient_evidence`) | **10 / 10** (`5` ambiguous + `5` healthy/negated) |
-| **Wrong Confident Answers** (`grounded` when evidence missing/healthy) | **0** |
+| **Wrong Confident Answers (15-case set)** | **0** |
 | **Verified Citations** | **32 / 32** (`0` stripped) |
 
-*Honesty note:* These 15 cases are pattern-modeled synthetic benchmark logs inspired by common public failure modes (Kubernetes, Postgres, Envoy, AWS Lambda, DynamoDB, IAM, Node.js)—not third-party production captures. Every citation is checked for excerpt provenance (`line_id` + `snippetHash` in `validator.ts`), while `Run Baseline Check` keeps humans as the approval boundary rather than claiming causal perfection. Full automated checks: **60/60 Vitest tests** and **4/4 golden evals** passing (`npm run eval`).
+*Honesty note:* Author-written 15-case local regression set — verifies the deterministic local engine path, not a live LLM or production outage distribution. 0/15 failures only bounds risk within this set. Every citation is checked for excerpt provenance (`line_id` + `snippetHash` in `validator.ts`), while `Run Baseline Check` keeps humans as the approval boundary rather than claiming causal perfection. Full automated checks: **60/60 Vitest tests** and **4/4 golden evals** passing (`npm run eval`).
 
 ---
 

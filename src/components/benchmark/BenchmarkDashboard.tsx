@@ -15,9 +15,10 @@ import {
   Terminal,
 } from 'lucide-react';
 import {
-  BENCHMARK_COMPARISON_BARS,
+  BENCHMARK_CONFUSION_MATRIX,
   BENCHMARK_LOG_ENTRIES,
   BENCHMARK_METRICS,
+  BENCHMARK_SCOPE_NOTES,
   BenchmarkLogEntry,
   EVIDENCE_LOOP_STAGES,
 } from '@/data/benchmarkScorecard';
@@ -47,9 +48,9 @@ export function BenchmarkDashboard() {
     EVIDENCE_LOOP_STAGES.find((s) => s.step === selectedStageStep) ?? EVIDENCE_LOOP_STAGES[1];
 
   return (
-    <div className="min-h-dvh w-full bg-black text-[#f4f4f5]">
+    <div className="min-h-dvh w-full overflow-x-hidden bg-black text-[#f4f4f5]">
       {/* Minimal Top Bar */}
-      <header className="sticky top-0 z-20 flex h-12 w-full items-center justify-between gap-3 border-b border-white/[0.06] bg-black/95 px-4 sm:px-6 backdrop-blur">
+      <header className="sticky top-0 z-20 flex h-12 w-full items-center justify-between gap-2 border-b border-white/[0.06] bg-black/95 px-3 sm:px-6 backdrop-blur">
         <div className="flex min-w-0 items-center gap-3">
           <Link
             href="/"
@@ -60,7 +61,7 @@ export function BenchmarkDashboard() {
           </Link>
           <span className="hidden sm:inline text-[#52525b]">·</span>
           <span className="hidden sm:inline truncate font-sans text-xs text-[#a1a1aa]">
-            OpsTrace Sentinel · Reliability Benchmark Scorecard
+            {BENCHMARK_SCOPE_NOTES.subtitle}
           </span>
         </div>
 
@@ -93,14 +94,14 @@ export function BenchmarkDashboard() {
             </span>
           </div>
           <h1 className="font-sans text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-white">
-            Evaluation &amp; Reliability Scorecard
+            {BENCHMARK_SCOPE_NOTES.subtitle}
           </h1>
           <p className="max-w-2xl font-sans text-sm leading-relaxed text-[#a1a1aa]">
-            Every benchmark log runs end-to-end through{' '}
+            {BENCHMARK_SCOPE_NOTES.curationNote} Every case executes end-to-end through{' '}
             <code className="rounded border border-white/[0.06] bg-[#111113] px-1.5 py-0.5 font-mono text-xs text-[#f4f4f5]">
               analyzeIncident → enforceGroundedOutput → runControlVerification
             </code>
-            . Zero hardcoded bypasses and zero unverified citations permitted.
+            .
           </p>
         </section>
 
@@ -134,14 +135,14 @@ export function BenchmarkDashboard() {
 
           <div className="rounded-xl border border-white/[0.08] bg-[#111113] p-4 space-y-1.5">
             <div className="flex items-center justify-between text-xs text-[#a1a1aa]">
-              <span>Confident Hallucinations</span>
+              <span>Wrong Confident Answers</span>
               <Activity className="h-4 w-4 text-emerald-400" />
             </div>
             <div className="font-mono text-2xl font-semibold text-emerald-400 tabular-nums">
               {BENCHMARK_METRICS.wrongConfidentAnswers}
             </div>
             <p className="font-sans text-xs text-[#a1a1aa]">
-              Fail-closed citation &amp; symptom gate active
+              {BENCHMARK_METRICS.wrongConfidentAnswers} wrong confident answers (15-case set)
             </p>
           </div>
 
@@ -231,94 +232,87 @@ export function BenchmarkDashboard() {
           </div>
         </section>
 
-        {/* 3. Side-by-Side Visual Comparison Chart */}
-        <section className="rounded-2xl border border-white/[0.08] bg-[#111113] p-5 sm:p-6 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="font-sans text-sm font-semibold text-white">
-                OpsTrace Sentinel vs. Unconstrained Baseline
-              </h2>
-              <p className="font-sans text-xs text-[#a1a1aa]">
-                Observed 15-log benchmark metrics compared against an illustrative unconstrained LLM baseline.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-4 font-sans text-[11px]">
-              <span className="inline-flex items-center gap-1.5 text-[#f4f4f5]">
-                <span className="h-2.5 w-2.5 rounded-sm bg-emerald-400" />
-                <span>OpsTrace Sentinel (Measured)</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5 text-[#a1a1aa]">
-                <span className="h-2.5 w-2.5 rounded-sm bg-zinc-600" />
-                <span>Typical unconstrained baseline (illustrative)</span>
-              </span>
-            </div>
+        {/* 3. 2x2 Confusion Matrix / Refusal-vs-Diagnosis Table */}
+        <section className="rounded-2xl border border-white/[0.08] bg-[#111113] p-4 sm:p-6 space-y-4">
+          <div className="space-y-1">
+            <h2 className="font-sans text-sm font-semibold text-white">
+              Confusion Matrix: Refusal vs. Diagnosis
+            </h2>
+            <p className="font-sans text-xs text-[#a1a1aa]">
+              Direct outputs from <code className="font-mono text-[#f4f4f5]">runBenchmark15()</code>{' '}
+              — {BENCHMARK_SCOPE_NOTES.curationNote}
+            </p>
           </div>
 
-          <div className="space-y-5">
-            {BENCHMARK_COMPARISON_BARS.map((row) => (
-              <div key={row.id} className="space-y-2">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="font-sans text-xs font-medium text-white">{row.label}</span>
-                  <span className="font-mono text-[11px] text-[#71717a]">
-                    {row.polarity === 'lower-better' ? 'Lower is better' : 'Higher is better'}
-                  </span>
-                </div>
-
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-3">
-                    <span className="w-24 shrink-0 font-sans text-[11px] text-[#d4d4d8]">
-                      OpsTrace
-                    </span>
-                    <div className="h-3 flex-1 overflow-hidden rounded-full bg-black border border-white/[0.06]">
-                      <div
-                        className={cn(
-                          'h-full rounded-full transition-all',
-                          row.polarity === 'lower-better' ? 'bg-emerald-400' : 'bg-emerald-400'
-                        )}
-                        style={{
-                          width:
-                            row.opstraceValue === 0
-                              ? '4px'
-                              : `${Math.max(4, row.opstraceValue)}%`,
-                        }}
-                      />
-                    </div>
-                    <span className="w-36 shrink-0 text-right font-mono text-xs font-medium text-emerald-400 tabular-nums">
-                      {row.opstraceDisplay}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-3">
-                    <span className="w-24 shrink-0 font-sans text-[11px] text-[#71717a]">
-                      Baseline
-                    </span>
-                    <div className="h-3 flex-1 overflow-hidden rounded-full bg-black border border-white/[0.06]">
-                      <div
-                        className="h-full rounded-full bg-zinc-600/80"
-                        style={{ width: `${row.baselineValue}%` }}
-                      />
-                    </div>
-                    <span className="w-36 shrink-0 text-right font-mono text-[11px] text-[#a1a1aa] tabular-nums">
-                      {row.baselineDisplay}
-                    </span>
-                  </div>
-                </div>
-
-                <p className="font-sans text-[11.5px] text-[#a1a1aa]">{row.detail}</p>
-              </div>
-            ))}
+          <div className="overflow-x-auto rounded-xl border border-white/[0.06] bg-black">
+            <table className="w-full border-collapse text-left font-sans text-xs">
+              <thead>
+                <tr className="border-b border-white/[0.06] text-[11px] text-[#71717a]">
+                  <th className="px-3.5 py-2.5 font-medium">Expected Class</th>
+                  <th className="px-3.5 py-2.5 font-medium tabular-nums">Diagnosed (grounded)</th>
+                  <th className="px-3.5 py-2.5 font-medium tabular-nums">
+                    Refused (insufficient_evidence)
+                  </th>
+                  <th className="px-3.5 py-2.5 font-medium tabular-nums">Wrong Confident</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06]">
+                {BENCHMARK_CONFUSION_MATRIX.map((row) => {
+                  const isDiagnoseRow = row.id === 'should-diagnose';
+                  return (
+                    <tr key={row.id} className="align-top">
+                      <td className="px-3.5 py-3">
+                        <div className="font-medium text-white">
+                          {row.label} ({row.totalCases} cases)
+                        </div>
+                        <div className="mt-0.5 text-[11px] text-[#a1a1aa]">{row.summary}</div>
+                      </td>
+                      <td className="px-3.5 py-3 font-mono tabular-nums">
+                        <span
+                          className={cn(
+                            'font-medium',
+                            isDiagnoseRow ? 'text-emerald-400' : 'text-[#71717a]'
+                          )}
+                        >
+                          {row.diagnosedCorrectly}
+                        </span>
+                      </td>
+                      <td className="px-3.5 py-3 font-mono tabular-nums">
+                        <span
+                          className={cn(
+                            'font-medium',
+                            !isDiagnoseRow ? 'text-amber-300' : 'text-[#71717a]'
+                          )}
+                        >
+                          {isDiagnoseRow ? row.falseRefusals : row.refusedSafely}
+                        </span>
+                      </td>
+                      <td className="px-3.5 py-3 font-mono tabular-nums">
+                        <span className="font-medium text-emerald-400">
+                          {row.wrongConfidentAnswers}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
+
+          <p className="rounded-lg border border-white/[0.06] bg-black/70 px-3.5 py-2.5 font-sans text-xs leading-relaxed text-[#a1a1aa]">
+            {BENCHMARK_SCOPE_NOTES.regressionNote}
+          </p>
         </section>
 
         {/* 4. Interactive 15-Log Breakdown Grid */}
-        <section className="rounded-2xl border border-white/[0.08] bg-[#111113] p-5 sm:p-6 space-y-4">
+        <section className="rounded-2xl border border-white/[0.08] bg-[#111113] p-4 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-sans text-sm font-semibold text-white">
                 15-Log Incident Benchmark Breakdown
               </h2>
               <p className="font-sans text-xs text-[#a1a1aa]">
-                Pattern-modeled synthetic logs across K8s, Postgres, Envoy, Nginx, AWS Lambda, DynamoDB, IAM, and Node.js.
+                {BENCHMARK_SCOPE_NOTES.curationNote}
               </p>
             </div>
 
@@ -353,7 +347,11 @@ export function BenchmarkDashboard() {
               const isExpanded = expandedId === entry.id;
               const isGrounded = entry.actualVerdict === 'grounded';
               return (
-                <div key={entry.id} className="transition-colors hover:bg-white/[0.02]">
+                <div
+                  key={entry.id}
+                  data-benchmark-id={entry.id}
+                  className="transition-colors hover:bg-white/[0.02]"
+                >
                   <button
                     type="button"
                     onClick={() => setExpandedId((curr) => (curr === entry.id ? null : entry.id))}

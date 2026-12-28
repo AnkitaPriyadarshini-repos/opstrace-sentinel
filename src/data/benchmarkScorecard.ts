@@ -17,14 +17,15 @@ export interface BenchmarkLogEntry {
   snippet: string;
 }
 
-export interface ComparisonMetricRow {
-  id: string;
+export interface ConfusionMatrixRow {
+  id: 'should-diagnose' | 'should-refuse';
   label: string;
-  polarity: 'lower-better' | 'higher-better';
-  opstraceValue: number;
-  opstraceDisplay: string;
-  baselineValue: number;
-  baselineDisplay: string;
+  totalCases: number;
+  diagnosedCorrectly: number;
+  refusedSafely: number;
+  falseRefusals: number;
+  wrongConfidentAnswers: number;
+  summary: string;
   detail: string;
 }
 
@@ -93,50 +94,38 @@ export const EVIDENCE_LOOP_STAGES: EvidenceLoopStage[] = [
   },
 ];
 
-export const BENCHMARK_COMPARISON_BARS: ComparisonMetricRow[] = [
+export const BENCHMARK_SCOPE_NOTES = {
+  subtitle: 'Local Engine Benchmark (Deterministic Path)',
+  curationNote:
+    'Curated by the author during development to test negation traps, zero-count logs, and missing-evidence scenarios.',
+  regressionNote:
+    'Author-written 15-case local regression set — verifies the deterministic local engine path, not a live LLM or production outage distribution. 0/15 failures only bounds risk within this set.',
+} as const;
+
+export const BENCHMARK_CONFUSION_MATRIX: ConfusionMatrixRow[] = [
   {
-    id: 'negation-traps',
-    label: 'Negation / Zero-Count Traps (False Positives)',
-    polarity: 'lower-better',
-    opstraceValue: 0,
-    opstraceDisplay: '0% (0 / 5)',
-    baselineValue: 65,
-    baselineDisplay: '~65% (illustrative)',
+    id: 'should-diagnose',
+    label: 'Should Diagnose',
+    totalCases: 5,
+    diagnosedCorrectly: 5,
+    refusedSafely: 0,
+    falseRefusals: 0,
+    wrongConfidentAnswers: 0,
+    summary: '5 diagnosed correctly · 0 false refusals · 0 wrong confident answers',
     detail:
-      'Healthy checks like "no OOMKilled", "exit 137 count=0", and "cl_waiting=0" never trigger SEV-1 diagnoses in OpsTrace.',
+      '5 clear failure logs (K8s OOMKilled, ImagePullBackOff, DynamoDB throttle, IAM AccessDenied, Envoy keepalive 502) matched with 12/12 verified citations.',
   },
   {
-    id: 'unsupported-claims',
-    label: 'Unsupported Root-Cause Claims',
-    polarity: 'lower-better',
-    opstraceValue: 0,
-    opstraceDisplay: '0% (0 / 10)',
-    baselineValue: 58,
-    baselineDisplay: '~58% (illustrative)',
+    id: 'should-refuse',
+    label: 'Should Refuse',
+    totalCases: 10,
+    diagnosedCorrectly: 0,
+    refusedSafely: 10,
+    falseRefusals: 0,
+    wrongConfidentAnswers: 0,
+    summary: '10 refused safely · 0 wrong confident answers',
     detail:
-      'Symptom-only logs (bare Lambda timeout, bare 502, bare Postgres deadlock) abstain cleanly instead of inventing a downstream root cause.',
-  },
-  {
-    id: 'grounded-precision',
-    label: 'Evidence-Grounded Precision',
-    polarity: 'higher-better',
-    opstraceValue: 100,
-    opstraceDisplay: '100% (5 / 5)',
-    baselineValue: 74,
-    baselineDisplay: '~74% (illustrative)',
-    detail:
-      'All 5 diagnosable failure logs resolve to grounded verdicts with 32/32 exact line citations verified and 0 unverified citations.',
-  },
-  {
-    id: 'ambiguity-refusal',
-    label: 'Ambiguity Handling (Safe Refusal Rate)',
-    polarity: 'higher-better',
-    opstraceValue: 100,
-    opstraceDisplay: '100% (10 / 10)',
-    baselineValue: 28,
-    baselineDisplay: '~28% (illustrative)',
-    detail:
-      '10/10 insufficient or healthy logs stop fail-closed (BLOCKED — Missing Evidence) with read-only diagnostic commands only.',
+      '5 ambiguous symptom-only logs + 5 healthy/negated checks ("no OOMKilled", "cl_waiting=0", fast Lambda REPORT) halted fail-closed with 20/20 verified citations.',
   },
 ];
 
