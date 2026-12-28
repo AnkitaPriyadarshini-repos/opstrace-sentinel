@@ -5,6 +5,8 @@ import {
   BENCHMARK_METRICS,
   BENCHMARK_SCOPE_NOTES,
   EVIDENCE_LOOP_STAGES,
+  HELD_OUT_ENTRIES,
+  HELD_OUT_METRICS,
 } from '@/data/benchmarkScorecard';
 import { BENCHMARK_15_CASES, runBenchmark15 } from '../../../scripts/benchmark-15';
 
@@ -69,5 +71,34 @@ describe('benchmarkScorecard data integrity', () => {
     expect(refuseRow.totalCases).toBe(summary.expectedRefusals);
     expect(refuseRow.refusedSafely).toBe(summary.correctRefusals);
     expect(refuseRow.wrongConfidentAnswers).toBe(summary.wrongConfidentAnswers);
+  });
+
+  it('records expected vs observed held-out snapshot metrics with explicit recall and false refusals', () => {
+    expect(HELD_OUT_ENTRIES).toHaveLength(8);
+    expect(HELD_OUT_METRICS.shouldDiagnose).toBe(5);
+    expect(HELD_OUT_METRICS.shouldRefuse).toBe(3);
+    expect(HELD_OUT_METRICS.diagnoses).toBe(1);
+    expect(HELD_OUT_METRICS.diagnosisRecallPct).toBe(20);
+    expect(HELD_OUT_METRICS.falseRefusals).toBe(4);
+    expect(HELD_OUT_METRICS.correctRefusals).toBe(3);
+    expect(HELD_OUT_METRICS.wrongConfidentAnswers).toBe(0);
+
+    const shouldDiagnoseCount = HELD_OUT_ENTRIES.filter(
+      (row) => row.expectedBehavior === 'Should Diagnose'
+    ).length;
+    const shouldRefuseCount = HELD_OUT_ENTRIES.filter(
+      (row) => row.expectedBehavior === 'Should Refuse'
+    ).length;
+    const falseRefusalCount = HELD_OUT_ENTRIES.filter(
+      (row) => row.outcomeStatus === 'false-refusal'
+    ).length;
+    const correctRefusalCount = HELD_OUT_ENTRIES.filter(
+      (row) => row.outcomeStatus === 'correct-refusal'
+    ).length;
+
+    expect(shouldDiagnoseCount).toBe(5);
+    expect(shouldRefuseCount).toBe(3);
+    expect(falseRefusalCount).toBe(4);
+    expect(correctRefusalCount).toBe(3);
   });
 });

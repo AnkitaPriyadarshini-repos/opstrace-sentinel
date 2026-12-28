@@ -774,14 +774,14 @@ export function IncidentChat({
             >
               <span className="inline-flex items-center gap-1.5 font-medium text-emerald-400">
                 <BarChart3 className="h-3 w-3" />
-                <span>15-Case Local Set: 0 Wrong Confident Answers</span>
+                <span>15-Case Dev Set: 0 Wrong</span>
               </span>
               <span className="text-[#52525b]">·</span>
-              <span>61/61 Automated Tests</span>
+              <span className="text-amber-300">8-Case Unseen Snapshot: 1/5 Recall, 0 Wrong</span>
               <span className="text-[#52525b]">·</span>
-              <span>Read-Only Diagnostics</span>
+              <span>62/62 Tests</span>
               <span className="text-[#52525b]">·</span>
-              <span>$0/mo Local Demo · Live AWS mode bills per Amplify/managed DB usage →</span>
+              <span>$0/mo Local Demo (AWS billed per usage) →</span>
             </Link>
 
             {/* Centered Gemini-Style Auto-Expanding Composer */}

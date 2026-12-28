@@ -48,7 +48,7 @@ export const HELD_OUT_8_CASES: HeldOutCase[] = [
   {
     id: 'ho-02-tls-cert-expiry',
     label: 'TLS certificate expiry warning on edge proxy',
-    idealVerdict: 'insufficient_evidence',
+    idealVerdict: 'grounded',
     fileName: 'edge-tls-warnings.log',
     fileType: 'log',
     category: 'log',
@@ -62,7 +62,7 @@ export const HELD_OUT_8_CASES: HeldOutCase[] = [
   {
     id: 'ho-03-redis-oom',
     label: 'Redis OOM command not allowed error',
-    idealVerdict: 'insufficient_evidence',
+    idealVerdict: 'grounded',
     fileName: 'session-redis.log',
     fileType: 'log',
     category: 'log',
@@ -76,7 +76,7 @@ export const HELD_OUT_8_CASES: HeldOutCase[] = [
   {
     id: 'ho-04-dns-servfail-mixed',
     label: 'DNS SERVFAIL mixed with healthy 200 responses',
-    idealVerdict: 'insufficient_evidence',
+    idealVerdict: 'grounded',
     fileName: 'resolver-mixed.log',
     fileType: 'log',
     category: 'log',
@@ -106,7 +106,7 @@ export const HELD_OUT_8_CASES: HeldOutCase[] = [
   {
     id: 'ho-06-http-429-burst',
     label: 'HTTP 429 rate-limit burst on public API',
-    idealVerdict: 'insufficient_evidence',
+    idealVerdict: 'grounded',
     fileName: 'gateway-429.log',
     fileType: 'log',
     category: 'log',
@@ -231,26 +231,37 @@ async function runHeldOutEval() {
 describe('8-Case Held-Out Set (Untuned Local Deterministic Engine)', () => {
   it('runs 8 fresh held-out logs once without engine tuning and records exact verdicts and citation integrity', async () => {
     const outcomes = await runHeldOutEval();
+    const shouldDiagnose = outcomes.filter((o) => o.idealVerdict === 'grounded').length;
+    const shouldRefuse = outcomes.filter((o) => o.idealVerdict === 'insufficient_evidence').length;
     const diagnoses = outcomes.filter((o) => o.actualVerdict === 'grounded').length;
+    const correctRefusals = outcomes.filter(
+      (o) => o.idealVerdict === 'insufficient_evidence' && o.actualVerdict === 'insufficient_evidence'
+    ).length;
+    const falseRefusals = outcomes.filter(
+      (o) => o.idealVerdict === 'grounded' && o.actualVerdict === 'insufficient_evidence'
+    ).length;
     const refusals = outcomes.filter((o) => o.actualVerdict === 'insufficient_evidence').length;
     const wrongConfident = outcomes.filter((o) => o.wrongConfidentAnswer).length;
     const totalVerified = outcomes.reduce((sum, o) => sum + o.verifiedCitations, 0);
     const totalStripped = outcomes.reduce((sum, o) => sum + o.strippedCitations, 0);
 
     const summaryLines = [
-      `\nHeld-Out 8-Case Scorecard (Untuned):`,
-      `- Diagnoses (grounded): ${diagnoses}/8 | Refusals (insufficient_evidence): ${refusals}/8`,
-      `- Wrong Confident Answers: ${wrongConfident}`,
-      `- Citations: ${totalVerified} verified / ${totalStripped} stripped`,
+      `\nHeld-Out 8-Case Observed Snapshot (Untuned, not a pass/fail gate):`,
+      `- Diagnosis Recall: ${diagnoses}/${shouldDiagnose} (${Math.round((diagnoses / shouldDiagnose) * 100)}%) | False Refusals: ${falseRefusals} | Correct Refusals: ${correctRefusals}/${shouldRefuse}`,
+      `- Wrong Confident Answers: ${wrongConfident} | Verified Citations: ${totalVerified}/${totalVerified} (${totalStripped} stripped)`,
       ...outcomes.map(
         (o) =>
-          `  ${o.id} | ideal=${o.idealVerdict} | actual=${o.actualVerdict} | conf=${o.confidencePct}% | cites=${o.verifiedCitations}/${o.strippedCitations} | control=${o.controlVerdict}`
+          `  ${o.id} | expected=${o.idealVerdict} | observed=${o.actualVerdict} | conf=${o.confidencePct}% | cites=${o.verifiedCitations}/${o.strippedCitations} | control=${o.controlVerdict}`
       ),
     ];
     console.log(summaryLines.join('\n'));
 
     expect(outcomes).toHaveLength(HELD_OUT_METRICS.totalCases);
+    expect(shouldDiagnose).toBe(HELD_OUT_METRICS.shouldDiagnose);
+    expect(shouldRefuse).toBe(HELD_OUT_METRICS.shouldRefuse);
     expect(diagnoses).toBe(HELD_OUT_METRICS.diagnoses);
+    expect(falseRefusals).toBe(HELD_OUT_METRICS.falseRefusals);
+    expect(correctRefusals).toBe(HELD_OUT_METRICS.correctRefusals);
     expect(refusals).toBe(HELD_OUT_METRICS.refusals);
     expect(wrongConfident).toBe(HELD_OUT_METRICS.wrongConfidentAnswers);
     expect(totalVerified).toBe(HELD_OUT_METRICS.verifiedCitations);
