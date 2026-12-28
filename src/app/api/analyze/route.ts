@@ -6,12 +6,32 @@ import {
   validateRequestedCloudWatchLogGroup,
 } from '@/lib/ingestion/cloudwatch';
 import { verifyApiAccess } from '@/lib/security/authGuard';
+import { checkPublicAnalyzeRateLimit, extractClientKeys } from '@/lib/security/rateLimit';
 import { readBoundedJsonBody, validateAnalyzePayload } from '@/lib/security/validation';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
   try {
+    const clientKeys = extractClientKeys(request);
+    const rateLimit = checkPublicAnalyzeRateLimit(clientKeys);
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        {
+          error: `Public demo rate limit exceeded (${rateLimit.scope}). Retry in ${rateLimit.retryAfterSec}s.`,
+          retryAfterSec: rateLimit.retryAfterSec,
+        },
+        {
+          status: 429,
+          headers: {
+            'Retry-After': String(rateLimit.retryAfterSec),
+            'X-RateLimit-Limit': String(rateLimit.limit),
+            'X-RateLimit-Remaining': '0',
+          },
+        }
+      );
+    }
+
     const parsedJson = await readBoundedJsonBody(request);
     if (!parsedJson.ok) {
       return NextResponse.json({ error: parsedJson.error }, { status: parsedJson.status });
@@ -45,18 +65,29 @@ export async function POST(request: NextRequest) {
       logGroupOverride: logGroupCheck.logGroup,
     });
 
-    const result = await analyzeIncident({
-      ...sanitizedRequest,
-      documents: ingested.documents,
-    });
+    const result = await analyzeIncident(
+      {
+        ...sanitizedRequest,
+        documents: ingested.documents,
+      },
+      { clientKeys }
+    );
 
     const gated = enforceGroundedOutput(result, ingested.documents);
 
-    return NextResponse.json({
-      ...gated.safeResponse,
-      ingestionMode: ingested.mode,
-      ...(ingested.warning ? { ingestionWarning: ingested.warning } : {}),
-    });
+    return NextResponse.json(
+      {
+        ...gated.safeResponse,
+        ingestionMode: ingested.mode,
+        ...(ingested.warning ? { ingestionWarning: ingested.warning } : {}),
+      },
+      {
+        headers: {
+          'X-RateLimit-Limit': String(rateLimit.limit),
+          'X-RateLimit-Remaining': String(rateLimit.remaining),
+        },
+      }
+    );
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unexpected analysis error';
     return NextResponse.json({ error: message }, { status: 500 });

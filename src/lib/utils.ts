@@ -56,7 +56,11 @@ export function getVerdictDisplayLabel(
   if (verdict === 'refuted_alternative') {
     return 'Alternative Hypothesis';
   }
-  return engineUsed === 'local-engine'
-    ? 'Likely cause (pattern match) — verify manually'
-    : 'Verified Root Cause';
+  if (engineUsed === 'local-engine') {
+    return 'Likely cause (pattern match) — verify manually';
+  }
+  if (engineUsed === 'bedrock') {
+    return 'Likely cause (Bedrock synthesis) — verify manually';
+  }
+  return 'Grounded candidate — verify manually';
 }

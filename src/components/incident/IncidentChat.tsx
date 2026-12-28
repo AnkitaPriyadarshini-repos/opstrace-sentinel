@@ -1012,7 +1012,7 @@ export function IncidentChat({
                       ? 'Refused — Missing Evidence'
                       : engineUsed === 'local-engine' || isHoldSingleSource
                         ? getVerdictDisplayLabel('grounded', 'local-engine')
-                        : 'Verified Root Cause';
+                        : getVerdictDisplayLabel('grounded', engineUsed);
               const verdictPillClasses = isInsufficient
                 ? 'border-amber-500/20 bg-amber-500/[0.08] text-amber-300'
                 : engineUsed === 'local-engine' || isHoldSingleSource

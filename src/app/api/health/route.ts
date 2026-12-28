@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isGen3Configured } from '@/lib/amplify/gen3Adapter';
+import { resolveBedrockConfig } from '@/lib/engine/bedrock';
 import { getLogIngestionStatus } from '@/lib/ingestion/cloudwatch';
 import { isDemoModeAllowed, loadAmplifyOutputs } from '@/lib/security/authGuard';
 import { BackendProviderId, RuntimeHealth } from '@/types/opstrace';
@@ -12,7 +13,7 @@ export async function GET(request: NextRequest) {
   const amplifyConfigured = Boolean(amplifyOutputs);
   const gen3Configured = isGen3Configured();
 
-  const hasBedrock = Boolean(process.env.BEDROCK_MODEL_ID || process.env.AWS_BEDROCK_MODEL_ID);
+  const hasBedrock = Boolean(resolveBedrockConfig());
   const hasOpenAi = Boolean(process.env.OPENAI_API_KEY);
   const hasAnthropic = Boolean(process.env.ANTHROPIC_API_KEY);
   const llmProvider: RuntimeHealth['llmProvider'] = hasBedrock

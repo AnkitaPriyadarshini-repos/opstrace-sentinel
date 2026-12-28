@@ -137,6 +137,9 @@ export interface IncidentSession {
   refutedHypotheses?: RefutedHypothesis[];
   missingEvidence?: string[];
   rejectedCitations?: RejectedCitation[];
+  causalityWarning?: string;
+  fallbackReason?: string;
+  redactedSecretsCount?: number;
   traceSteps: TraceStep[];
   messages: IncidentMessage[];
   createdAt: string;
@@ -191,6 +194,9 @@ export interface AnalyzeIncidentResponse {
   refutedHypotheses: RefutedHypothesis[];
   missingEvidence: string[];
   rejectedCitations: RejectedCitation[];
+  causalityWarning?: string;
+  fallbackReason?: string;
+  redactedSecretsCount?: number;
   engineUsed: 'bedrock' | 'openai' | 'anthropic' | 'local-engine';
   traceSteps: Omit<TraceStep, 'id' | 'sessionId'>[];
   citations: CitationExcerpt[];

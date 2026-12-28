@@ -1,3 +1,6 @@
+import { CAUSALITY_WARNING_TEXT } from '@/lib/incident/guardrail';
+import { checkBedrockQuota, ClientRateKeys } from '@/lib/security/rateLimit';
+import { redactSecrets } from '@/lib/security/redaction';
 import {
   AnalysisVerdict,
   AnalyzeIncidentRequest,
@@ -8,6 +11,11 @@ import {
   TraceStage,
   TraceStep,
 } from '@/types/opstrace';
+import {
+  BedrockAnalysisDraft,
+  invokeBedrockConverse,
+  resolveBedrockConfig,
+} from './bedrock';
 import { computeEvidenceConfidence, computeStepConfidence } from './confidence';
 import { ForensicMatch, matchForensicProfile } from './forensics';
 import { computeLineId, computeSnippetHash, normalizeSnippetText } from './hash';
@@ -200,11 +208,17 @@ export function finalizeWithFailClosedValidation(
     missingEvidence,
   });
 
+  const hasVerifyWarning = /verify manually/i.test(answer);
+  const finalAnswer =
+    verdict === 'grounded' && !hasVerifyWarning
+      ? [answer, '', `> **Causality Check**: ${CAUSALITY_WARNING_TEXT}`].join('\n')
+      : answer;
+
   return {
     sessionTitle: draft.sessionTitle,
     severity: draft.severity,
     verdict,
-    answer,
+    answer: finalAnswer,
     summary,
     totalLatencyMs: draft.totalLatencyMs,
     overallConfidence: confidenceBreakdown.finalScore,
@@ -212,6 +226,13 @@ export function finalizeWithFailClosedValidation(
     refutedHypotheses: draft.refutedHypotheses,
     missingEvidence,
     rejectedCitations,
+    ...(verdict === 'grounded'
+      ? { causalityWarning: draft.causalityWarning || CAUSALITY_WARNING_TEXT }
+      : {}),
+    ...(draft.fallbackReason ? { fallbackReason: draft.fallbackReason } : {}),
+    ...(typeof draft.redactedSecretsCount === 'number' && draft.redactedSecretsCount > 0
+      ? { redactedSecretsCount: draft.redactedSecretsCount }
+      : {}),
     engineUsed: draft.engineUsed,
     traceSteps: finalSteps,
     citations: validCitations,
@@ -1569,38 +1590,124 @@ function buildLocalAnalysis(request: AnalyzeIncidentRequest): AnalyzeIncidentRes
   );
 }
 
-interface LlmAnalysisDraft {
-  sessionTitle?: string;
-  severity?: IncidentSeverity;
-  verdict?: AnalysisVerdict;
-  answer?: string;
-  summary?: string;
-  missingEvidence?: string[];
-  steps?: Array<{
-    stage: TraceStage;
-    summary: string;
-    details: string;
-    findings?: string[];
-  }>;
+const FAILURE_SIGNAL_RX =
+  /\b(?:error|critical|fatal|panic|timeout|timed\s+out|oomkilled|exit\s+code\s+[1-9]\d*|throttl\w*|denied|refused|reset|50[0234]|429|expired|servfail|exhaust\w*|saturated?|deadlock|crashloopbackoff|imagepullbackoff|failed|unreachable|i\/o\s+timeout)\b/i;
+
+function resolveLlmCitedEvidence(
+  draft: BedrockAnalysisDraft,
+  documents: SourceDoc[]
+): CitationExcerpt[] | null {
+  if (!Array.isArray(draft.citedEvidence)) {
+    return null;
+  }
+
+  const docMap = new Map(documents.map((doc) => [doc.id, doc]));
+  return draft.citedEvidence.map((item, idx) => {
+    const doc = docMap.get(item.documentId);
+    const startLine = Number(item.startLine);
+    const endLine = Number(item.endLine);
+    const claimedExcerpt = normalizeSnippetText(String(item.excerpt ?? ''));
+
+    if (
+      doc &&
+      Number.isInteger(startLine) &&
+      Number.isInteger(endLine) &&
+      startLine >= 1 &&
+      startLine <= endLine
+    ) {
+      const lines = doc.content.split(/\r?\n/);
+      if (endLine <= lines.length) {
+        const actualSlice = normalizeSnippetText(
+          lines.slice(startLine - 1, endLine).join('\n')
+        );
+        const redactedSlice = normalizeSnippetText(redactSecrets(actualSlice).sanitized);
+
+        // If the LLM echoed a secret-redacted line verbatim, normalize back to actualSlice
+        // for validator line_id/snippetHash verification while never leaking secrets to Bedrock.
+        if (claimedExcerpt && (claimedExcerpt === actualSlice || claimedExcerpt === redactedSlice)) {
+          return {
+            id: `cit_llm_${doc.id}_L${startLine}_${endLine}_${idx}`,
+            line_id: computeLineId(doc.id, startLine, endLine),
+            snippetHash: computeSnippetHash(actualSlice),
+            documentId: doc.id,
+            documentTitle: doc.title,
+            fileName: doc.fileName,
+            category: doc.category,
+            startLine,
+            endLine,
+            excerpt: actualSlice,
+            relevanceScore: 0.92,
+            reason: item.reason?.trim() || 'Cited by Bedrock analysis',
+          };
+        }
+      }
+    }
+
+    return {
+      id: `cit_llm_unverified_${idx}`,
+      documentId: String(item.documentId ?? ''),
+      documentTitle: doc?.title ?? 'Unknown artifact',
+      fileName: doc?.fileName ?? 'unknown.log',
+      category: doc?.category ?? 'log',
+      startLine,
+      endLine,
+      excerpt: claimedExcerpt,
+      relevanceScore: 0.5,
+      reason: item.reason?.trim() || 'LLM-proposed citation',
+    };
+  });
+}
+
+function hasPositiveCitedFailure(citations: CitationExcerpt[]): boolean {
+  return citations.some((cit) =>
+    cit.excerpt
+      .split(/\r?\n/)
+      .some((line) => hasPositiveFailureEvidence(line, FAILURE_SIGNAL_RX))
+  );
 }
 
 function mergeLlmAnalysis(
-  parsed: LlmAnalysisDraft,
+  parsed: BedrockAnalysisDraft,
   engineUsed: 'openai' | 'bedrock',
   totalElapsed: number,
   request: AnalyzeIncidentRequest,
-  localBaseline: AnalyzeIncidentResponse
+  localBaseline: AnalyzeIncidentResponse,
+  metaOptions?: { redactedSecretsCount?: number }
 ): AnalyzeIncidentResponse | null {
   if (!parsed.answer || !Array.isArray(parsed.steps) || parsed.steps.length < 5) {
     return null;
   }
 
-  // Enforce the exact same refusal-first gate on LLM output:
-  // If local causal verification did not ground a cause, or the LLM itself reported insufficient_evidence,
-  // clamp verdict to insufficient_evidence and suppress any LLM-generated production mitigation commands.
-  const canAttemptGrounded = localBaseline.verdict === 'grounded';
+  const localMatch = matchForensicProfile(request, extractLogSignals(request.documents));
+  const isCheckout = isCheckoutPoolEvidence(request.workspaceId, request.documents);
+
+  const llmCited = resolveLlmCitedEvidence(parsed, request.documents);
+  const candidateCitations =
+    llmCited !== null
+      ? llmCited
+      : localBaseline.verdict === 'grounded'
+        ? localBaseline.citations
+        : [];
+
+  const hasExplicitBaselineRefutation =
+    localBaseline.verdict === 'insufficient_evidence' &&
+    localBaseline.refutedHypotheses.length > 0 &&
+    localBaseline.missingEvidence.length > 0;
+  const isSymptomOnlySingleDoc =
+    localMatch?.evidenceSufficiency === 'symptom_only' && request.documents.length <= 1;
+  const hasPositiveSignal = hasPositiveCitedFailure(candidateCitations);
+
+  // Enforce refusal rules even when Bedrock proposes "grounded":
+  // 1) Explicit telemetry refutation (e.g. auth-timeout-ambiguous) stays insufficient_evidence
+  // 2) Single-artifact symptom-only logs (bare Lambda timeout / bare PG deadlock) refuse
+  // 3) Negated/healthy cited lines (no positive failure signal) refuse
+  // 4) Zero cited lines force fail-closed insufficient_evidence
   const requestedVerdict: AnalysisVerdict =
-    !canAttemptGrounded || parsed.verdict === 'insufficient_evidence'
+    parsed.verdict === 'insufficient_evidence' ||
+    hasExplicitBaselineRefutation ||
+    isSymptomOnlySingleDoc ||
+    candidateCitations.length === 0 ||
+    !hasPositiveSignal
       ? 'insufficient_evidence'
       : 'grounded';
 
@@ -1626,8 +1733,21 @@ function mergeLlmAnalysis(
       (meta.stage === 'ROOT_CAUSE_HYPOTHESIS' ||
         meta.stage === 'VERIFICATION_CHECK' ||
         meta.stage === 'ACTIONABLE_MITIGATION')
-        ? 'insufficient_evidence'
-        : baselineStep.status;
+        ? ('insufficient_evidence' as const)
+        : requestedVerdict === 'grounded'
+          ? ('completed' as const)
+          : baselineStep.status;
+
+    const stepCitations =
+      llmCited !== null
+        ? meta.stage === 'LOG_PARSING' ||
+          meta.stage === 'ROOT_CAUSE_HYPOTHESIS' ||
+          meta.stage === 'VERIFICATION_CHECK'
+          ? candidateCitations
+          : []
+        : meta.stage === 'ROOT_CAUSE_HYPOTHESIS' || meta.stage === 'VERIFICATION_CHECK'
+          ? candidateCitations
+          : baselineStep.citations;
 
     return {
       stepOrder: index + 1,
@@ -1643,7 +1763,7 @@ function mergeLlmAnalysis(
         ? baselineStep.details
         : aiStep?.details || baselineStep.details,
       findings: aiStep?.findings?.length ? aiStep.findings : baselineStep.findings,
-      citations: baselineStep.citations,
+      citations: stepCitations,
     };
   });
 
@@ -1659,8 +1779,6 @@ function mergeLlmAnalysis(
         )
       : parsed.answer;
 
-  const localMatch = matchForensicProfile(request, extractLogSignals(request.documents));
-  const isCheckout = isCheckoutPoolEvidence(request.workspaceId, request.documents);
   const causalPatterns = isCheckout ? CHECKOUT_CAUSAL_PATTERNS : localMatch?.matchedPatterns;
 
   return finalizeWithFailClosedValidation(
@@ -1671,12 +1789,21 @@ function mergeLlmAnalysis(
       answer: gatedAnswer,
       summary: parsed.summary || localBaseline.summary,
       totalLatencyMs: totalElapsed,
-      refutedHypotheses: localBaseline.refutedHypotheses,
+      refutedHypotheses:
+        localBaseline.refutedHypotheses.length > 0
+          ? localBaseline.refutedHypotheses
+          : (parsed.refutedHypotheses ?? []).map((item, idx) => ({
+              hypothesis: item.hypothesis,
+              counterEvidence: item.counterEvidence,
+              citationIds: candidateCitations[idx] ? [candidateCitations[idx].id] : [],
+            })),
       missingEvidence: mergedMissing,
       verificationChecksPassed: requestedVerdict === 'grounded' ? 2 : 0,
+      causalityWarning: requestedVerdict === 'grounded' ? CAUSALITY_WARNING_TEXT : undefined,
+      redactedSecretsCount: metaOptions?.redactedSecretsCount,
       engineUsed,
       traceSteps: mergedSteps,
-      citations: localBaseline.citations,
+      citations: candidateCitations,
     },
     request.documents,
     { causalPatterns }
@@ -1747,74 +1874,19 @@ async function tryOpenAiAnalysis(
   const rawContent = data.choices?.[0]?.message?.content;
   if (!rawContent) return null;
 
-  const parsed = JSON.parse(rawContent) as LlmAnalysisDraft;
+  const parsed = JSON.parse(rawContent) as BedrockAnalysisDraft;
   return mergeLlmAnalysis(parsed, 'openai', totalElapsed, request, localBaseline);
 }
 
-async function tryBedrockAnalysis(
-  request: AnalyzeIncidentRequest,
-  localBaseline: AnalyzeIncidentResponse
-): Promise<AnalyzeIncidentResponse | null> {
-  const modelId = process.env.BEDROCK_MODEL_ID || process.env.AWS_BEDROCK_MODEL_ID;
-  const bearerToken = process.env.AWS_BEARER_TOKEN_BEDROCK;
-  if (!modelId || !bearerToken) return null;
-
-  const region = process.env.AWS_REGION || process.env.AWS_DEFAULT_REGION || 'us-east-1';
-  const topCitations = retrieveRelevantCitations(request.query, request.documents, {
-    ensureDocumentDiversity: true,
-    limit: 6,
-  });
-
-  const contextBlock = topCitations
-    .map((c) => `[${c.fileName} L${c.startLine}-${c.endLine} (${c.category})]\n${c.excerpt}`)
-    .join('\n\n---\n\n');
-
-  const prompt = [
-    'You are OpsTrace, an SRE AI Incident & Knowledge Copilot.',
-    'Analyze the incident query using ONLY the provided workspace excerpts. If evidence is insufficient, set verdict to "insufficient_evidence", list missingEvidence, and emit NO production-changing mitigation commands.',
-    'Return valid JSON:',
-    '{ "sessionTitle": string, "severity": "sev1"|"sev2"|"sev3", "verdict": "grounded"|"refuted_alternative"|"insufficient_evidence", "answer": string, "summary": string, "missingEvidence": string[], "steps": [{ "stage": "LOG_PARSING"|"RUNBOOK_RETRIEVAL"|"ROOT_CAUSE_HYPOTHESIS"|"VERIFICATION_CHECK"|"ACTIONABLE_MITIGATION", "summary": string, "details": string, "findings": string[] }] }',
-    '',
-    `Workspace: ${request.workspaceName}`,
-    `Query: ${request.query}`,
-    '',
-    'Workspace Excerpts:',
-    contextBlock,
-  ].join('\n');
-
-  const t0 = performance.now();
-  const res = await fetch(
-    `https://bedrock-runtime.${region}.amazonaws.com/model/${encodeURIComponent(modelId)}/converse`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${bearerToken}`,
-      },
-      body: JSON.stringify({
-        messages: [{ role: 'user', content: [{ text: prompt }] }],
-        inferenceConfig: { maxTokens: 1600, temperature: 0.1 },
-      }),
-    }
-  );
-
-  if (!res.ok) return null;
-  const totalElapsed = Math.round(performance.now() - t0);
-  const data = (await res.json()) as {
-    output?: { message?: { content?: Array<{ text?: string }> } };
-  };
-  const rawText = data.output?.message?.content?.[0]?.text;
-  if (!rawText) return null;
-
-  const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-  if (!jsonMatch) return null;
-
-  const parsed = JSON.parse(jsonMatch[0]) as LlmAnalysisDraft;
-  return mergeLlmAnalysis(parsed, 'bedrock', totalElapsed, request, localBaseline);
+export interface AnalyzeIncidentOptions {
+  clientKeys?: ClientRateKeys;
+  fetchImpl?: typeof fetch;
+  skipRateLimit?: boolean;
 }
 
 export async function analyzeIncident(
-  request: AnalyzeIncidentRequest
+  request: AnalyzeIncidentRequest,
+  options?: AnalyzeIncidentOptions
 ): Promise<AnalyzeIncidentResponse> {
   const localBaseline = buildLocalAnalysis(request);
 
@@ -1822,16 +1894,55 @@ export async function analyzeIncident(
     return localBaseline;
   }
 
-  if (
-    (process.env.BEDROCK_MODEL_ID || process.env.AWS_BEDROCK_MODEL_ID) &&
-    process.env.AWS_BEARER_TOKEN_BEDROCK
-  ) {
-    try {
-      const bedrockResult = await tryBedrockAnalysis(request, localBaseline);
-      if (bedrockResult) return bedrockResult;
-    } catch {
-      // Fall back cleanly to OpenAI or local deterministic engine
+  const bedrockConfig = resolveBedrockConfig();
+  if (bedrockConfig) {
+    const quotaDecision = options?.skipRateLimit
+      ? { allowed: true as const }
+      : checkBedrockQuota(options?.clientKeys ?? { ipKey: 'ip:local', sessionKey: null });
+
+    if (!quotaDecision.allowed) {
+      return {
+        ...localBaseline,
+        fallbackReason: 'bedrock_rate_limited',
+      };
     }
+
+    const retrieved = retrieveRelevantCitations(request.query, request.documents, {
+      ensureDocumentDiversity: true,
+      limit: 6,
+    });
+    const candidateCitations =
+      retrieved.length > 0 ? retrieved : localBaseline.citations.slice(0, 6);
+
+    const outcome = await invokeBedrockConverse(request, candidateCitations, {
+      fetchImpl: options?.fetchImpl,
+      config: bedrockConfig,
+    });
+
+    if (outcome.ok) {
+      const merged = mergeLlmAnalysis(
+        outcome.draft,
+        'bedrock',
+        outcome.latencyMs,
+        request,
+        localBaseline,
+        { redactedSecretsCount: outcome.redactionsCount }
+      );
+      if (merged) {
+        return merged;
+      }
+      return {
+        ...localBaseline,
+        fallbackReason: 'bedrock_invalid_output',
+        ...(outcome.redactionsCount > 0 ? { redactedSecretsCount: outcome.redactionsCount } : {}),
+      };
+    }
+
+    return {
+      ...localBaseline,
+      fallbackReason: outcome.reason,
+      ...(outcome.redactionsCount > 0 ? { redactedSecretsCount: outcome.redactionsCount } : {}),
+    };
   }
 
   if (process.env.OPENAI_API_KEY) {
