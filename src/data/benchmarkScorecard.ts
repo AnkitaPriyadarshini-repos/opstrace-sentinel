@@ -115,7 +115,7 @@ export const BENCHMARK_SCOPE_NOTES = {
   curationNote:
     'Curated by the author during development to test negation traps, zero-count logs, and missing-evidence scenarios.',
   regressionNote:
-    'Author-written 15-case local regression set — verifies the deterministic local engine path, not a live LLM or production outage distribution. 0/15 failures only bounds risk within this set. With 0 failures in 15 cases, the approximate 95% upper bound on the true failure rate is ~20% (Rule of Three: 3/15). Live AWS model path is not benchmarked by this suite.',
+    'Author-written 15-case local regression set — verifies the deterministic local engine path, not a live LLM or production outage distribution. 0/15 failures only bounds risk within this set. With 0 failures in 15 cases, the approximate 95% upper bound on the true failure rate is ~20% (Rule of Three: 3/15). With 1/5 diagnoses on the inspected snapshot, the 95% confidence interval for recall is wide (~0.5% to ~72%). Live AWS model path is not benchmarked by this suite.',
   liveModelDisclaimer: 'Live AWS model path is not benchmarked by this suite.',
 } as const;
 
@@ -132,9 +132,9 @@ export const HELD_OUT_METRICS = {
   verifiedCitations: 25,
   strippedCitations: 0,
   snapshotNote:
-    'Observed snapshot (not a pass/fail gate). Now inspected: if tuned against later, these 8 cases become dev set v2 and must not be reported as held out.',
+    'Observed snapshot (not a pass/fail gate). Expected labels assigned by the author after inspection. For any future held-out evaluation, expected labels will be committed before running the engine. If tuned against later, these 8 cases become dev set v2 and must not be reported as held out.',
   precisionFirstNote:
-    "The deterministic local engine is intentionally precision-first: high abstention (7/8 on unseen patterns), 0 wrong confident answers. In production, this engine acts as a fail-closed safety gate—accepting a live AWS model's proposed diagnosis only when every claim cites a verified log line.",
+    "The deterministic local engine is intentionally precision-first: high abstention (7/8 on this 8-case snapshot (inspected)), 0 wrong confident answers. On unfamiliar logs, the tool declines most of the time (4/5 false refusals on this snapshot). It is a triage assistant, not an autonomous diagnoser. In production, this engine acts as a fail-closed safety gate—accepting a live AWS model's proposed diagnosis only when every claim cites a verified log line.",
 } as const;
 
 export const HELD_OUT_ENTRIES: HeldOutCaseRow[] = [

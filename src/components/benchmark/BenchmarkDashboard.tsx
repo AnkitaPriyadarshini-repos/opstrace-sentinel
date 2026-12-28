@@ -447,12 +447,12 @@ export function BenchmarkDashboard() {
           </div>
         </section>
 
-        {/* 5. Held-Out Set (8 Fresh Cases, Untuned) — Observed Snapshot */}
+        {/* 5. 8-Case Snapshot (Inspected, Untuned) — Observed Snapshot */}
         <section className="rounded-2xl border border-white/[0.08] bg-[#111113] p-4 sm:p-6 space-y-4">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="font-sans text-sm font-semibold text-white">
-                Held-Out Set (8 Fresh Cases, Untuned)
+                8-Case Snapshot (Inspected, Untuned)
               </h2>
               <span className="rounded-full border border-white/[0.12] bg-black px-2.5 py-0.5 font-sans text-[10.5px] font-medium text-[#d4d4d8]">
                 Observed snapshot (not a pass/fail gate)
@@ -521,7 +521,7 @@ export function BenchmarkDashboard() {
             <table className="w-full border-collapse text-left font-sans text-xs">
               <thead>
                 <tr className="border-b border-white/[0.06] text-[11px] text-[#71717a]">
-                  <th className="px-3.5 py-2.5 font-medium">Held-Out Case</th>
+                  <th className="px-3.5 py-2.5 font-medium">Snapshot Case</th>
                   <th className="px-3.5 py-2.5 font-medium">Expected</th>
                   <th className="px-3.5 py-2.5 font-medium">Observed</th>
                   <th className="px-3.5 py-2.5 font-medium">Result</th>

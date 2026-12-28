@@ -100,5 +100,15 @@ describe('benchmarkScorecard data integrity', () => {
     expect(shouldRefuseCount).toBe(3);
     expect(falseRefusalCount).toBe(4);
     expect(correctRefusalCount).toBe(3);
+
+    expect(BENCHMARK_SCOPE_NOTES.regressionNote).toContain('Rule of Three: 3/15');
+    expect(BENCHMARK_SCOPE_NOTES.regressionNote).toContain('~0.5% to ~72%');
+    expect(HELD_OUT_METRICS.snapshotNote).toContain(
+      'Expected labels assigned by the author after inspection.'
+    );
+    expect(HELD_OUT_METRICS.precisionFirstNote).toContain(
+      'It is a triage assistant, not an autonomous diagnoser.'
+    );
+    expect(HELD_OUT_METRICS.precisionFirstNote.toLowerCase()).not.toContain('unseen');
   });
 });

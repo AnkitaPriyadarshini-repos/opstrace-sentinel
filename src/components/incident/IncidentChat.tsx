@@ -777,7 +777,7 @@ export function IncidentChat({
                 <span>15-Case Dev Set: 0 Wrong</span>
               </span>
               <span className="text-[#52525b]">·</span>
-              <span className="text-amber-300">8-Case Unseen Snapshot: 1/5 Recall, 0 Wrong</span>
+              <span className="text-amber-300">8-Case Snapshot (Inspected): 1/5 Recall, 0 Wrong</span>
               <span className="text-[#52525b]">·</span>
               <span>62/62 Tests</span>
               <span className="text-[#52525b]">·</span>
