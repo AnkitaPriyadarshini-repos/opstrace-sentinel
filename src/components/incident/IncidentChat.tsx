@@ -14,6 +14,7 @@ import {
   Download,
   FileCode2,
   FileText,
+  FileUp,
   GitBranch,
   Loader2,
   MoreHorizontal,
@@ -45,6 +46,7 @@ import {
 } from '@/lib/incident/verification';
 import { cn, formatTimeShort, getVerdictDisplayLabel } from '@/lib/utils';
 import {
+  AnalysisVerdict,
   CitationExcerpt,
   IncidentMessage,
   IncidentSession,
@@ -52,6 +54,18 @@ import {
   KnowledgeDocument,
   Workspace,
 } from '@/types/opstrace';
+
+export interface RecheckDeltaSummary {
+  outcome: 'stayed_refused' | 'upgraded';
+  previousVerdict: AnalysisVerdict;
+  nextVerdict: AnalysisVerdict;
+  previousConfidence: number;
+  nextConfidence: number;
+  addedArtifactName: string;
+  newCitationsCount: number;
+  newCitations: CitationExcerpt[];
+  explanation: string;
+}
 
 interface IncidentChatProps {
   workspace: Workspace | null;
@@ -71,6 +85,7 @@ interface IncidentChatProps {
   episodicRecall?: EpisodicRecallItem[];
   controlVerification?: ControlVerificationResult | null;
   recheckOutcome?: 'stayed_refused' | 'upgraded' | null;
+  recheckDelta?: RecheckDeltaSummary | null;
   followupPrompts: string[];
   onSendQuery: (query: string, pastedLog?: string) => Promise<void>;
   onRecheckEvidence?: (pastedOutput: string) => Promise<void>;
@@ -108,30 +123,84 @@ function isInitialCheckoutBrief(content: string): boolean {
 function dependencyDotClass(status: DependencyNodeStatus): string {
   if (status === 'healthy') return 'bg-emerald-400';
   if (status === 'saturated') return 'bg-rose-400';
+  if (status === 'unknown') return 'bg-zinc-500';
   return 'bg-amber-400';
+}
+
+function dependencyNodeBadgeClass(status: DependencyNodeStatus): string {
+  if (status === 'healthy') {
+    return 'border-emerald-500/30 bg-emerald-500/[0.08] text-emerald-200';
+  }
+  if (status === 'saturated') {
+    return 'border-rose-500/35 bg-rose-500/[0.10] text-rose-200';
+  }
+  if (status === 'unknown') {
+    return 'border-zinc-700/80 bg-zinc-900/90 text-zinc-300';
+  }
+  return 'border-amber-500/30 bg-amber-500/[0.08] text-amber-200';
+}
+
+function dependencyStatusTextClass(status: DependencyNodeStatus): string {
+  if (status === 'healthy') return 'text-emerald-300/90';
+  if (status === 'saturated') return 'text-rose-300/90';
+  if (status === 'unknown') return 'text-zinc-400';
+  return 'text-amber-300/90';
 }
 
 function DependencyChainStrip({ nodes }: { nodes: DependencyNode[] }) {
   if (nodes.length === 0) return null;
 
   return (
-    <div className="space-y-1.5">
-      <span className="block font-sans text-xs font-medium text-[#71717a]">Dependency Path</span>
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 font-sans text-xs text-[#d4d4d8]">
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-sans text-xs font-medium uppercase tracking-[0.05em] text-[#71717a]">
+          Dependency Path
+        </span>
+        <div className="flex flex-wrap items-center gap-3 font-sans text-[10px] text-[#71717a]">
+          <span className="inline-flex items-center gap-1">
+            <span className="h-1.5 w-1.5 rounded-full bg-rose-400" />
+            saturated
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+            degraded
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+            healthy
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="h-1.5 w-1.5 rounded-full bg-zinc-500" />
+            missing logs
+          </span>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/[0.06] bg-black/75 p-3">
         {nodes.map((node, idx) => (
-          <div key={`${node.name}-${idx}`} className="inline-flex items-center gap-1.5">
-            <span
-              className={cn('h-1.5 w-1.5 shrink-0 rounded-full', dependencyDotClass(node.status))}
-              title={node.status}
-            />
-            <code className="font-mono text-[11.5px] font-medium text-[#f4f4f5]">
-              {node.name}
-            </code>
-            <span className="text-[11px] text-[#71717a]">
-              ({node.status === 'unknown' ? 'missing logs' : node.status})
-            </span>
+          <div key={`${node.name}-${idx}`} className="inline-flex items-center gap-2">
+            <div
+              className={cn(
+                'inline-flex items-center gap-2 rounded-lg border px-2.5 py-1.5 transition-colors',
+                dependencyNodeBadgeClass(node.status)
+              )}
+            >
+              <span
+                className={cn('h-2 w-2 shrink-0 rounded-full', dependencyDotClass(node.status))}
+                title={node.status}
+              />
+              <code className="font-mono text-[11.5px] font-medium">{node.name}</code>
+              <span
+                className={cn(
+                  'font-sans text-[10.5px] font-medium',
+                  dependencyStatusTextClass(node.status)
+                )}
+              >
+                {node.status === 'unknown' ? 'missing logs' : node.status}
+              </span>
+            </div>
             {idx < nodes.length - 1 && (
-              <span aria-hidden="true" className="pl-0.5 text-[#52525b]">
+              <span aria-hidden="true" className="font-mono text-xs text-[#71717a]">
                 →
               </span>
             )}
@@ -329,6 +398,7 @@ export function IncidentChat({
   episodicRecall,
   controlVerification,
   recheckOutcome,
+  recheckDelta,
   followupPrompts,
   onSendQuery,
   onRecheckEvidence,
@@ -347,6 +417,12 @@ export function IncidentChat({
   const [recheckInput, setRecheckInput] = useState('');
   const [copiedCmdId, setCopiedCmdId] = useState<string | null>(null);
   const [showMoreSamples, setShowMoreSamples] = useState(false);
+  const [customLogPromptVisible, setCustomLogPromptVisible] = useState(false);
+  const [fullFileTarget, setFullFileTarget] = useState<{
+    documentId: string;
+    startLine: number;
+    endLine: number;
+  } | null>(null);
   const [pastedLogBuffer, setPastedLogBuffer] = useState<string | null>(null);
   const [isDraggingOverComposer, setIsDraggingOverComposer] = useState(false);
   const [attachFeedback, setAttachFeedback] = useState<string | null>(null);
@@ -390,6 +466,21 @@ export function IncidentChat({
     if (!inspectedDoc) return [];
     return inspectedDoc.content.split(/\r?\n/);
   }, [inspectedDoc]);
+
+  const fullFileModalDoc = useMemo(() => {
+    if (!fullFileTarget) return null;
+    return (documents ?? []).find((d) => d.id === fullFileTarget.documentId) ?? null;
+  }, [documents, fullFileTarget]);
+
+  const fullFileLineRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!fullFileTarget || !fullFileModalDoc) return;
+    const timer = window.setTimeout(() => {
+      fullFileLineRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 50);
+    return () => window.clearTimeout(timer);
+  }, [fullFileTarget, fullFileModalDoc]);
 
   useEffect(() => {
     const container = scrollContainerRef.current;
@@ -828,6 +919,27 @@ export function IncidentChat({
                 </div>
               )}
 
+              {customLogPromptVisible && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-500/25 bg-sky-500/[0.06] px-3 py-1.5 font-sans text-xs text-sky-200">
+                  <span>
+                    Paste your raw error log below or attach a{' '}
+                    <code className="font-mono text-[11px]">.log</code> /{' '}
+                    <code className="font-mono text-[11px]">.json</code> /{' '}
+                    <code className="font-mono text-[11px]">.txt</code> file to run line-verified
+                    triage.
+                  </span>
+                  <button
+                    type="button"
+                    disabled={isAnalyzing || !onUploadFiles}
+                    onClick={() => attachFileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1 rounded-md border border-sky-400/30 bg-black/70 px-2 py-0.5 font-sans text-[11px] font-medium text-sky-100 hover:bg-black"
+                  >
+                    <FileUp className="h-3 w-3" />
+                    <span>Upload file</span>
+                  </button>
+                </div>
+              )}
+
               <textarea
                 ref={welcomeTextareaRef}
                 value={input}
@@ -877,8 +989,8 @@ export function IncidentChat({
               </div>
             </form>
 
-            {/* Two Core Action Chips (Auth 504 Refusal first, Checkout 502 second) */}
-            <div className="mt-4 grid w-full grid-cols-1 gap-2.5 sm:grid-cols-2">
+            {/* Three Core Action Cards (Auth 504 Refusal, Checkout 502, Try Your Own Log) */}
+            <div className="mt-4 grid w-full grid-cols-1 gap-2.5 sm:grid-cols-3">
               <button
                 type="button"
                 disabled={isAnalyzing}
@@ -910,6 +1022,27 @@ export function IncidentChat({
                 </div>
                 <p className="font-sans text-xs leading-relaxed text-[#a1a1aa]">
                   Correlates PgBouncer saturation, deploy v2.18.4, and rollback runbook.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                disabled={isAnalyzing}
+                onClick={() => {
+                  setCustomLogPromptVisible(true);
+                  setShowMoreSamples(true);
+                  welcomeTextareaRef.current?.focus();
+                }}
+                className="group flex flex-col items-start gap-1 rounded-xl border border-sky-500/25 bg-[#111113] p-3.5 text-left transition-colors hover:border-sky-400/50 hover:bg-[#16161a] disabled:opacity-50"
+              >
+                <div className="flex items-center gap-2">
+                  <FileUp className="h-4 w-4 text-sky-400" />
+                  <span className="font-sans text-xs font-medium text-[#f4f4f5]">
+                    Try your own log
+                  </span>
+                </div>
+                <p className="font-sans text-xs leading-relaxed text-[#a1a1aa]">
+                  Paste raw logs or drop a file to verify exact line citations &amp; refusal gates.
                 </p>
               </button>
             </div>
@@ -1071,91 +1204,217 @@ export function IncidentChat({
                     </p>
                   </div>
 
-                  {/* 2. Key Evidence / What's Missing (2–3 crisp bullets immediately readable) */}
-                  {isInsufficient && isLastAssistant && missingBullets.length > 0 ? (
-                    <div className="space-y-2">
-                      <h4 className="font-sans text-xs font-medium uppercase tracking-[0.05em] text-[#71717a]">
-                        What&apos;s Missing
-                      </h4>
-                      <ul className="list-disc space-y-1.5 pl-5 font-sans text-sm leading-relaxed text-[#d4d4d8] marker:text-amber-400/70">
-                        {missingBullets.map((item) => (
-                          <li key={item}>{item}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  ) : (
-                    keyEvidenceBullets.length > 0 && (
-                      <div className="space-y-2">
-                        <h4 className="font-sans text-xs font-medium uppercase tracking-[0.05em] text-[#71717a]">
-                          Key Evidence
-                        </h4>
-                        <ul className="list-disc space-y-1.5 pl-5 font-sans text-sm leading-relaxed text-[#d4d4d8] marker:text-emerald-400/70">
-                          {keyEvidenceBullets.map((bullet, idx) => (
-                            <li key={idx}>{bullet}</li>
-                          ))}
-                        </ul>
+                  {/* Evidence Loop Delta View after pasting follow-up output */}
+                  {isLastAssistant && recheckDelta && (
+                    <div
+                      className={cn(
+                        'rounded-xl border p-3.5 space-y-2',
+                        recheckDelta.outcome === 'upgraded'
+                          ? 'border-emerald-500/30 bg-emerald-500/[0.06]'
+                          : 'border-amber-500/30 bg-amber-500/[0.06]'
+                      )}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span
+                          className={cn(
+                            'font-sans text-xs font-semibold',
+                            recheckDelta.outcome === 'upgraded'
+                              ? 'text-emerald-300'
+                              : 'text-amber-300'
+                          )}
+                        >
+                          Evidence Loop Delta:{' '}
+                          {recheckDelta.outcome === 'upgraded'
+                            ? 'Updated to grounded likely cause (verify manually)'
+                            : 'Verdict stayed refused'}
+                        </span>
+                        <span className="font-mono text-[11px] text-[#d4d4d8] tabular-nums">
+                          {recheckDelta.previousVerdict} → {recheckDelta.nextVerdict} ·{' '}
+                          {Math.round(recheckDelta.previousConfidence * 100)}% →{' '}
+                          {Math.round(recheckDelta.nextConfidence * 100)}%
+                        </span>
                       </div>
-                    )
-                  )}
 
-                  {/* 3. Recommended Next Step (or Read-Only Diagnostic Commands + What to Check First) */}
-                  {isInitialCheckoutBrief(msg.content) ? (
-                    <CheckoutNextStepsBody />
-                  ) : (
-                    <div className="space-y-3">
-                      <h4 className="font-sans text-xs font-medium uppercase tracking-[0.05em] text-[#71717a]">
-                        {isInsufficient ? 'Read-Only Diagnostic Commands' : 'Recommended Next Step'}
-                      </h4>
+                      <p className="font-sans text-xs leading-relaxed text-[#d4d4d8]">
+                        {recheckDelta.explanation}{' '}
+                        <code className="font-mono text-[11px] text-[#f4f4f5]">
+                          {recheckDelta.addedArtifactName}
+                        </code>
+                        {recheckDelta.newCitationsCount > 0 &&
+                          ` (+${recheckDelta.newCitationsCount} verified line citation${recheckDelta.newCitationsCount > 1 ? 's' : ''})`}
+                        .
+                      </p>
 
-                      {isInsufficient && isLastAssistant && diagnosticCommands.length > 0 && (
-                        <div className="space-y-2">
-                          {diagnosticCommands.map((cmdItem) => (
-                            <div
-                              key={cmdItem.id}
-                              className="rounded-xl border border-white/[0.06] bg-black px-3.5 py-2.5 space-y-1.5"
+                      {recheckDelta.newCitations.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                          <span className="font-sans text-[11px] text-[#a1a1aa]">
+                            New citations:
+                          </span>
+                          {recheckDelta.newCitations.map((cit) => (
+                            <button
+                              key={cit.id}
+                              type="button"
+                              onClick={() => {
+                                setInlinePreviewCitationId(cit.id);
+                                onOpenCitation(cit.id);
+                              }}
+                              className="rounded-full border border-emerald-500/30 bg-black/70 px-2 py-0.5 font-mono text-[11px] text-emerald-200 transition-colors hover:border-emerald-400 hover:text-white"
                             >
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="inline-flex items-center gap-1.5 font-sans text-xs font-medium text-[#d4d4d8]">
-                                  <Terminal className="h-3.5 w-3.5 text-amber-400/80" />
-                                  <span>{cmdItem.label}</span>
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={async () => {
-                                    try {
-                                      await navigator.clipboard.writeText(cmdItem.command);
-                                      setCopiedCmdId(cmdItem.id);
-                                      window.setTimeout(() => setCopiedCmdId(null), 1600);
-                                    } catch {
-                                      // ignore
-                                    }
-                                  }}
-                                  className="inline-flex shrink-0 items-center gap-1 rounded px-2 py-0.5 font-sans text-[11px] text-[#a1a1aa] transition-colors hover:bg-white/[0.06] hover:text-[#f4f4f5]"
-                                >
-                                  {copiedCmdId === cmdItem.id ? (
-                                    <>
-                                      <Check className="h-3 w-3 text-emerald-400" />
-                                      <span className="text-emerald-400">Copied</span>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Copy className="h-3 w-3" />
-                                      <span>Copy</span>
-                                    </>
-                                  )}
-                                </button>
-                              </div>
-                              <pre className="overflow-x-auto font-mono text-[11.5px] leading-relaxed text-[#e4e4e7]">
-                                <code>{cmdItem.command}</code>
-                              </pre>
-                              <p className="font-sans text-[11px] text-[#71717a]">{cmdItem.note}</p>
-                            </div>
+                              {cit.fileName} · {formatLineRange(cit.startLine, cit.endLine)}
+                            </button>
                           ))}
                         </div>
                       )}
-
-                      <IncidentMarkdown content={stripDuplicateSummaryHeading(msg.content)} />
                     </div>
+                  )}
+
+                  {/* Visual Colored Dependency Path Diagram */}
+                  {isLastAssistant && dependencyChain && dependencyChain.length > 0 && (
+                    <DependencyChainStrip nodes={dependencyChain} />
+                  )}
+
+                  {/* 2. Three Distinct Refusal States OR Key Evidence */}
+                  {isInsufficient && isLastAssistant ? (
+                    <div className="space-y-4">
+                      {/* State 1: Ruled out */}
+                      <div className="rounded-xl border border-white/[0.06] bg-black/60 p-3.5 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <h4 className="font-sans text-xs font-semibold uppercase tracking-[0.05em] text-emerald-300/90">
+                            1. Ruled out
+                          </h4>
+                          <span className="font-sans text-[11px] text-[#71717a]">
+                            Telemetry-verified healthy components
+                          </span>
+                        </div>
+                        {session?.refutedHypotheses && session.refutedHypotheses.length > 0 ? (
+                          <ul className="space-y-1.5 font-sans text-xs leading-relaxed text-[#d4d4d8]">
+                            {session.refutedHypotheses.map((item, idx) => (
+                              <li key={idx} className="flex items-start gap-2">
+                                <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
+                                <span>
+                                  <strong className="font-medium text-[#f4f4f5]">
+                                    {item.hypothesis}:
+                                  </strong>{' '}
+                                  {item.counterEvidence}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p className="font-sans text-xs text-[#a1a1aa]">
+                            No alternative hypotheses were ruled out by existing telemetry yet.
+                          </p>
+                        )}
+                      </div>
+
+                      {/* State 2: Missing evidence */}
+                      <div className="rounded-xl border border-amber-500/20 bg-amber-500/[0.04] p-3.5 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <h4 className="font-sans text-xs font-semibold uppercase tracking-[0.05em] text-amber-300">
+                            2. Missing evidence
+                          </h4>
+                          <span className="font-sans text-[11px] text-[#71717a]">
+                            Required before confirming root cause
+                          </span>
+                        </div>
+                        <ul className="list-disc space-y-1 pl-5 font-sans text-xs leading-relaxed text-[#e4e4e7] marker:text-amber-400">
+                          {(missingBullets.length > 0
+                            ? session?.missingEvidence ?? []
+                            : ['Corroborating upstream logs or telemetry metrics']
+                          ).map((item) => (
+                            <li key={item}>
+                              <code className="font-mono text-[11.5px] text-amber-100">{item}</code>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      {/* State 3: Collect next */}
+                      <div className="rounded-xl border border-sky-500/20 bg-sky-500/[0.04] p-3.5 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <h4 className="font-sans text-xs font-semibold uppercase tracking-[0.05em] text-sky-300">
+                            3. Collect next
+                          </h4>
+                          <span className="font-sans text-[11px] text-[#71717a]">
+                            Copyable read-only diagnostic commands
+                          </span>
+                        </div>
+                        {diagnosticCommands.length > 0 ? (
+                          <div className="space-y-2">
+                            {diagnosticCommands.map((cmdItem) => (
+                              <div
+                                key={cmdItem.id}
+                                className="rounded-xl border border-white/[0.06] bg-black px-3.5 py-2.5 space-y-1.5"
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="inline-flex items-center gap-1.5 font-sans text-xs font-medium text-[#d4d4d8]">
+                                    <Terminal className="h-3.5 w-3.5 text-sky-400/80" />
+                                    <span>{cmdItem.label}</span>
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      try {
+                                        await navigator.clipboard.writeText(cmdItem.command);
+                                        setCopiedCmdId(cmdItem.id);
+                                        window.setTimeout(() => setCopiedCmdId(null), 1600);
+                                      } catch {
+                                        // ignore
+                                      }
+                                    }}
+                                    className="inline-flex shrink-0 items-center gap-1 rounded px-2 py-0.5 font-sans text-[11px] text-[#a1a1aa] transition-colors hover:bg-white/[0.06] hover:text-[#f4f4f5]"
+                                  >
+                                    {copiedCmdId === cmdItem.id ? (
+                                      <>
+                                        <Check className="h-3 w-3 text-emerald-400" />
+                                        <span className="text-emerald-400">Copied</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Copy className="h-3 w-3" />
+                                        <span>Copy</span>
+                                      </>
+                                    )}
+                                  </button>
+                                </div>
+                                <pre className="overflow-x-auto font-mono text-[11.5px] leading-relaxed text-[#e4e4e7]">
+                                  <code>{cmdItem.command}</code>
+                                </pre>
+                                <p className="font-sans text-[11px] text-[#71717a]">{cmdItem.note}</p>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <IncidentMarkdown content={stripDuplicateSummaryHeading(msg.content)} />
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      {keyEvidenceBullets.length > 0 && (
+                        <div className="space-y-2">
+                          <h4 className="font-sans text-xs font-medium uppercase tracking-[0.05em] text-[#71717a]">
+                            Key Evidence
+                          </h4>
+                          <ul className="list-disc space-y-1.5 pl-5 font-sans text-sm leading-relaxed text-[#d4d4d8] marker:text-emerald-400/70">
+                            {keyEvidenceBullets.map((bullet, idx) => (
+                              <li key={idx}>{bullet}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+
+                      {isInitialCheckoutBrief(msg.content) ? (
+                        <CheckoutNextStepsBody />
+                      ) : (
+                        <div className="space-y-3">
+                          <h4 className="font-sans text-xs font-medium uppercase tracking-[0.05em] text-[#71717a]">
+                            Recommended Next Step
+                          </h4>
+                          <IncidentMarkdown content={stripDuplicateSummaryHeading(msg.content)} />
+                        </div>
+                      )}
+                    </>
                   )}
 
                   {/* Clickable & Hoverable Inline Citation Badges ([1], [2]) */}
@@ -1170,11 +1429,10 @@ export function IncidentChat({
                               key={cit.id}
                               type="button"
                               onMouseEnter={() => setInlinePreviewCitationId(cit.id)}
-                              onClick={() =>
-                                setInlinePreviewCitationId((curr) =>
-                                  curr === cit.id ? null : cit.id
-                                )
-                              }
+                              onClick={() => {
+                                setInlinePreviewCitationId(cit.id);
+                                onOpenCitation(cit.id);
+                              }}
                               className={cn(
                                 'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-sans text-xs tabular-nums transition-colors duration-150',
                                 isInlineOpen || selectedCitationId === cit.id
@@ -1341,7 +1599,28 @@ export function IncidentChat({
                       )}
                     </div>
 
-                    <textarea
+                    {customLogPromptVisible && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-500/25 bg-sky-500/[0.06] px-3 py-1.5 font-sans text-xs text-sky-200">
+                  <span>
+                    Paste your raw error log below or attach a{' '}
+                    <code className="font-mono text-[11px]">.log</code> /{' '}
+                    <code className="font-mono text-[11px]">.json</code> /{' '}
+                    <code className="font-mono text-[11px]">.txt</code> file to run line-verified
+                    triage.
+                  </span>
+                  <button
+                    type="button"
+                    disabled={isAnalyzing || !onUploadFiles}
+                    onClick={() => attachFileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1 rounded-md border border-sky-400/30 bg-black/70 px-2 py-0.5 font-sans text-[11px] font-medium text-sky-100 hover:bg-black"
+                  >
+                    <FileUp className="h-3 w-3" />
+                    <span>Upload file</span>
+                  </button>
+                </div>
+              )}
+
+              <textarea
                       value={recheckInput}
                       onChange={(e) => setRecheckInput(e.target.value)}
                       rows={3}
@@ -1442,6 +1721,9 @@ export function IncidentChat({
         selectedCitationId={selectedCitationId}
         citationFocusSeq={citationFocusSeq}
         onSelectCitation={onOpenCitation}
+        onInspectDocumentLine={(documentId, startLine, endLine) =>
+          setFullFileTarget({ documentId, startLine, endLine })
+        }
         onClose={onToggleDrawer}
       />
 
@@ -1496,7 +1778,28 @@ export function IncidentChat({
                   <Paperclip className="h-3.5 w-3.5" />
                 </button>
 
-                <textarea
+                {customLogPromptVisible && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-500/25 bg-sky-500/[0.06] px-3 py-1.5 font-sans text-xs text-sky-200">
+                  <span>
+                    Paste your raw error log below or attach a{' '}
+                    <code className="font-mono text-[11px]">.log</code> /{' '}
+                    <code className="font-mono text-[11px]">.json</code> /{' '}
+                    <code className="font-mono text-[11px]">.txt</code> file to run line-verified
+                    triage.
+                  </span>
+                  <button
+                    type="button"
+                    disabled={isAnalyzing || !onUploadFiles}
+                    onClick={() => attachFileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1 rounded-md border border-sky-400/30 bg-black/70 px-2 py-0.5 font-sans text-[11px] font-medium text-sky-100 hover:bg-black"
+                  >
+                    <FileUp className="h-3 w-3" />
+                    <span>Upload file</span>
+                  </button>
+                </div>
+              )}
+
+              <textarea
                   ref={bottomTextareaRef}
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
@@ -1532,6 +1835,75 @@ export function IncidentChat({
                 </div>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Full-File Exact Line Highlight Modal */}
+      {fullFileTarget && fullFileModalDoc && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+          onClick={() => setFullFileTarget(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Full Artifact Line View"
+        >
+          <div
+            className="flex max-h-[85vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-[#111113] shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] px-4 py-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <FileCode2 className="h-4 w-4 shrink-0 text-sky-400" />
+                <code className="truncate font-mono text-xs text-[#f4f4f5]">
+                  {fullFileModalDoc.fileName}
+                </code>
+                <span className="rounded bg-sky-500/[0.12] px-2 py-0.5 font-mono text-[11px] text-sky-300">
+                  {formatLineRange(fullFileTarget.startLine, fullFileTarget.endLine)}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFullFileTarget(null)}
+                className="rounded p-1 text-[#71717a] hover:bg-white/[0.06] hover:text-[#f4f4f5]"
+                aria-label="Close full file view"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto bg-black py-3 font-mono text-[12px] leading-[1.65]">
+              {fullFileModalDoc.content.split(/\r?\n/).map((line, idx) => {
+                const lineNum = idx + 1;
+                const isHighlighted =
+                  lineNum >= fullFileTarget.startLine && lineNum <= fullFileTarget.endLine;
+                const isAnchor = lineNum === fullFileTarget.startLine;
+                return (
+                  <div
+                    key={`${fullFileModalDoc.id}-full-L${lineNum}`}
+                    ref={isAnchor ? fullFileLineRef : undefined}
+                    className={cn(
+                      'flex min-w-0 items-baseline px-4 py-0.5',
+                      isHighlighted
+                        ? 'border-l-2 border-sky-400 bg-sky-500/[0.14] text-[#f4f4f5]'
+                        : 'text-[#d4d4d8] hover:bg-white/[0.025]'
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'w-10 shrink-0 select-none pr-4 text-right text-[11px] tabular-nums',
+                        isHighlighted ? 'font-semibold text-sky-300' : 'text-[#71717a]'
+                      )}
+                    >
+                      {lineNum}
+                    </span>
+                    <span className="min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]">
+                      {line.length > 0 ? line : ' '}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         </div>
       )}

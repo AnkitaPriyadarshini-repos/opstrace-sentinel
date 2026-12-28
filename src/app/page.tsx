@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AuthGateModal } from '@/components/auth/AuthGateModal';
-import { IncidentChat } from '@/components/incident/IncidentChat';
+import { IncidentChat, RecheckDeltaSummary } from '@/components/incident/IncidentChat';
 import { ReasoningTrace } from '@/components/incident/ReasoningTrace';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { TopBar } from '@/components/layout/TopBar';
@@ -114,6 +114,7 @@ function OpsTraceDashboardInner() {
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
   const [auditProofResult, setAuditProofResult] = useState<CitationAuditProofResult | null>(null);
   const [recheckOutcome, setRecheckOutcome] = useState<'stayed_refused' | 'upgraded' | null>(null);
+  const [recheckDelta, setRecheckDelta] = useState<RecheckDeltaSummary | null>(null);
   const [controlVerifications, setControlVerifications] = useState<
     Record<string, ControlVerificationResult>
   >({});
@@ -324,6 +325,7 @@ function OpsTraceDashboardInner() {
     setLiveMissing(undefined);
     setAuditProofResult(null);
     setRecheckOutcome(null);
+    setRecheckDelta(null);
     setDocPreviewCitations([]);
     const [docs, sess] = await Promise.all([
       backend.listDocuments(workspaceId),
@@ -420,7 +422,13 @@ function OpsTraceDashboardInner() {
     targetWorkspace: Workspace,
     forceFreshSession = false,
     reuseSession?: IncidentSession | null,
-    options?: { isEvidenceRecheck?: boolean }
+    options?: {
+      isEvidenceRecheck?: boolean;
+      addedArtifactName?: string;
+      prevVerdict?: IncidentSession['verdict'];
+      prevConfidence?: number;
+      prevCitationKeys?: string[];
+    }
   ) {
     setIsAnalyzing(true);
     setInspectedDocId(null);
@@ -431,6 +439,7 @@ function OpsTraceDashboardInner() {
     setAuditProofResult(null);
     if (!options?.isEvidenceRecheck) {
       setRecheckOutcome(null);
+      setRecheckDelta(null);
     }
     setDocPreviewCitations([]);
 
@@ -662,7 +671,28 @@ function OpsTraceDashboardInner() {
       if (options?.isEvidenceRecheck) {
         const nextControl = runControlVerification(persisted);
         setControlVerifications((prev) => ({ ...prev, [persisted.id]: nextControl }));
-        setRecheckOutcome(result.verdict === 'grounded' ? 'upgraded' : 'stayed_refused');
+        const outcome = result.verdict === 'grounded' ? 'upgraded' : 'stayed_refused';
+        setRecheckOutcome(outcome);
+
+        const prevKeys = new Set(options.prevCitationKeys ?? []);
+        const newCitations = result.citations.filter(
+          (c) => !prevKeys.has(`${c.documentId}:${c.startLine}:${c.endLine}`)
+        );
+        const artifactLabel = options.addedArtifactName ?? 'followup-evidence.log';
+        setRecheckDelta({
+          outcome,
+          previousVerdict: options.prevVerdict ?? 'insufficient_evidence',
+          nextVerdict: result.verdict,
+          previousConfidence: options.prevConfidence ?? 0,
+          nextConfidence: result.overallConfidence,
+          addedArtifactName: artifactLabel,
+          newCitationsCount: newCitations.length,
+          newCitations,
+          explanation:
+            outcome === 'upgraded'
+              ? 'Follow-up diagnostic output supplied positive causal evidence in'
+              : 'New lines were evaluated fail-closed, but causal signals remain missing or negated in',
+        });
       }
 
       if (result.citations.length > 0) {
@@ -824,13 +854,23 @@ function OpsTraceDashboardInner() {
     setDocuments(nextDocs);
     setSelectedDocumentId(saved.id);
 
+    const prevKeys = allCitations.map((c) => `${c.documentId}:${c.startLine}:${c.endLine}`);
+    const prevVerdict = activeSession?.verdict ?? 'insufficient_evidence';
+    const prevConfidence = activeSession?.overallConfidence ?? 0;
+
     await runIncidentAnalysis(
       `Re-evaluate root cause with newly supplied diagnostic output (${fileName}).`,
       nextDocs,
       activeWorkspace,
       false,
       null,
-      { isEvidenceRecheck: true }
+      {
+        isEvidenceRecheck: true,
+        addedArtifactName: fileName,
+        prevVerdict,
+        prevConfidence,
+        prevCitationKeys: prevKeys,
+      }
     );
   }
 
@@ -898,6 +938,7 @@ function OpsTraceDashboardInner() {
             setLiveMissing(undefined);
             setAuditProofResult(null);
             setRecheckOutcome(null);
+            setRecheckDelta(null);
           }}
         />
       )}
@@ -936,6 +977,7 @@ function OpsTraceDashboardInner() {
             episodicRecall={activeEpisodicRecall}
             controlVerification={activeControlVerification}
             recheckOutcome={recheckOutcome}
+            recheckDelta={recheckDelta}
             followupPrompts={activeFollowupPrompts}
             onSendQuery={handleSendQuery}
             onRecheckEvidence={handleRecheckEvidence}
@@ -949,6 +991,7 @@ function OpsTraceDashboardInner() {
               setIsTraceOpen(false);
               setIsDrawerOpen(false);
               setRecheckOutcome(null);
+              setRecheckDelta(null);
             }}
             onToggleDrawer={() => setIsDrawerOpen((o) => !o)}
             onToggleTrace={() => setIsTraceOpen((o) => !o)}

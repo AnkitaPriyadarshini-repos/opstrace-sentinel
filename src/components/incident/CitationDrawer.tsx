@@ -12,6 +12,7 @@ interface CitationDrawerProps {
   selectedCitationId: string | null;
   citationFocusSeq: number;
   onSelectCitation: (citationId: string) => void;
+  onInspectDocumentLine?: (documentId: string, startLine: number, endLine: number) => void;
   onClose: () => void;
 }
 
@@ -21,6 +22,7 @@ export function CitationDrawer({
   selectedCitationId,
   citationFocusSeq,
   onSelectCitation,
+  onInspectDocumentLine,
   onClose,
 }: CitationDrawerProps) {
   const [filterState, setFilterState] = useState<{
@@ -29,6 +31,7 @@ export function CitationDrawer({
   }>({ seq: 0, category: 'all' });
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const itemRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const lineRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
   // Automatically reset to 'all' whenever an external citation chip is clicked (citationFocusSeq increments)
   const activeFilter: 'all' | DocumentCategory =
@@ -38,10 +41,9 @@ export function CitationDrawer({
     if (!isOpen || !selectedCitationId) return;
 
     const timer = window.setTimeout(() => {
-      const el = itemRefs.current.get(selectedCitationId);
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
+      const exactLineEl = lineRefs.current.get(selectedCitationId);
+      const cardEl = itemRefs.current.get(selectedCitationId);
+      (exactLineEl ?? cardEl)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }, 60);
 
     return () => window.clearTimeout(timer);
@@ -147,6 +149,23 @@ export function CitationDrawer({
                     <Badge variant="emerald">
                       {formatConfidence(citation.relevanceScore)} match
                     </Badge>
+                    {onInspectDocumentLine && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onInspectDocumentLine(
+                            citation.documentId,
+                            citation.startLine,
+                            citation.endLine
+                          );
+                        }}
+                        className="rounded border border-white/[0.08] bg-black px-1.5 py-0.5 font-sans text-[10px] text-[#a1a1aa] transition-colors hover:border-white/[0.2] hover:text-[#f4f4f5]"
+                        title="Jump to full log file at this line"
+                      >
+                        Full file L{citation.startLine}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={(e) => {
@@ -175,15 +194,43 @@ export function CitationDrawer({
                   )}
                 </div>
 
-                <div className="overflow-x-auto bg-black px-3 py-2 font-mono text-[11px] leading-relaxed">
-                  {lines.map((line, idx) => (
-                    <div key={idx} className="flex gap-3">
-                      <span className="w-7 shrink-0 select-none text-right text-[#71717a] tabular-nums">
-                        {citation.startLine + idx}
-                      </span>
-                      <span className="whitespace-pre text-[#d4d4d8]">{line}</span>
-                    </div>
-                  ))}
+                <div className="overflow-x-auto bg-black py-2 font-mono text-[11px] leading-relaxed">
+                  {lines.map((line, idx) => {
+                    const currentLineNum = citation.startLine + idx;
+                    const isStartAnchor = idx === 0;
+                    return (
+                      <div
+                        key={idx}
+                        ref={
+                          isStartAnchor
+                            ? (node) => {
+                                if (node) {
+                                  lineRefs.current.set(citation.id, node);
+                                } else {
+                                  lineRefs.current.delete(citation.id);
+                                }
+                              }
+                            : undefined
+                        }
+                        className={cn(
+                          'flex gap-3 px-3 py-0.5 transition-colors',
+                          isSelected
+                            ? 'border-l-2 border-sky-400 bg-sky-500/[0.12] text-[#f4f4f5]'
+                            : 'text-[#d4d4d8]'
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            'w-7 shrink-0 select-none text-right tabular-nums',
+                            isSelected ? 'font-semibold text-sky-300' : 'text-[#71717a]'
+                          )}
+                        >
+                          {currentLineNum}
+                        </span>
+                        <span className="whitespace-pre">{line}</span>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             );
