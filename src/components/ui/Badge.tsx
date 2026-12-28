@@ -1,4 +1,4 @@
-import { cn, formatConfidence, formatLatency } from '@/lib/utils';
+import { cn, formatConfidence, formatLatency, getVerdictDisplayLabel } from '@/lib/utils';
 import {
   AnalysisVerdict,
   IncidentSeverity,
@@ -84,9 +84,18 @@ export function StepStatusBadge({ status }: { status: TraceStepStatus }) {
   return <Badge variant={cfg.variant}>{cfg.label}</Badge>;
 }
 
-export function VerdictBadge({ verdict }: { verdict: AnalysisVerdict }) {
+export function VerdictBadge({
+  verdict,
+  engineUsed = 'local-engine',
+}: {
+  verdict: AnalysisVerdict;
+  engineUsed?: string;
+}) {
   const map: Record<AnalysisVerdict, { label: string; variant: BadgeProps['variant'] }> = {
-    grounded: { label: 'GROUNDED', variant: 'emerald' },
+    grounded: {
+      label: getVerdictDisplayLabel('grounded', engineUsed),
+      variant: engineUsed === 'local-engine' ? 'sky' : 'emerald',
+    },
     refuted_alternative: { label: 'ALTERNATIVE', variant: 'default' },
     insufficient_evidence: { label: 'INSUFFICIENT', variant: 'amber' },
   };

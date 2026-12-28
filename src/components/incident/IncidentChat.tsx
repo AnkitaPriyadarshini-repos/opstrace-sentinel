@@ -43,7 +43,7 @@ import {
   DependencyNodeStatus,
   EpisodicRecallItem,
 } from '@/lib/incident/verification';
-import { cn, formatTimeShort } from '@/lib/utils';
+import { cn, formatTimeShort, getVerdictDisplayLabel } from '@/lib/utils';
 import {
   CitationExcerpt,
   IncidentMessage,
@@ -56,6 +56,7 @@ import {
 interface IncidentChatProps {
   workspace: Workspace | null;
   session: IncidentSession | null;
+  engineUsed?: string;
   messages: IncidentMessage[];
   allCitations: CitationExcerpt[];
   selectedCitationId: string | null;
@@ -313,6 +314,7 @@ function CheckoutNextStepsBody() {
 export function IncidentChat({
   workspace,
   session,
+  engineUsed = 'local-engine',
   messages,
   allCitations,
   selectedCitationId,
@@ -998,7 +1000,7 @@ export function IncidentChat({
 
               const dotColor = isInsufficient
                 ? 'bg-amber-400'
-                : isHoldSingleSource
+                : engineUsed === 'local-engine' || isHoldSingleSource
                   ? 'bg-sky-400'
                   : 'bg-emerald-400';
               const verdictPillLabel =
@@ -1008,12 +1010,12 @@ export function IncidentChat({
                     ? 'Grounded with New Evidence'
                     : isInsufficient
                       ? 'Refused — Missing Evidence'
-                      : isHoldSingleSource
-                        ? 'Hold — Verify Manually'
+                      : engineUsed === 'local-engine' || isHoldSingleSource
+                        ? getVerdictDisplayLabel('grounded', 'local-engine')
                         : 'Verified Root Cause';
               const verdictPillClasses = isInsufficient
                 ? 'border-amber-500/20 bg-amber-500/[0.08] text-amber-300'
-                : isHoldSingleSource
+                : engineUsed === 'local-engine' || isHoldSingleSource
                   ? 'border-sky-500/20 bg-sky-500/[0.08] text-sky-300'
                   : 'border-emerald-500/20 bg-emerald-500/[0.08] text-emerald-300';
 

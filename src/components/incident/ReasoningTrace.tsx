@@ -24,7 +24,7 @@ import {
   LatencyBadge,
   StepStatusBadge,
 } from '@/components/ui/Badge';
-import { cn, formatLatency } from '@/lib/utils';
+import { cn, formatLatency, getVerdictDisplayLabel } from '@/lib/utils';
 import {
   AnalysisVerdict,
   ConfidenceBreakdown,
@@ -171,7 +171,9 @@ export function ReasoningTrace({
                   )}
                 />
                 <span>
-                  {verdict === 'grounded' ? 'Evidence Verified' : 'Refused — Missing Data'}
+                  {verdict === 'grounded'
+                    ? getVerdictDisplayLabel(verdict, engineUsed)
+                    : 'Refused — Missing Data'}
                 </span>
               </span>
             )}

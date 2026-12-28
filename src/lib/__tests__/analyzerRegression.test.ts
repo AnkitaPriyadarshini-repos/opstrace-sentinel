@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { analyzeIncident } from '@/lib/engine/analyzer';
 import { enforceGroundedOutput } from '@/lib/incident/guardrail';
 import { buildDependencyChain, runControlVerification } from '@/lib/incident/verification';
+import { getVerdictDisplayLabel } from '@/lib/utils';
 import { IncidentSession } from '@/types/opstrace';
 
 describe('P0 #1 Regression: Custom Logs Never Leak Canned Checkout-502 Diagnosis', () => {
@@ -147,5 +148,72 @@ describe('P0 #1 Regression: Custom Logs Never Leak Canned Checkout-502 Diagnosis
     expect(combinedOutput).not.toContain('deadlock detected');
     expect(combinedOutput).not.toContain('too many clients already');
     expect(result.answer).toContain('PGPoolExhaustedError: pool exhausted');
+  });
+
+  describe('Value-aware and negation-safe db-lock-pool cause gating (cl_waiting=40 base)', () => {
+    const baseLines = [
+      '2026-12-28T09:00:01Z ERROR billing-worker PgBouncer cl_waiting=40 sv_active=20 sv_idle=0 on order_audit_events',
+      '2026-12-28T09:00:02Z ERROR billing-gateway POST /v1/invoices -> status=502 upstream_reset',
+    ];
+
+    it.each([
+      ['bare statement without duration', 'statement: SELECT 1'],
+      ['zero seq_scan and negated slow query', 'seq_scan=0, no slow query detected'],
+      ['zero idle in transaction and negated blocked sessions', '0 idle in transaction, no blocked sessions'],
+      ['none wait_event_type and wait_event', 'wait_event_type=none wait_event=none'],
+    ])('refuses as insufficient_evidence when appended with %s', async (_desc, extraLine) => {
+      const docs = [
+        {
+          id: 'doc_neg_bypass',
+          title: 'Billing Pool Logs',
+          fileName: 'billing-pool.log',
+          fileType: 'log' as const,
+          category: 'log' as const,
+          content: [...baseLines, extraLine].join('\n'),
+        },
+      ];
+
+      const result = await analyzeIncident({
+        workspaceId: 'ws_neg_bypass',
+        workspaceName: 'billing-prod',
+        query: 'Diagnose 502 and PgBouncer cl_waiting=40',
+        documents: docs,
+        history: [],
+        preferLocalEngine: true,
+      });
+
+      expect(result.verdict).toBe('insufficient_evidence');
+    });
+
+    it('returns grounded on real blocking PID + slow SQL duration and renders the qualified pattern-match label', async () => {
+      const docs = [
+        {
+          id: 'doc_real_block',
+          title: 'Billing Blocking Logs',
+          fileName: 'billing-block.log',
+          fileType: 'log' as const,
+          category: 'log' as const,
+          content: [
+            ...baseLines,
+            '2026-12-28T09:00:03Z ERROR billing-db blocked_pid=4821 blocking_pid=4102 duration: 4820ms statement: UPDATE order_audit_events',
+          ].join('\n'),
+        },
+      ];
+
+      const result = await analyzeIncident({
+        workspaceId: 'ws_real_block',
+        workspaceName: 'billing-prod',
+        query: 'Diagnose 502 and PgBouncer cl_waiting=40',
+        documents: docs,
+        history: [],
+        preferLocalEngine: true,
+      });
+
+      expect(result.verdict).toBe('grounded');
+      expect(result.engineUsed).toBe('local-engine');
+      expect(getVerdictDisplayLabel(result.verdict, result.engineUsed)).toBe(
+        'Likely cause (pattern match) — verify manually'
+      );
+    });
   });
 });

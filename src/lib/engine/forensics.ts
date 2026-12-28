@@ -565,21 +565,57 @@ const FORENSIC_RULES: ForensicRule[] = [
       /\bcl_waiting\s*[=:]\s*[1-9]\d*/i,
       /\bpgbouncer\b.*\b(?:exhausted|saturated|timeout|deadlock|fatal|exceeded)\b/i,
     ],
-    build: ({ workspaceName, combinedText, signals, matchedSnippets }) => {
-      // Require actual cause evidence (blocking SQL, pg_stat_activity rows/locks, or slow-query proof).
-      // Queue wait counts (cl_waiting=<n>), sv_active/sv_idle, and PGPoolExhaustedError alone are symptoms only.
-      const hasSlowOrLongQueryEvidence =
-        /\b(seq_scan(?:_rows)?|mean_exec_ms|duration:\s*[1-9]\d{2,}(?:\.\d+)?\s*ms|slow query|long[- ]running query|unindexed query)\b/i.test(
-          combinedText
-        ) ||
-        (/\b(SELECT|UPDATE|INSERT|DELETE)\b/i.test(combinedText) &&
-          /\b(wait_event|blocked|blocking|lock|duration_ms=[1-9]\d{2,}|seq_scan|slow)\b/i.test(
-            combinedText
-          ));
-      const hasBlockerOrActivityEvidence =
-        /\b(pg_stat_activity|wait_event_type\s*=|wait_event\s*=|blocked_pid|blocking_pid|idle in transaction|statement:\s)\b/i.test(
-          combinedText
-        ) || hasSlowOrLongQueryEvidence;
+  build: ({ workspaceName, combinedText, signals, matchedSnippets }) => {
+      const hasPositiveDbCauseLine = (line: string): boolean => {
+        if (!line.trim()) return false;
+
+        // 1. Non-zero blocking/blocked PIDs (rejects 0, none, null, or negated clauses)
+        const hasBlockingPid =
+          hasPositiveFailureEvidence(line, /\bblocked_pid\s*[=:]\s*[1-9]\d*\b/i) ||
+          hasPositiveFailureEvidence(line, /\bblocking_pid\s*[=:]\s*[1-9]\d*\b/i);
+
+        // 2. Positive idle-in-transaction count (> 0) or non-negated state with session PID
+        const hasIdleInTx =
+          hasPositiveFailureEvidence(line, /\b[1-9]\d*\s+idle[ _-]in[ _-]transaction\b/i) ||
+          (/\bstate\s*[=:]\s*['"]?idle in transaction['"]?/i.test(line) &&
+            /\b(?:pid|session_id|backend_pid)\s*[=:]\s*[1-9]\d*\b/i.test(line) &&
+            hasPositiveFailureEvidence(line, /\bidle in transaction\b/i));
+
+        // 3. Slow SQL: DML/DQL statement paired with long duration (>=100ms or >=1s) on the same line
+        const hasSqlStatement = /\b(?:SELECT|UPDATE|INSERT|DELETE)\b/i.test(line);
+        const hasLongDurationSameLine =
+          /(?:duration|duration_ms|mean_exec_ms)\s*[:=]\s*(?:[1-9]\d{2,}(?:\.\d+)?\s*(?:ms)?|[1-9]\d*(?:\.\d+)?\s*s)\b/i.test(
+            line
+          );
+        const hasSlowSqlSameLine =
+          hasSqlStatement &&
+          hasLongDurationSameLine &&
+          hasPositiveFailureEvidence(line, /\b(?:SELECT|UPDATE|INSERT|DELETE)\b/i);
+
+        // 4. Non-none wait_event/wait_event_type or non-zero seq_scan / non-negated slow query flag
+        const hasActiveWaitEvent = hasPositiveFailureEvidence(
+          line,
+          /\bwait_event(?:_type)?\s*[=:]\s*(?!(?:none|null|nil|0|false|ok|n\/a)\b)[a-z][a-z0-9_]*\b/i
+        );
+        const hasNonZeroScanOrSlowFlag =
+          hasPositiveFailureEvidence(line, /\bseq_scan(?:_rows)?\s*[=:]\s*[1-9]\d*\b/i) ||
+          hasPositiveFailureEvidence(
+            line,
+            /\b(?:slow query|long[- ]running query|unindexed query)\b/i
+          );
+
+        return (
+          hasBlockingPid ||
+          hasIdleInTx ||
+          hasSlowSqlSameLine ||
+          hasActiveWaitEvent ||
+          hasNonZeroScanOrSlowFlag
+        );
+      };
+
+      const hasBlockerOrActivityEvidence = combinedText
+        .split(/\r?\n/)
+        .some(hasPositiveDbCauseLine);
 
       if (!hasBlockerOrActivityEvidence) {
         const missingEvidence = [

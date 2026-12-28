@@ -135,7 +135,7 @@ Open [http://localhost:3000](http://localhost:3000) and click **`Auth 504 Refusa
 ```bash
 npm run typecheck   # Strict TypeScript check (noImplicitAny, strictNullChecks)
 npm run lint        # ESLint verification
-npm test            # 66 Vitest tests across 12 suites (unit, negation, regression, security/JWT, benchmarks)
+npm test            # 71 Vitest tests across 12 suites (unit, negation, regression, security/JWT, benchmarks)
 npm run eval        # 4-scenario Golden Eval Harness (100% precision & refusal recall)
 npm run build       # Production Next.js App Router SSR build
 ```

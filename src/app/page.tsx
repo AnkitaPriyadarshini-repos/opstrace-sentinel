@@ -921,6 +921,7 @@ function OpsTraceDashboardInner() {
           <IncidentChat
             workspace={activeWorkspace}
             session={activeSession}
+            engineUsed={engineUsed}
             messages={activeMessages}
             allCitations={allCitations}
             selectedCitationId={selectedCitationId}

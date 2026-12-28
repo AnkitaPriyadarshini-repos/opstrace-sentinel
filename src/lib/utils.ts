@@ -1,3 +1,5 @@
+import { AnalysisVerdict } from '@/types/opstrace';
+
 export function cn(...inputs: Array<string | false | null | undefined>): string {
   return inputs.filter(Boolean).join(' ');
 }
@@ -42,4 +44,19 @@ export function formatTimeShort(iso: string): string {
     second: '2-digit',
     hour12: false,
   });
+}
+
+export function getVerdictDisplayLabel(
+  verdict: AnalysisVerdict,
+  engineUsed = 'local-engine'
+): string {
+  if (verdict === 'insufficient_evidence') {
+    return 'Refused — Missing Evidence';
+  }
+  if (verdict === 'refuted_alternative') {
+    return 'Alternative Hypothesis';
+  }
+  return engineUsed === 'local-engine'
+    ? 'Likely cause (pattern match) — verify manually'
+    : 'Verified Root Cause';
 }
