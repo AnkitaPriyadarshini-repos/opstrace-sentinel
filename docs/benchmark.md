@@ -61,4 +61,18 @@ Observed snapshot (not a pass/fail gate). Expected labels assigned by the author
 | `ho-07-iam-s3-access-denied` | `Should Diagnose` (IAM AccessDenied on S3) | `grounded` | `correct diagnosis` | `2/2` (`40%`) |
 | `ho-08-healthy-config-timeout` | `Should Refuse` (`timeout` in config key) | `insufficient_evidence` | `correct refusal` | `3/3` (`23%`) |
 
-**Precision-First Architecture Note:** The deterministic local engine is intentionally precision-first (`7/8` abstention on this snapshot, `0` wrong confident answers). On unfamiliar logs, the tool declines most of the time (`4/5` false refusals on this snapshot). It is a triage assistant, not an autonomous diagnoser—designed in production to act as a fail-closed safety gate over a live AWS model.
+**Precision-First Architecture Note:** The deterministic local engine is intentionally precision-first (`7/8` abstention on this snapshot, `0` wrong confident answers). On unfamiliar logs, the tool declines most of the time (`4/5` false refusals on this snapshot). It is a triage assistant, not an autonomous diagnoser—designed in production to act as a fail-closed safety gate over a live LLM.
+
+---
+
+## 3. Pre-Registered 9-Case 3-Way Evaluation (`scripts/benchmark-3way.ts`, Commit `0c1d390`)
+
+> **Live Model Note:** Run at `2026-12-28T20:59:15.118Z` using `gemini-3.5-flash-lite` via OpsTrace's OpenAI-compatible provider switch (`LLM_PROVIDER=gemini`) while AWS Bedrock access on account `008378743517` remained pending. Raw results archived in [`docs/benchmark-results.md`](benchmark-results.md).
+
+| Setup | Diagnoses | Refusals | Wrong Confident | False Refusals | Cause Match | Req Lines | Citations |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `(a) Rules Only (Deterministic Local Engine)` | `1/6` | `3/3` | `0` | `5` | `4/9` | `9/9` | `38 ok / 0 unverified` |
+| `(b) Gemini (gemini-3.5-flash-lite) Alone (Un-gated)` | `6/6` | `2/3` | `0` | `0` | `8/9` | `9/9` | `24 ok / 0 unverified` |
+| `(c) Gemini (gemini-3.5-flash-lite) + Citation/Refusal Gate` | `6/6` | `2/3` | `1` | `0` | `8/9` | `9/9` | `25 ok / 0 unverified` |
+
+- **Only miss on `(c)`:** `unseen-08-grpc-deadline-healthy-es` (`exp=insufficient_evidence`, `act=grounded`, `kw=N`, `cites=2/0`; `(b)` returned `refuted_alternative`).

@@ -139,6 +139,7 @@ export interface IncidentSession {
   rejectedCitations?: RejectedCitation[];
   causalityWarning?: string;
   fallbackReason?: string;
+  fallbackDetail?: string;
   redactedSecretsCount?: number;
   traceSteps: TraceStep[];
   messages: IncidentMessage[];
@@ -158,7 +159,7 @@ export interface RuntimeHealth {
   gen3Configured?: boolean;
   backendProvider?: BackendProviderId;
   llmConfigured: boolean;
-  llmProvider: 'bedrock' | 'openai' | 'anthropic' | 'local-engine';
+  llmProvider: 'bedrock' | 'gemini' | 'nebius' | 'openai' | 'anthropic' | 'local-engine';
   cloudwatchConfigured: boolean;
   ingestionMode: IngestionMode;
   allowDemoMode: boolean;
@@ -196,8 +197,9 @@ export interface AnalyzeIncidentResponse {
   rejectedCitations: RejectedCitation[];
   causalityWarning?: string;
   fallbackReason?: string;
+  fallbackDetail?: string;
   redactedSecretsCount?: number;
-  engineUsed: 'bedrock' | 'openai' | 'anthropic' | 'local-engine';
+  engineUsed: 'bedrock' | 'gemini' | 'nebius' | 'openai' | 'anthropic' | 'local-engine';
   traceSteps: Omit<TraceStep, 'id' | 'sessionId'>[];
   citations: CitationExcerpt[];
 }

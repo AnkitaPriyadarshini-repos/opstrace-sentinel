@@ -7,6 +7,7 @@ import { analyzeIncident } from '@/lib/engine/analyzer';
 import {
   BEDROCK_GUARDRAILS,
   buildBedrockConversePrompt,
+  resolveActiveLlmConfig,
   resolveBedrockConfig,
   signBedrockSigV4Headers,
 } from '@/lib/engine/bedrock';
@@ -562,5 +563,155 @@ describe('Phase 2: Public Demo Per-IP / Session Rate Limiting', () => {
     expect(second.engineUsed).toBe('local-engine');
     expect(second.fallbackReason).toBe('bedrock_rate_limited');
     expect(okFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('routes non-Bedrock LLM_PROVIDER=gemini and nebius to /chat/completions behind identical citation & refusal gates', async () => {
+    process.env.LLM_PROVIDER = 'gemini';
+    process.env.LLM_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/openai';
+    process.env.LLM_MODEL = 'gemini-2.5-flash';
+    process.env.LLM_API_KEY = 'test-gemini-key-placeholder';
+
+    const resolved = resolveActiveLlmConfig();
+    expect(resolved?.provider).toBe('gemini');
+
+    const docs = [
+      {
+        id: 'doc_gem',
+        title: 'TLS Log',
+        fileName: 'tls.log',
+        fileType: 'log' as const,
+        category: 'log' as const,
+        content: '2026-12-28T09:14:00Z ERROR webhook x509: certificate has expired',
+      },
+    ];
+
+    const geminiFetch = vi.fn(async (url, init) => {
+      expect(String(url)).toBe(
+        'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'
+      );
+      expect((init?.headers as Record<string, string>)?.Authorization).toBe(
+        'Bearer test-gemini-key-placeholder'
+      );
+      return new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  sessionTitle: 'Expired TLS Certificate',
+                  severity: 'sev2',
+                  verdict: 'grounded',
+                  summary: 'x509 certificate expired.',
+                  answer: 'x509 certificate expired; verify manually.',
+                  missingEvidence: [],
+                  citedEvidence: [
+                    {
+                      documentId: 'doc_gem',
+                      startLine: 1,
+                      endLine: 1,
+                      excerpt: '2026-12-28T09:14:00Z ERROR webhook x509: certificate has expired',
+                      reason: 'Expired x509 cert',
+                    },
+                  ],
+                  steps: [
+                    { stage: 'LOG_PARSING', summary: 's1', details: 'd1', findings: [] },
+                    { stage: 'RUNBOOK_RETRIEVAL', summary: 's2', details: 'd2', findings: [] },
+                    { stage: 'ROOT_CAUSE_HYPOTHESIS', summary: 's3', details: 'd3', findings: [] },
+                    { stage: 'VERIFICATION_CHECK', summary: 's4', details: 'd4', findings: [] },
+                    { stage: 'ACTIONABLE_MITIGATION', summary: 's5', details: 'd5', findings: [] },
+                  ],
+                }),
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }) as unknown as typeof fetch;
+
+    const raw = await analyzeIncident(
+      {
+        workspaceId: 'ws_gem',
+        workspaceName: 'webhook-prod',
+        query: 'Diagnose TLS error',
+        documents: docs,
+        history: [],
+      },
+      { fetchImpl: geminiFetch, skipRateLimit: true }
+    );
+    const gated = enforceGroundedOutput(raw, docs);
+
+    expect(gated.safeResponse.engineUsed).toBe('gemini');
+    expect(gated.safeResponse.verdict).toBe('grounded');
+    expect(gated.verifiedCount).toBe(1);
+    expect(gated.safeResponse.causalityWarning?.toLowerCase()).toContain('verify manually');
+    expect(getVerdictDisplayLabel('grounded', 'gemini')).toContain('Gemini synthesis');
+  });
+
+  it('strips markdown json fences and retries HTTP 429 cleanly for OpenAI-compatible providers', async () => {
+    process.env.LLM_PROVIDER = 'gemini';
+    process.env.LLM_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/openai';
+    process.env.LLM_MODEL = 'gemini-2.5-flash';
+    process.env.LLM_API_KEY = 'test-gemini-key-retry';
+
+    const docs = [
+      {
+        id: 'doc_fence',
+        title: 'Kafka Log',
+        fileName: 'kafka.log',
+        fileType: 'log' as const,
+        category: 'log' as const,
+        content: '2026-12-28T07:42:19Z ERROR Failed to flush log segment: No space left on device (ENOSPC)',
+      },
+    ];
+
+    const payloadJson = JSON.stringify({
+      sessionTitle: 'Kafka ENOSPC',
+      severity: 'sev1',
+      verdict: 'grounded',
+      summary: 'Kafka disk full (ENOSPC).',
+      answer: 'Disk full; verify manually.',
+      missingEvidence: [],
+      citedEvidence: [
+        {
+          documentId: 'doc_fence',
+          startLine: 1,
+          endLine: 1,
+          excerpt:
+            '2026-12-28T07:42:19Z ERROR Failed to flush log segment: No space left on device (ENOSPC)',
+          reason: 'ENOSPC error',
+        },
+      ],
+      steps: [
+        { stage: 'LOG_PARSING', summary: 's1', details: 'd1', findings: [] },
+        { stage: 'RUNBOOK_RETRIEVAL', summary: 's2', details: 'd2', findings: [] },
+        { stage: 'ROOT_CAUSE_HYPOTHESIS', summary: 's3', details: 'd3', findings: [] },
+        { stage: 'VERIFICATION_CHECK', summary: 's4', details: 'd4', findings: [] },
+        { stage: 'ACTIONABLE_MITIGATION', summary: 's5', details: 'd5', findings: [] },
+      ],
+    });
+
+    const fencedFetch = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: `\`\`\`json\n${payloadJson}\n\`\`\`` } }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    ) as unknown as typeof fetch;
+
+    const raw = await analyzeIncident(
+      {
+        workspaceId: 'ws_fence',
+        workspaceName: 'kafka-prod',
+        query: 'Why did Kafka halt?',
+        documents: docs,
+        history: [],
+      },
+      { fetchImpl: fencedFetch, skipRateLimit: true }
+    );
+    expect(raw.engineUsed).toBe('gemini');
+    expect(raw.verdict).toBe('grounded');
+    expect(raw.citations).toHaveLength(1);
   });
 });

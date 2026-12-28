@@ -23,6 +23,9 @@ import {
   EVIDENCE_LOOP_STAGES,
   HELD_OUT_ENTRIES,
   HELD_OUT_METRICS,
+  THREE_WAY_CASE_COMPARISON,
+  THREE_WAY_PRE_REGISTERED_META,
+  THREE_WAY_PRE_REGISTERED_SUMMARY,
 } from '@/data/benchmarkScorecard';
 import { cn } from '@/lib/utils';
 
@@ -592,6 +595,125 @@ export function BenchmarkDashboard() {
             <strong className="font-medium text-[#f4f4f5]">Precision-First Architecture Note:</strong>{' '}
             {HELD_OUT_METRICS.precisionFirstNote}
           </p>
+        </section>
+
+        {/* 6. Pre-Registered 9-Case 3-Way Comparison (Dataset locked at 0c1d390) */}
+        <section className="rounded-2xl border border-white/[0.08] bg-[#111113] p-4 sm:p-6 space-y-4">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-sans text-sm font-semibold text-white">
+                Pre-Registered 9-Case 3-Way Evaluation
+              </h2>
+              <span className="rounded-full border border-sky-500/25 bg-sky-500/[0.08] px-2.5 py-0.5 font-mono text-[10.5px] font-medium text-sky-300">
+                Dataset Commit {THREE_WAY_PRE_REGISTERED_META.datasetCommit} ·{' '}
+                {THREE_WAY_PRE_REGISTERED_META.modelId}
+              </span>
+            </div>
+            <p className="font-sans text-xs text-[#a1a1aa]">
+              {THREE_WAY_PRE_REGISTERED_META.disclosureNote}
+            </p>
+          </div>
+
+          <div className="overflow-x-auto rounded-xl border border-white/[0.06] bg-black">
+            <table className="w-full border-collapse text-left font-sans text-xs tabular-nums">
+              <thead>
+                <tr className="border-b border-white/[0.06] text-[11px] text-[#71717a]">
+                  <th className="px-3.5 py-2.5 font-medium">Setup</th>
+                  <th className="px-3.5 py-2.5 font-medium">Diagnoses</th>
+                  <th className="px-3.5 py-2.5 font-medium">Refusals</th>
+                  <th className="px-3.5 py-2.5 font-medium">Wrong Confident</th>
+                  <th className="px-3.5 py-2.5 font-medium">False Refusals</th>
+                  <th className="px-3.5 py-2.5 font-medium">Cause Match</th>
+                  <th className="px-3.5 py-2.5 font-medium">Citations</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06]">
+                {THREE_WAY_PRE_REGISTERED_SUMMARY.map((row) => (
+                  <tr key={row.modeId} className="align-top">
+                    <td className="px-3.5 py-2.5">
+                      <div className="font-medium text-white">{row.label}</div>
+                      <div className="text-[11px] text-[#71717a]">{row.note}</div>
+                    </td>
+                    <td className="px-3.5 py-2.5 font-mono text-emerald-400">
+                      {row.diagnoses}/{row.expectedDiagnoses}
+                    </td>
+                    <td className="px-3.5 py-2.5 font-mono text-[#f4f4f5]">
+                      {row.refusals}/{row.expectedRefusals}
+                    </td>
+                    <td
+                      className={cn(
+                        'px-3.5 py-2.5 font-mono',
+                        row.wrongConfidentAnswers > 0 ? 'text-amber-300' : 'text-emerald-400'
+                      )}
+                    >
+                      {row.wrongConfidentAnswers}
+                    </td>
+                    <td
+                      className={cn(
+                        'px-3.5 py-2.5 font-mono',
+                        row.falseRefusals > 0 ? 'text-amber-300' : 'text-[#d4d4d8]'
+                      )}
+                    >
+                      {row.falseRefusals}
+                    </td>
+                    <td className="px-3.5 py-2.5 font-mono text-[#d4d4d8]">
+                      {row.causeMatch}/{row.totalCases}
+                    </td>
+                    <td className="px-3.5 py-2.5 font-mono text-sky-300">
+                      {row.verifiedCitations} ok / {row.unverifiedCitations} unverified
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="overflow-x-auto rounded-xl border border-white/[0.06] bg-black">
+            <table className="w-full border-collapse text-left font-sans text-xs">
+              <thead>
+                <tr className="border-b border-white/[0.06] text-[11px] text-[#71717a]">
+                  <th className="px-3.5 py-2.5 font-medium">Pre-Registered Case</th>
+                  <th className="px-3.5 py-2.5 font-medium">Expected</th>
+                  <th className="px-3.5 py-2.5 font-medium">(a) Rules</th>
+                  <th className="px-3.5 py-2.5 font-medium">(b) Un-gated</th>
+                  <th className="px-3.5 py-2.5 font-medium">(c) Gated</th>
+                  <th className="px-3.5 py-2.5 font-medium">Observed Notes</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06]">
+                {THREE_WAY_CASE_COMPARISON.map((item) => {
+                  const isMiss = item.gatedActual !== item.expectedVerdict;
+                  return (
+                    <tr key={item.id} className="align-top">
+                      <td className="px-3.5 py-2 font-mono text-[11px] text-white">
+                        {item.id}
+                      </td>
+                      <td className="px-3.5 py-2 font-mono text-[11px] text-[#a1a1aa]">
+                        {item.expectedVerdict}
+                      </td>
+                      <td className="px-3.5 py-2 font-mono text-[11px] text-[#a1a1aa]">
+                        {item.rulesActual}
+                      </td>
+                      <td className="px-3.5 py-2 font-mono text-[11px] text-[#d4d4d8]">
+                        {item.ungatedActual}
+                      </td>
+                      <td
+                        className={cn(
+                          'px-3.5 py-2 font-mono text-[11px]',
+                          isMiss ? 'text-rose-300 font-semibold' : 'text-emerald-300'
+                        )}
+                      >
+                        {item.gatedActual} ({item.gatedCitations})
+                      </td>
+                      <td className="px-3.5 py-2 text-[11px] text-[#a1a1aa]">
+                        {item.gatedOutcomeNote}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </section>
       </main>
     </div>

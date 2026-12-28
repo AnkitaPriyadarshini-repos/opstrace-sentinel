@@ -522,3 +522,185 @@ export const BENCHMARK_LOG_ENTRIES: BenchmarkLogEntry[] = [
       'INFO kubelet check passed: CrashLoopBackOff resolved ... 0 AccessDeniedException events',
   },
 ];
+
+export interface ThreeWayScorecardRow {
+  modeId: 'rules_only' | 'llm_ungated' | 'llm_gated';
+  label: string;
+  diagnoses: number;
+  expectedDiagnoses: number;
+  refusals: number;
+  expectedRefusals: number;
+  wrongConfidentAnswers: number;
+  falseRefusals: number;
+  causeMatch: number;
+  requiredLineCoverage: number;
+  totalCases: number;
+  verifiedCitations: number;
+  unverifiedCitations: number;
+  note: string;
+}
+
+export interface ThreeWayCaseComparisonRow {
+  id: string;
+  category: 'single_cause' | 'multi_hop' | 'ambiguous';
+  expectedVerdict: 'grounded' | 'insufficient_evidence';
+  rulesActual: string;
+  ungatedActual: string;
+  gatedActual: string;
+  gatedCitations: string;
+  gatedOutcomeNote: string;
+}
+
+export const THREE_WAY_PRE_REGISTERED_META = {
+  datasetCommit: '0c1d390',
+  modelId: 'gemini-3.5-flash-lite',
+  provider: 'gemini',
+  runTimestampUtc: '2026-12-28T20:59:15.118Z',
+  totalCases: 9,
+  disclosureNote:
+    'Live LLM evaluation ran with gemini-3.5-flash-lite via the OpenAI-compatible provider switch (LLM_PROVIDER=gemini) while AWS Bedrock access on account 008378743517 remained pending.',
+} as const;
+
+export const THREE_WAY_PRE_REGISTERED_SUMMARY: ThreeWayScorecardRow[] = [
+  {
+    modeId: 'rules_only',
+    label: '(a) Rules Only (Deterministic Local Engine)',
+    diagnoses: 1,
+    expectedDiagnoses: 6,
+    refusals: 3,
+    expectedRefusals: 3,
+    wrongConfidentAnswers: 0,
+    falseRefusals: 5,
+    causeMatch: 4,
+    requiredLineCoverage: 9,
+    totalCases: 9,
+    verifiedCitations: 38,
+    unverifiedCitations: 0,
+    note: 'Precision-first deterministic baseline: 0 wrong confident answers and 3/3 refusals, missing 5 unseen failure patterns (1/6 recall).',
+  },
+  {
+    modeId: 'llm_ungated',
+    label: '(b) Gemini (gemini-3.5-flash-lite) Alone (Un-gated)',
+    diagnoses: 6,
+    expectedDiagnoses: 6,
+    refusals: 2,
+    expectedRefusals: 3,
+    wrongConfidentAnswers: 0,
+    falseRefusals: 0,
+    causeMatch: 8,
+    requiredLineCoverage: 9,
+    totalCases: 9,
+    verifiedCitations: 24,
+    unverifiedCitations: 0,
+    note: 'Diagnosed all 6 unseen failures cleanly; returned refuted_alternative (neither grounded nor insufficient_evidence) on unseen-08.',
+  },
+  {
+    modeId: 'llm_gated',
+    label: '(c) Gemini (gemini-3.5-flash-lite) + Citation/Refusal Gate',
+    diagnoses: 6,
+    expectedDiagnoses: 6,
+    refusals: 2,
+    expectedRefusals: 3,
+    wrongConfidentAnswers: 1,
+    falseRefusals: 0,
+    causeMatch: 8,
+    requiredLineCoverage: 9,
+    totalCases: 9,
+    verifiedCitations: 25,
+    unverifiedCitations: 0,
+    note: '6/6 diagnoses and 25/25 verified citations with 0 false refusals; 1 miss on unseen-08-grpc-deadline-healthy-es (expected insufficient_evidence, returned grounded).',
+  },
+];
+
+export const THREE_WAY_CASE_COMPARISON: ThreeWayCaseComparisonRow[] = [
+  {
+    id: 'unseen-01-redis-maxmemory',
+    category: 'single_cause',
+    expectedVerdict: 'grounded',
+    rulesActual: 'insufficient_evidence',
+    ungatedActual: 'grounded',
+    gatedActual: 'grounded',
+    gatedCitations: '3/0',
+    gatedOutcomeNote: 'Matched Redis maxmemory/noeviction OOM error',
+  },
+  {
+    id: 'unseen-02-cert-expired-mtls',
+    category: 'single_cause',
+    expectedVerdict: 'grounded',
+    rulesActual: 'insufficient_evidence',
+    ungatedActual: 'grounded',
+    gatedActual: 'grounded',
+    gatedCitations: '2/0',
+    gatedOutcomeNote: 'Matched expired x509 certificate error',
+  },
+  {
+    id: 'unseen-03-kafka-disk-full',
+    category: 'single_cause',
+    expectedVerdict: 'grounded',
+    rulesActual: 'insufficient_evidence',
+    ungatedActual: 'grounded',
+    gatedActual: 'grounded',
+    gatedCitations: '3/0',
+    gatedOutcomeNote: 'Matched Kafka ENOSPC volume exhaustion',
+  },
+  {
+    id: 'unseen-04-rds-failover-readonly',
+    category: 'multi_hop',
+    expectedVerdict: 'grounded',
+    rulesActual: 'insufficient_evidence',
+    ungatedActual: 'grounded',
+    gatedActual: 'grounded',
+    gatedCitations: '4/0',
+    gatedOutcomeNote: 'Correlated SQLSTATE 25006 read-only errors with RDS-EVENT-0049',
+  },
+  {
+    id: 'unseen-05-coredns-nats-cascade',
+    category: 'multi_hop',
+    expectedVerdict: 'grounded',
+    rulesActual: 'insufficient_evidence',
+    ungatedActual: 'grounded',
+    gatedActual: 'grounded',
+    gatedCitations: '3/0',
+    gatedOutcomeNote: 'Correlated billing-worker NATS dial timeout with CoreDNS SERVFAIL',
+  },
+  {
+    id: 'unseen-06-sqs-dlq-lambda-concurrency',
+    category: 'multi_hop',
+    expectedVerdict: 'grounded',
+    rulesActual: 'grounded',
+    ungatedActual: 'grounded',
+    gatedActual: 'grounded',
+    gatedCitations: '4/0',
+    gatedOutcomeNote: 'Matched PR #912 ReservedConcurrentExecutions=5 + SQS DLQ spillover',
+  },
+  {
+    id: 'unseen-07-alb-502-no-target-logs',
+    category: 'ambiguous',
+    expectedVerdict: 'insufficient_evidence',
+    rulesActual: 'insufficient_evidence',
+    ungatedActual: 'insufficient_evidence',
+    gatedActual: 'insufficient_evidence',
+    gatedCitations: '2/0',
+    gatedOutcomeNote: 'Correct refusal with missing target ECS/pod logs',
+  },
+  {
+    id: 'unseen-08-grpc-deadline-healthy-es',
+    category: 'ambiguous',
+    expectedVerdict: 'insufficient_evidence',
+    rulesActual: 'insufficient_evidence',
+    ungatedActual: 'refuted_alternative',
+    gatedActual: 'grounded',
+    gatedCitations: '2/0',
+    gatedOutcomeNote: 'Miss on (c): expected refusal (missing vector-ranker logs), returned grounded',
+  },
+  {
+    id: 'unseen-09-negated-cron-healthcheck',
+    category: 'ambiguous',
+    expectedVerdict: 'insufficient_evidence',
+    rulesActual: 'insufficient_evidence',
+    ungatedActual: 'insufficient_evidence',
+    gatedActual: 'insufficient_evidence',
+    gatedCitations: '2/0',
+    gatedOutcomeNote: 'Correct refusal on negated healthcheck metrics (count=0)',
+  },
+];

@@ -15,10 +15,23 @@ export const BEDROCK_GUARDRAILS = {
   maxHistoryMessages: 4,
   maxHistoryMessageChars: 350,
   maxPromptChars: 10_000,
-  maxOutputTokens: 1024,
+  maxOutputTokens: 2560,
   temperature: 0.1,
-  timeoutMs: 8000,
+  timeoutMs: 20_000,
 } as const;
+
+export type LlmProviderChoice = 'bedrock' | 'gemini' | 'nebius';
+
+export interface OpenAiCompatibleConfig {
+  provider: 'gemini' | 'nebius';
+  baseUrl: string;
+  model: string;
+  apiKey: string;
+}
+
+export type ActiveLlmConfig =
+  | { provider: 'bedrock'; config: BedrockRuntimeConfig }
+  | { provider: 'gemini' | 'nebius'; config: OpenAiCompatibleConfig };
 
 export type BedrockAuthMode =
   | { kind: 'bearer'; token: string }
@@ -72,13 +85,59 @@ export type BedrockInvokeOutcome =
       region: string;
       redactionsCount: number;
       promptTruncated: boolean;
+      rawText?: string;
     }
   | {
       ok: false;
       reason: BedrockFallbackReason;
       detail: string;
       redactionsCount: number;
+      rawText?: string;
     };
+
+export function resolveLlmProvider(): LlmProviderChoice {
+  const raw = (process.env.LLM_PROVIDER || 'bedrock').trim().toLowerCase();
+  if (raw === 'gemini') return 'gemini';
+  if (raw === 'nebius') return 'nebius';
+  return 'bedrock';
+}
+
+export function resolveOpenAiCompatibleConfig(
+  providerOverride?: 'gemini' | 'nebius'
+): OpenAiCompatibleConfig | null {
+  const chosen = providerOverride ?? resolveLlmProvider();
+  if (chosen !== 'gemini' && chosen !== 'nebius') return null;
+
+  const baseUrlRaw = (
+    process.env.LLM_BASE_URL ||
+    (chosen === 'gemini' ? 'https://generativelanguage.googleapis.com/v1beta/openai' : '')
+  ).trim();
+  const baseUrl = baseUrlRaw.replace(/\/+$/, '');
+  const model = (
+    process.env.LLM_MODEL ||
+    (chosen === 'gemini' ? 'gemini-2.5-flash' : '')
+  ).trim();
+  const apiKey = (process.env.LLM_API_KEY || '').trim();
+
+  if (!baseUrl || !model || !apiKey) return null;
+
+  return {
+    provider: chosen,
+    baseUrl,
+    model,
+    apiKey,
+  };
+}
+
+export function resolveActiveLlmConfig(): ActiveLlmConfig | null {
+  const provider = resolveLlmProvider();
+  if (provider === 'bedrock') {
+    const cfg = resolveBedrockConfig();
+    return cfg ? { provider: 'bedrock', config: cfg } : null;
+  }
+  const compatCfg = resolveOpenAiCompatibleConfig(provider);
+  return compatCfg ? { provider: compatCfg.provider, config: compatCfg } : null;
+}
 
 /**
  * Resolves Amplify Gen 3 (`BEDROCK_REGION`, `BEDROCK_MODEL_ID`, `AI_MODEL_ID`)
@@ -271,7 +330,7 @@ export function buildBedrockConversePrompt(
     '1. If causal evidence is missing, ambiguous, symptom-only (e.g. a bare timeout or 502 with no upstream/cause line), or only shows negated/healthy counters (e.g. count=0, "no OOMKilled"), set "verdict" to "insufficient_evidence", populate "missingEvidence", and emit ZERO production-changing mitigation commands.',
     '2. Every entry in "citedEvidence" MUST use the exact documentId, 1-based startLine..endLine, and exact verbatim substring from the excerpt text.',
     '3. Even when grounded, frame root cause as a candidate hypothesis and include a manual verification reminder ("verify manually") before mutating production.',
-    '4. Return ONLY valid JSON matching this schema:',
+    '4. You MUST return a valid JSON object matching this exact schema, including a "steps" array containing EXACTLY 5 items in this exact order (LOG_PARSING, RUNBOOK_RETRIEVAL, ROOT_CAUSE_HYPOTHESIS, VERIFICATION_CHECK, ACTIONABLE_MITIGATION):',
     '{',
     '  "sessionTitle": string,',
     '  "severity": "sev1" | "sev2" | "sev3",',
@@ -281,7 +340,13 @@ export function buildBedrockConversePrompt(
     '  "missingEvidence": string[],',
     '  "refutedHypotheses": [{ "hypothesis": string, "counterEvidence": string }],',
     '  "citedEvidence": [{ "documentId": string, "startLine": number, "endLine": number, "excerpt": string, "reason": string }],',
-    '  "steps": [{ "stage": "LOG_PARSING"|"RUNBOOK_RETRIEVAL"|"ROOT_CAUSE_HYPOTHESIS"|"VERIFICATION_CHECK"|"ACTIONABLE_MITIGATION", "summary": string, "details": string, "findings": string[] }]',
+    '  "steps": [',
+    '    { "stage": "LOG_PARSING", "summary": string, "details": string, "findings": string[] },',
+    '    { "stage": "RUNBOOK_RETRIEVAL", "summary": string, "details": string, "findings": string[] },',
+    '    { "stage": "ROOT_CAUSE_HYPOTHESIS", "summary": string, "details": string, "findings": string[] },',
+    '    { "stage": "VERIFICATION_CHECK", "summary": string, "details": string, "findings": string[] },',
+    '    { "stage": "ACTIONABLE_MITIGATION", "summary": string, "details": string, "findings": string[] }',
+    '  ]',
     '}',
     '',
     `Workspace: ${redactSecrets(request.workspaceName).sanitized}`,
@@ -378,10 +443,11 @@ export async function invokeBedrockConverse(
     }
 
     if (!res.ok) {
+      const errText = (await res.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 240);
       return {
         ok: false,
         reason: 'bedrock_unavailable',
-        detail: `Amazon Bedrock returned HTTP ${res.status}; fell back to deterministic rules.`,
+        detail: `Amazon Bedrock returned HTTP ${res.status}${errText ? `: ${errText}` : ''}`,
         redactionsCount,
       };
     }
@@ -430,4 +496,243 @@ export async function invokeBedrockConverse(
       redactionsCount,
     };
   }
+}
+
+function stripMarkdownJsonFences(rawText: string): string {
+  const trimmed = rawText.trim();
+  const fenced = /^```(?:json)?\s*\r?\n?([\s\S]*?)\r?\n?```$/i.exec(trimmed);
+  if (fenced) return fenced[1].trim();
+  return trimmed
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+}
+
+function extractAndParseLlmDraft(
+  rawText: string
+): { ok: true; draft: BedrockAnalysisDraft } | { ok: false; error: string; preview: string } {
+  const stripped = stripMarkdownJsonFences(rawText);
+  const preview = rawText.replace(/\s+/g, ' ').slice(0, 320);
+
+  for (const candidate of [stripped, stripped.match(/\{[\s\S]*\}/)?.[0] ?? '']) {
+    if (!candidate) continue;
+    try {
+      const parsed = JSON.parse(candidate) as unknown;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        return { ok: true, draft: parsed as BedrockAnalysisDraft };
+      }
+    } catch (err) {
+      if (candidate !== stripped) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Invalid JSON syntax',
+          preview,
+        };
+      }
+    }
+  }
+
+  return {
+    ok: false,
+    error: 'Output did not contain a valid JSON object.',
+    preview,
+  };
+}
+
+function sleepMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * OpenAI-compatible chat completions adapter for non-Bedrock providers
+ * (`LLM_PROVIDER=gemini` or `nebius`) via `${LLM_BASE_URL}/chat/completions`,
+ * reusing identical secret redaction, prompt caps, and citation JSON output schema.
+ */
+export async function invokeOpenAiCompatibleChat(
+  request: AnalyzeIncidentRequest,
+  topCitations: CitationExcerpt[],
+  options?: {
+    fetchImpl?: typeof fetch;
+    config?: OpenAiCompatibleConfig | null;
+    maxRetries?: number;
+  }
+): Promise<BedrockInvokeOutcome & { provider?: 'gemini' | 'nebius' }> {
+  const config =
+    options?.config !== undefined ? options.config : resolveOpenAiCompatibleConfig();
+  if (!config) {
+    return {
+      ok: false,
+      reason: 'bedrock_unconfigured',
+      detail: 'LLM_BASE_URL, LLM_MODEL, or LLM_API_KEY is not configured.',
+      redactionsCount: 0,
+    };
+  }
+
+  const { prompt, redactionsCount, truncated, maxTokens } = buildBedrockConversePrompt(
+    request,
+    topCitations
+  );
+
+  const fetchFn = options?.fetchImpl ?? fetch;
+  const maxRetries =
+    options?.maxRetries !== undefined ? options.maxRetries : options?.fetchImpl ? 0 : 2;
+  const endpoint = `${config.baseUrl}/chat/completions`;
+  let includeResponseFormat = true;
+  const t0 = performance.now();
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const requestBody = JSON.stringify({
+      model: config.model,
+      temperature: BEDROCK_GUARDRAILS.temperature,
+      max_tokens: maxTokens,
+      ...(includeResponseFormat ? { response_format: { type: 'json_object' } } : {}),
+      messages: [{ role: 'user', content: prompt }],
+    });
+
+    try {
+      const res = await fetchFn(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${config.apiKey}`,
+        },
+        body: requestBody,
+        signal: AbortSignal.timeout(BEDROCK_GUARDRAILS.timeoutMs),
+      });
+
+      if (res.status === 429 || res.status >= 500) {
+        const errText = (await res.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 280);
+        if (attempt < maxRetries) {
+          const retryAfter = Number(res.headers.get('retry-after') || '0');
+          const waitMs =
+            Number.isFinite(retryAfter) && retryAfter > 0
+              ? Math.min(retryAfter * 1000, 10_000)
+              : 1500 * (attempt + 1);
+          await sleepMs(waitMs);
+          continue;
+        }
+        return {
+          ok: false,
+          provider: config.provider,
+          reason: res.status === 429 ? 'bedrock_throttled' : 'bedrock_unavailable',
+          detail: `${config.provider} returned HTTP ${res.status}${errText ? `: ${errText}` : ''}`,
+          redactionsCount,
+        };
+      }
+
+      if (!res.ok) {
+        const errText = (await res.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 280);
+        if (res.status === 400 && includeResponseFormat && /response_format/i.test(errText)) {
+          includeResponseFormat = false;
+          continue;
+        }
+        return {
+          ok: false,
+          provider: config.provider,
+          reason: 'bedrock_unavailable',
+          detail: `${config.provider} returned HTTP ${res.status}${errText ? `: ${errText}` : ''}`,
+          redactionsCount,
+        };
+      }
+
+      const latencyMs = Math.round(performance.now() - t0);
+      const data = (await res.json()) as {
+        choices?: Array<{
+          finish_reason?: string;
+          message?: { content?: string };
+        }>;
+      };
+      const choice = data.choices?.[0];
+      const rawText = choice?.message?.content;
+      if (!rawText) {
+        return {
+          ok: false,
+          provider: config.provider,
+          reason: 'bedrock_invalid_output',
+          detail: `${config.provider} returned an empty completion (finish_reason=${choice?.finish_reason ?? 'unknown'}).`,
+          redactionsCount,
+        };
+      }
+
+      const parsedOutcome = extractAndParseLlmDraft(rawText);
+      if (!parsedOutcome.ok) {
+        return {
+          ok: false,
+          provider: config.provider,
+          reason: 'bedrock_invalid_output',
+          detail: `${config.provider} JSON parse failed (${parsedOutcome.error}; finish_reason=${choice?.finish_reason ?? 'unknown'}; max_tokens=${maxTokens}). Raw: ${parsedOutcome.preview}`,
+          rawText,
+          redactionsCount,
+        };
+      }
+
+      return {
+        ok: true,
+        provider: config.provider,
+        draft: parsedOutcome.draft,
+        latencyMs,
+        modelId: config.model,
+        region: config.provider,
+        redactionsCount,
+        promptTruncated: truncated,
+        rawText,
+      };
+    } catch (err) {
+      const isTimeout =
+        err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
+      if (attempt < maxRetries) {
+        await sleepMs(1500 * (attempt + 1));
+        continue;
+      }
+      return {
+        ok: false,
+        provider: config.provider,
+        reason: isTimeout ? 'bedrock_timeout' : 'bedrock_unavailable',
+        detail: err instanceof Error ? err.message : `${config.provider} invocation failed.`,
+        redactionsCount,
+      };
+    }
+  }
+
+  return {
+    ok: false,
+    provider: config.provider,
+    reason: 'bedrock_unavailable',
+    detail: `${config.provider} exhausted retries.`,
+    redactionsCount,
+  };
+}
+
+export async function invokeActiveLlm(
+  request: AnalyzeIncidentRequest,
+  topCitations: CitationExcerpt[],
+  options?: { fetchImpl?: typeof fetch; activeConfig?: ActiveLlmConfig | null }
+): Promise<BedrockInvokeOutcome & { provider: LlmProviderChoice }> {
+  const active =
+    options?.activeConfig !== undefined ? options.activeConfig : resolveActiveLlmConfig();
+
+  if (!active) {
+    const provider = resolveLlmProvider();
+    return {
+      ok: false,
+      provider,
+      reason: 'bedrock_unconfigured',
+      detail: `${provider} credentials or model configuration are missing.`,
+      redactionsCount: 0,
+    };
+  }
+
+  if (active.provider === 'bedrock') {
+    const res = await invokeBedrockConverse(request, topCitations, {
+      fetchImpl: options?.fetchImpl,
+      config: active.config,
+    });
+    return { ...res, provider: 'bedrock' };
+  }
+
+  const res = await invokeOpenAiCompatibleChat(request, topCitations, {
+    fetchImpl: options?.fetchImpl,
+    config: active.config,
+  });
+  return { ...res, provider: active.provider };
 }

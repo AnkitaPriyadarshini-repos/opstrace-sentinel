@@ -13,8 +13,8 @@ import {
 } from '@/types/opstrace';
 import {
   BedrockAnalysisDraft,
-  invokeBedrockConverse,
-  resolveBedrockConfig,
+  invokeActiveLlm,
+  resolveActiveLlmConfig,
 } from './bedrock';
 import { computeEvidenceConfidence, computeStepConfidence } from './confidence';
 import { ForensicMatch, matchForensicProfile } from './forensics';
@@ -230,6 +230,7 @@ export function finalizeWithFailClosedValidation(
       ? { causalityWarning: draft.causalityWarning || CAUSALITY_WARNING_TEXT }
       : {}),
     ...(draft.fallbackReason ? { fallbackReason: draft.fallbackReason } : {}),
+    ...(draft.fallbackDetail ? { fallbackDetail: draft.fallbackDetail } : {}),
     ...(typeof draft.redactedSecretsCount === 'number' && draft.redactedSecretsCount > 0
       ? { redactedSecretsCount: draft.redactedSecretsCount }
       : {}),
@@ -1668,7 +1669,7 @@ function hasPositiveCitedFailure(citations: CitationExcerpt[]): boolean {
 
 function mergeLlmAnalysis(
   parsed: BedrockAnalysisDraft,
-  engineUsed: 'openai' | 'bedrock',
+  engineUsed: 'openai' | 'bedrock' | 'gemini' | 'nebius',
   totalElapsed: number,
   request: AnalyzeIncidentRequest,
   localBaseline: AnalyzeIncidentResponse,
@@ -1894,8 +1895,8 @@ export async function analyzeIncident(
     return localBaseline;
   }
 
-  const bedrockConfig = resolveBedrockConfig();
-  if (bedrockConfig) {
+  const activeLlm = resolveActiveLlmConfig();
+  if (activeLlm) {
     const quotaDecision = options?.skipRateLimit
       ? { allowed: true as const }
       : checkBedrockQuota(options?.clientKeys ?? { ipKey: 'ip:local', sessionKey: null });
@@ -1914,15 +1915,15 @@ export async function analyzeIncident(
     const candidateCitations =
       retrieved.length > 0 ? retrieved : localBaseline.citations.slice(0, 6);
 
-    const outcome = await invokeBedrockConverse(request, candidateCitations, {
+    const outcome = await invokeActiveLlm(request, candidateCitations, {
       fetchImpl: options?.fetchImpl,
-      config: bedrockConfig,
+      activeConfig: activeLlm,
     });
 
     if (outcome.ok) {
       const merged = mergeLlmAnalysis(
         outcome.draft,
-        'bedrock',
+        outcome.provider,
         outcome.latencyMs,
         request,
         localBaseline,
@@ -1931,9 +1932,12 @@ export async function analyzeIncident(
       if (merged) {
         return merged;
       }
+      const stepCount = Array.isArray(outcome.draft.steps) ? outcome.draft.steps.length : 'non-array';
+      const keys = Object.keys(outcome.draft).join(',');
       return {
         ...localBaseline,
         fallbackReason: 'bedrock_invalid_output',
+        fallbackDetail: `${outcome.provider} JSON schema incomplete (hasAnswer=${Boolean(outcome.draft.answer)}, steps.length=${stepCount}, keys=[${keys}]). Raw: ${(outcome.rawText ?? '').replace(/\s+/g, ' ').slice(0, 280)}`,
         ...(outcome.redactionsCount > 0 ? { redactedSecretsCount: outcome.redactionsCount } : {}),
       };
     }
@@ -1941,6 +1945,7 @@ export async function analyzeIncident(
     return {
       ...localBaseline,
       fallbackReason: outcome.reason,
+      fallbackDetail: outcome.detail,
       ...(outcome.redactionsCount > 0 ? { redactedSecretsCount: outcome.redactionsCount } : {}),
     };
   }

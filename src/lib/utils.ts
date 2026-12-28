@@ -62,5 +62,11 @@ export function getVerdictDisplayLabel(
   if (engineUsed === 'bedrock') {
     return 'Likely cause (Bedrock synthesis) — verify manually';
   }
+  if (engineUsed === 'gemini') {
+    return 'Likely cause (Gemini synthesis) — verify manually';
+  }
+  if (engineUsed === 'nebius') {
+    return 'Likely cause (Nebius synthesis) — verify manually';
+  }
   return 'Grounded candidate — verify manually';
 }

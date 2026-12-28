@@ -7,6 +7,9 @@ import {
   EVIDENCE_LOOP_STAGES,
   HELD_OUT_ENTRIES,
   HELD_OUT_METRICS,
+  THREE_WAY_CASE_COMPARISON,
+  THREE_WAY_PRE_REGISTERED_META,
+  THREE_WAY_PRE_REGISTERED_SUMMARY,
 } from '@/data/benchmarkScorecard';
 import { BENCHMARK_15_CASES, runBenchmark15 } from '../../../scripts/benchmark-15';
 
@@ -110,5 +113,28 @@ describe('benchmarkScorecard data integrity', () => {
       'It is a triage assistant, not an autonomous diagnoser.'
     );
     expect(HELD_OUT_METRICS.precisionFirstNote.toLowerCase()).not.toContain('unseen');
+  });
+
+  it('keeps pre-registered 9-case 3-way scorecard aligned with observed docs/benchmark-results.md numbers', () => {
+    expect(THREE_WAY_PRE_REGISTERED_META.datasetCommit).toBe('0c1d390');
+    expect(THREE_WAY_PRE_REGISTERED_META.modelId).toBe('gemini-3.5-flash-lite');
+    expect(THREE_WAY_CASE_COMPARISON).toHaveLength(9);
+
+    const [rules, ungated, gated] = THREE_WAY_PRE_REGISTERED_SUMMARY;
+    expect(rules.diagnoses).toBe(1);
+    expect(rules.refusals).toBe(3);
+    expect(rules.wrongConfidentAnswers).toBe(0);
+    expect(rules.verifiedCitations).toBe(38);
+
+    expect(ungated.diagnoses).toBe(6);
+    expect(ungated.refusals).toBe(2);
+    expect(ungated.wrongConfidentAnswers).toBe(0);
+    expect(ungated.verifiedCitations).toBe(24);
+
+    expect(gated.diagnoses).toBe(6);
+    expect(gated.refusals).toBe(2);
+    expect(gated.wrongConfidentAnswers).toBe(1);
+    expect(gated.verifiedCitations).toBe(25);
+    expect(gated.unverifiedCitations).toBe(0);
   });
 });

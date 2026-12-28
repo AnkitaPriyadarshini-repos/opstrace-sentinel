@@ -93,10 +93,25 @@ We tested 5 hand-written synthetic logs (`scripts/synthetic-logs-eval.ts`) direc
 
 ---
 
-## Local Engine Benchmark Summary
+## Benchmark Summary (Pre-Registered 3-Way + Local Suites)
+
+### Pre-Registered 9-Case 3-Way Evaluation (`scripts/benchmark-3way.ts`, dataset commit `0c1d390`)
+
+> **Live Model Disclosure:** Executed live using `gemini-3.5-flash-lite` via the OpenAI-compatible provider switch (`LLM_PROVIDER=gemini`) while AWS Bedrock access on account `008378743517` remained pending.
+
+| Setup | Diagnoses (expected `grounded`) | Refusals (expected `insufficient_evidence`) | Wrong Confident Answers | False Refusals | Cause Match | Citations |
+| --- | --- | --- | --- | --- | --- | --- |
+| **(a) Rules Only (Deterministic Local Engine)** | `1/6` | `3/3` | `0` | `5` | `4/9` | `38 ok / 0 unverified` |
+| **(b) Gemini (`gemini-3.5-flash-lite`) Alone (Un-gated)** | `6/6` | `2/3` | `0` | `0` | `8/9` | `24 ok / 0 unverified` |
+| **(c) Gemini (`gemini-3.5-flash-lite`) + Citation/Refusal Gate** | `6/6` | `2/3` | `1` | `0` | `8/9` | `25 ok / 0 unverified` |
+
+- **Observed miss on `(c)`:** `unseen-08-grpc-deadline-healthy-es` (`exp=insufficient_evidence`, `act=grounded`, `cites=2/0`) where `un-gated` returned `refuted_alternative`.
+- Full per-case output: **[`docs/benchmark-results.md`](docs/benchmark-results.md)**
+
+### Local Engine Regression & Snapshot Suites
 
 - **15-Case Dev Set (`scripts/benchmark-15.ts`):** `5/5` diagnoses, `10/10` refusals, `0` wrong confident answers, `32/32` verified citations (`Rule of Three: 3/15` -> ~20% 95% error upper bound).
-- **8-Case Snapshot (Inspected) (`src/lib/__tests__/heldOutEval.test.ts`):** `1/5` diagnosis recall (`20%`, wide 95% CI ~0.5% to ~72%), `4` false refusals (`ho-02`, `ho-03`, `ho-04`, `ho-06`), `3/3` correct refusals, `0` wrong confident answers, `25/25` verified citations. Post-hoc labels; precision-first triage assistant, not an autonomous diagnoser. *Live AWS model path is not benchmarked by this suite.*
+- **8-Case Snapshot (Inspected) (`src/lib/__tests__/heldOutEval.test.ts`):** `1/5` diagnosis recall (`20%`, wide 95% CI ~0.5% to ~72%), `4` false refusals (`ho-02`, `ho-03`, `ho-04`, `ho-06`), `3/3` correct refusals, `0` wrong confident answers, `25/25` verified citations. Post-hoc labels; precision-first triage assistant, not an autonomous diagnoser.
 - Full per-case tables and statistical disclosures: **[`docs/benchmark.md`](docs/benchmark.md)** & **[`/benchmark`](https://opstrace-sentinel.amplify.app/benchmark)**.
 
 ---
@@ -136,7 +151,7 @@ Open [http://localhost:3000](http://localhost:3000) and click **`Auth 504 Refusa
 ```bash
 npm run typecheck   # Strict TypeScript check (noImplicitAny, strictNullChecks)
 npm run lint        # ESLint verification
-npm test            # 71 Vitest tests across 12 suites (unit, negation, regression, security/JWT, benchmarks)
+npm test            # 85 Vitest tests across 14 suites (unit, negation, regression, Bedrock/LLM guardrails, benchmarks)
 npm run eval        # 4-scenario Golden Eval Harness (citation verification & refusal check)
 npm run build       # Production Next.js App Router SSR build
 ```
