@@ -21,6 +21,8 @@ import {
   BENCHMARK_SCOPE_NOTES,
   BenchmarkLogEntry,
   EVIDENCE_LOOP_STAGES,
+  HELD_OUT_ENTRIES,
+  HELD_OUT_METRICS,
 } from '@/data/benchmarkScorecard';
 import { cn } from '@/lib/utils';
 
@@ -232,15 +234,15 @@ export function BenchmarkDashboard() {
           </div>
         </section>
 
-        {/* 3. 2x2 Confusion Matrix / Refusal-vs-Diagnosis Table */}
+        {/* 3. Outcomes by Expected Behavior Table */}
         <section className="rounded-2xl border border-white/[0.08] bg-[#111113] p-4 sm:p-6 space-y-4">
           <div className="space-y-1">
             <h2 className="font-sans text-sm font-semibold text-white">
-              Confusion Matrix: Refusal vs. Diagnosis
+              Outcomes by Expected Behavior
             </h2>
             <p className="font-sans text-xs text-[#a1a1aa]">
               Direct outputs from <code className="font-mono text-[#f4f4f5]">runBenchmark15()</code>{' '}
-              — {BENCHMARK_SCOPE_NOTES.curationNote}
+              — {BENCHMARK_SCOPE_NOTES.curationNote} {BENCHMARK_SCOPE_NOTES.liveModelDisclaimer}
             </p>
           </div>
 
@@ -443,6 +445,86 @@ export function BenchmarkDashboard() {
               );
             })}
           </div>
+        </section>
+
+        {/* 5. Held-Out Set (8 Fresh Cases, Untuned) */}
+        <section className="rounded-2xl border border-white/[0.08] bg-[#111113] p-4 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <h2 className="font-sans text-sm font-semibold text-white">
+                Held-Out Set (8 Fresh Cases, Untuned)
+              </h2>
+              <p className="font-sans text-xs text-[#a1a1aa]">
+                Fresh postmortem patterns evaluated once via{' '}
+                <code className="font-mono text-[#f4f4f5]">heldOutEval.test.ts</code> with zero
+                engine tuning. {BENCHMARK_SCOPE_NOTES.liveModelDisclaimer}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] tabular-nums">
+              <span className="rounded-md border border-white/[0.08] bg-black px-2 py-1 text-[#d4d4d8]">
+                Diagnoses: {HELD_OUT_METRICS.diagnoses}/{HELD_OUT_METRICS.totalCases}
+              </span>
+              <span className="rounded-md border border-white/[0.08] bg-black px-2 py-1 text-amber-300">
+                Refusals: {HELD_OUT_METRICS.refusals}/{HELD_OUT_METRICS.totalCases}
+              </span>
+              <span className="rounded-md border border-white/[0.08] bg-black px-2 py-1 text-emerald-400">
+                Wrong confident: {HELD_OUT_METRICS.wrongConfidentAnswers}
+              </span>
+              <span className="rounded-md border border-white/[0.08] bg-black px-2 py-1 text-sky-300">
+                Citations: {HELD_OUT_METRICS.verifiedCitations}/{HELD_OUT_METRICS.verifiedCitations}{' '}
+                ok ({HELD_OUT_METRICS.strippedCitations} stripped)
+              </span>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto rounded-xl border border-white/[0.06] bg-black">
+            <table className="w-full border-collapse text-left font-sans text-xs">
+              <thead>
+                <tr className="border-b border-white/[0.06] text-[11px] text-[#71717a]">
+                  <th className="px-3.5 py-2.5 font-medium">Held-Out Case</th>
+                  <th className="px-3.5 py-2.5 font-medium">Verdict</th>
+                  <th className="px-3.5 py-2.5 font-medium tabular-nums">Citations</th>
+                  <th className="px-3.5 py-2.5 font-medium">1-Sentence Takeaway</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06]">
+                {HELD_OUT_ENTRIES.map((row) => {
+                  const isGrounded = row.actualVerdict === 'grounded';
+                  return (
+                    <tr key={row.id} data-heldout-id={row.id} className="align-top">
+                      <td className="px-3.5 py-2.5">
+                        <div className="font-medium text-white">{row.label}</div>
+                        <div className="font-mono text-[11px] text-[#71717a]">{row.fileName}</div>
+                      </td>
+                      <td className="px-3.5 py-2.5 whitespace-nowrap">
+                        <span
+                          className={cn(
+                            'rounded-full border px-2 py-0.5 font-sans text-[10.5px] font-medium',
+                            isGrounded
+                              ? 'border-emerald-500/25 bg-emerald-500/[0.08] text-emerald-300'
+                              : 'border-amber-500/25 bg-amber-500/[0.08] text-amber-300'
+                          )}
+                        >
+                          {row.actualVerdict}
+                        </span>
+                      </td>
+                      <td className="px-3.5 py-2.5 whitespace-nowrap font-mono text-[11px] text-[#d4d4d8] tabular-nums">
+                        {row.verifiedCitations}/{row.verifiedCitations + row.strippedCitations} (
+                        {row.confidencePct}%)
+                      </td>
+                      <td className="px-3.5 py-2.5 font-sans text-[11.5px] text-[#a1a1aa]">
+                        {row.takeaway}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <p className="rounded-lg border border-white/[0.06] bg-black/70 px-3.5 py-2.5 font-sans text-xs leading-relaxed text-[#a1a1aa]">
+            {HELD_OUT_METRICS.takeaway}
+          </p>
         </section>
       </main>
     </div>

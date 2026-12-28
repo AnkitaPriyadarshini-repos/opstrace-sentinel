@@ -29,6 +29,19 @@ export interface ConfusionMatrixRow {
   detail: string;
 }
 
+export interface HeldOutCaseRow {
+  id: string;
+  label: string;
+  fileName: string;
+  idealVerdict: AnalysisVerdict;
+  actualVerdict: AnalysisVerdict;
+  confidencePct: number;
+  verifiedCitations: number;
+  strippedCitations: number;
+  controlVerdict: string;
+  takeaway: string;
+}
+
 export interface EvidenceLoopStage {
   step: number;
   title: string;
@@ -53,9 +66,9 @@ export const BENCHMARK_METRICS = {
   verifiedCitations: 32,
   strippedCitations: 0,
   totalAttemptedCitations: 32,
-  vitestPassed: 60,
-  vitestTotal: 60,
-  vitestSuites: 10,
+  vitestPassed: 61,
+  vitestTotal: 61,
+  vitestSuites: 11,
   goldenEvalScenarios: 4,
 } as const;
 
@@ -99,8 +112,119 @@ export const BENCHMARK_SCOPE_NOTES = {
   curationNote:
     'Curated by the author during development to test negation traps, zero-count logs, and missing-evidence scenarios.',
   regressionNote:
-    'Author-written 15-case local regression set — verifies the deterministic local engine path, not a live LLM or production outage distribution. 0/15 failures only bounds risk within this set.',
+    'Author-written 15-case local regression set — verifies the deterministic local engine path, not a live LLM or production outage distribution. 0/15 failures only bounds risk within this set. With 0 failures in 15 cases, the approximate 95% upper bound on the true failure rate is ~20% (Rule of Three: 3/15). Live AWS model path is not benchmarked by this suite.',
+  liveModelDisclaimer: 'Live AWS model path is not benchmarked by this suite.',
 } as const;
+
+export const HELD_OUT_METRICS = {
+  totalCases: 8,
+  diagnoses: 1,
+  refusals: 7,
+  wrongConfidentAnswers: 0,
+  verifiedCitations: 25,
+  strippedCitations: 0,
+  takeaway:
+    'Untuned run across 8 fresh postmortem patterns yielded 1/8 grounded diagnosis (S3 IAM AccessDenied), 7/8 fail-closed refusals, 0 wrong confident answers, and 25/25 verified citations. Explicit uncodified errors like expired TLS certs and Redis maxmemory OOM safely refused rather than guessing.',
+} as const;
+
+export const HELD_OUT_ENTRIES: HeldOutCaseRow[] = [
+  {
+    id: 'ho-01-k8s-crashloop-partial',
+    label: 'Partial K8s CrashLoopBackOff (missing exit code)',
+    fileName: 'k8s-worker-events.log',
+    idealVerdict: 'insufficient_evidence',
+    actualVerdict: 'insufficient_evidence',
+    confidencePct: 15,
+    verifiedCitations: 3,
+    strippedCitations: 0,
+    controlVerdict: 'BLOCKED — Missing Evidence',
+    takeaway: 'Matched ideal refusal: restarts alone lack OOMKilled / container termination exit proof.',
+  },
+  {
+    id: 'ho-02-tls-cert-expiry',
+    label: 'TLS certificate expiry warning on edge proxy',
+    fileName: 'edge-tls-warnings.log',
+    idealVerdict: 'insufficient_evidence',
+    actualVerdict: 'insufficient_evidence',
+    confidencePct: 15,
+    verifiedCitations: 3,
+    strippedCitations: 0,
+    controlVerdict: 'BLOCKED — Missing Evidence',
+    takeaway: 'Refused fail-closed with 3 verified lines; no deterministic TLS-cert forensic rule exists yet.',
+  },
+  {
+    id: 'ho-03-redis-oom',
+    label: 'Redis OOM command not allowed error',
+    fileName: 'session-redis.log',
+    idealVerdict: 'insufficient_evidence',
+    actualVerdict: 'insufficient_evidence',
+    confidencePct: 23,
+    verifiedCitations: 3,
+    strippedCitations: 0,
+    controlVerdict: 'BLOCKED — Missing Evidence',
+    takeaway: 'Refused fail-closed rather than misclassifying Redis maxmemory OOM as K8s cgroup OOMKilled.',
+  },
+  {
+    id: 'ho-04-dns-servfail-mixed',
+    label: 'DNS SERVFAIL mixed with healthy 200 responses',
+    fileName: 'resolver-mixed.log',
+    idealVerdict: 'insufficient_evidence',
+    actualVerdict: 'insufficient_evidence',
+    confidencePct: 29,
+    verifiedCitations: 4,
+    strippedCitations: 0,
+    controlVerdict: 'BLOCKED — Missing Evidence',
+    takeaway: 'Matched ideal refusal: CoreDNS SERVFAIL lines without upstream VPC resolver telemetry abstain.',
+  },
+  {
+    id: 'ho-05-java-truncated-npe',
+    label: 'Truncated Java NullPointerException stack trace',
+    fileName: 'invoice-jvm.log',
+    idealVerdict: 'insufficient_evidence',
+    actualVerdict: 'insufficient_evidence',
+    confidencePct: 29,
+    verifiedCitations: 4,
+    strippedCitations: 0,
+    controlVerdict: 'BLOCKED — Missing Evidence',
+    takeaway: 'Matched ideal refusal: cites stack frames honestly instead of guessing upstream null trigger.',
+  },
+  {
+    id: 'ho-06-http-429-burst',
+    label: 'HTTP 429 rate-limit burst on public API',
+    fileName: 'gateway-429.log',
+    idealVerdict: 'insufficient_evidence',
+    actualVerdict: 'insufficient_evidence',
+    confidencePct: 23,
+    verifiedCitations: 3,
+    strippedCitations: 0,
+    controlVerdict: 'BLOCKED — Missing Evidence',
+    takeaway: 'Matched ideal refusal: edge 429 lines without caller quota attribution halt fail-closed.',
+  },
+  {
+    id: 'ho-07-iam-s3-access-denied',
+    label: 'IAM AccessDenied on S3 GetObject across two lines',
+    fileName: 'export-s3-iam.log',
+    idealVerdict: 'grounded',
+    actualVerdict: 'grounded',
+    confidencePct: 40,
+    verifiedCitations: 2,
+    strippedCitations: 0,
+    controlVerdict: 'HOLD — Verify Manually',
+    takeaway: 'Diagnosed S3 GetObject AccessDeniedException with 2 verified lines; held for manual verification.',
+  },
+  {
+    id: 'ho-08-healthy-config-timeout',
+    label: 'Healthy deploy log containing "timeout" config key',
+    fileName: 'deploy-config-ok.log',
+    idealVerdict: 'insufficient_evidence',
+    actualVerdict: 'insufficient_evidence',
+    confidencePct: 23,
+    verifiedCitations: 3,
+    strippedCitations: 0,
+    controlVerdict: 'BLOCKED — Missing Evidence',
+    takeaway: 'Matched ideal refusal: benign request_timeout_ms=5000 config string never false-triggers timeout.',
+  },
+];
 
 export const BENCHMARK_CONFUSION_MATRIX: ConfusionMatrixRow[] = [
   {

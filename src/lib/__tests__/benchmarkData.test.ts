@@ -52,7 +52,7 @@ describe('benchmarkScorecard data integrity', () => {
     }
   });
 
-  it('defines the 4-stage Evidence Loop and 2x2 confusion matrix backed by runBenchmark15()', async () => {
+  it('defines the 4-stage Evidence Loop and Outcomes by Expected Behavior table backed by runBenchmark15()', async () => {
     const summary = await runBenchmark15();
 
     expect(EVIDENCE_LOOP_STAGES.map((s) => s.step)).toEqual([1, 2, 3, 4]);

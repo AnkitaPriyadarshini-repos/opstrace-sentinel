@@ -106,7 +106,9 @@ Curated by the author during development to test negation traps, zero-count logs
 | **Wrong Confident Answers (15-case set)** | **0** |
 | **Unverified Citations Stripped** | **0** (`32` verified) |
 
-*Scope note:* Author-written 15-case local regression set — verifies the deterministic local engine path, not a live LLM or production outage distribution. 0/15 failures only bounds risk within this set.
+*Scope note:* Author-written 15-case local regression set — verifies the deterministic local engine path, not a live LLM or production outage distribution. 0/15 failures only bounds risk within this set. With 0 failures in 15 cases, the approximate 95% upper bound on the true failure rate is ~20% (Rule of Three: 3/15). Live AWS model path is not benchmarked by this suite.
+
+*Held-out check (`src/lib/__tests__/heldOutEval.test.ts` — 8 fresh cases, untuned):* **1/8** grounded diagnosis (`ho-07-iam-s3-access-denied`), **7/8** fail-closed refusals (including uncodified TLS expiry and Redis OOM errors), **0** wrong confident answers, and **25/25** verified citations (`0` stripped).
 
 | Benchmark Case | Group | Expected | Actual | Confidence | Control |
 | --- | --- | --- | --- | --- | --- |
@@ -173,7 +175,7 @@ npm run build       # Production Next.js App Router SSR build
 
 ## Public Demo vs. AWS Amplify (`ap-southeast-2`)
 
-The live demo at **[https://opstrace-sentinel.amplify.app](https://opstrace-sentinel.amplify.app)** runs at **$0/month** in `SIMULATED` local mode (`LocalMockBackendAdapter`) with zero login required. Both **AWS Amplify Gen 2** ([`amplify/`](amplify/backend.ts)) and **AWS Amplify Gen 3** ([`amplify-gen3/schema.sql`](amplify-gen3/schema.sql) + [`src/lib/amplify/gen3Adapter.ts`](src/lib/amplify/gen3Adapter.ts)) persistence layers are built and ready to enable via environment variables (`NEXT_PUBLIC_BACKEND_PROVIDER=amplify-gen3` or `AMPLIFY_OUTPUTS_JSON`):
+The live demo at **[https://opstrace-sentinel.amplify.app](https://opstrace-sentinel.amplify.app)** runs at **$0/month** in `SIMULATED` local mode (`LocalMockBackendAdapter`) with zero login required (*Live AWS mode bills per Amplify Hosting, Cognito, managed PostgreSQL/DynamoDB, S3, and any enabled Bedrock usage*). Both **AWS Amplify Gen 2** ([`amplify/`](amplify/backend.ts)) and **AWS Amplify Gen 3** ([`amplify-gen3/schema.sql`](amplify-gen3/schema.sql) + [`src/lib/amplify/gen3Adapter.ts`](src/lib/amplify/gen3Adapter.ts)) persistence layers are built and ready to enable via environment variables (`NEXT_PUBLIC_BACKEND_PROVIDER=amplify-gen3` or `AMPLIFY_OUTPUTS_JSON`):
 
 | Capability | Public Local / Hosted Demo (`NEXT_PUBLIC_ALLOW_DEMO_MODE=true`) | Wired AWS Amplify Mode (Gen 2 `AMPLIFY_OUTPUTS_JSON` or Gen 3 Env Vars) |
 | --- | --- | --- |

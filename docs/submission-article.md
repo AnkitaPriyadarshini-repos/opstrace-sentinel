@@ -52,11 +52,11 @@ Curated by the author during development to test negation traps, zero-count logs
 | **Wrong Confident Answers (15-case set)** | **0** |
 | **Verified Citations** | **32 / 32** (`0` stripped) |
 
-*Honesty note:* Author-written 15-case local regression set — verifies the deterministic local engine path, not a live LLM or production outage distribution. 0/15 failures only bounds risk within this set. Every citation is checked for excerpt provenance (`line_id` + `snippetHash` in `validator.ts`), while `Run Baseline Check` keeps humans as the approval boundary rather than claiming causal perfection. Full automated checks: **60/60 Vitest tests** and **4/4 golden evals** passing (`npm run eval`).
+*Honesty note:* Author-written 15-case local regression set — verifies the deterministic local engine path, not a live LLM or production outage distribution. 0/15 failures only bounds risk within this set. With 0 failures in 15 cases, the approximate 95% upper bound on the true failure rate is ~20% (Rule of Three: 3/15). Live AWS model path is not benchmarked by this suite. On an additional 8-case untuned held-out set (`src/lib/__tests__/heldOutEval.test.ts`), the local engine produced **1/8** grounded diagnosis (`ho-07-iam-s3-access-denied`), **7/8** fail-closed refusals, **0** wrong confident answers, and **25/25** verified citations (`0` stripped). Every citation is checked for excerpt provenance (`line_id` + `snippetHash` in `validator.ts`), while `Run Baseline Check` keeps humans as the approval boundary rather than claiming causal perfection. Full automated checks: **61/61 Vitest tests** and **4/4 golden evals** passing (`npm run eval`).
 
 ---
 
-## What It Costs to Run & Real vs. Simulated Scope
+## What It Costs to Run & Real vs. Simulated Scope ($0/mo Local Demo · Live AWS mode bills per Amplify/managed DB usage)
 
 | Layer | Current Live Demo (`https://opstrace-sentinel.amplify.app`) | Monthly Cost |
 | --- | --- | --- |

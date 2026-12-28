@@ -777,11 +777,11 @@ export function IncidentChat({
                 <span>15-Case Local Set: 0 Wrong Confident Answers</span>
               </span>
               <span className="text-[#52525b]">·</span>
-              <span>60/60 Automated Tests</span>
+              <span>61/61 Automated Tests</span>
               <span className="text-[#52525b]">·</span>
               <span>Read-Only Diagnostics</span>
               <span className="text-[#52525b]">·</span>
-              <span>$0/mo Local Demo →</span>
+              <span>$0/mo Local Demo · Live AWS mode bills per Amplify/managed DB usage →</span>
             </Link>
 
             {/* Centered Gemini-Style Auto-Expanding Composer */}
