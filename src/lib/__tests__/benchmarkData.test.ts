@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import {
+  BENCHMARK_COMPARISON_BARS,
+  BENCHMARK_LOG_ENTRIES,
+  BENCHMARK_METRICS,
+  EVIDENCE_LOOP_STAGES,
+} from '@/data/benchmarkScorecard';
+import { BENCHMARK_15_CASES, runBenchmark15 } from '../../../scripts/benchmark-15';
+
+describe('benchmarkScorecard data integrity', () => {
+  it('matches live runBenchmark15() aggregate metrics with zero fabricated numbers', async () => {
+    const summary = await runBenchmark15();
+
+    expect(BENCHMARK_METRICS.totalLogs).toBe(summary.total);
+    expect(BENCHMARK_METRICS.diagnosedCount).toBe(summary.correctDiagnoses);
+    expect(BENCHMARK_METRICS.expectedDiagnoses).toBe(summary.expectedDiagnoses);
+    expect(BENCHMARK_METRICS.refusedCount).toBe(summary.correctRefusals);
+    expect(BENCHMARK_METRICS.expectedRefusals).toBe(summary.expectedRefusals);
+    expect(BENCHMARK_METRICS.wrongConfidentAnswers).toBe(summary.wrongConfidentAnswers);
+    expect(BENCHMARK_METRICS.verifiedCitations).toBe(summary.totalVerifiedCitations);
+    expect(BENCHMARK_METRICS.strippedCitations).toBe(summary.totalStrippedCitations);
+    expect(BENCHMARK_METRICS.totalAttemptedCitations).toBe(
+      summary.totalVerifiedCitations + summary.totalStrippedCitations
+    );
+  });
+
+  it('keeps all 15 BENCHMARK_LOG_ENTRIES synced with BENCHMARK_15_CASES and live verdicts', async () => {
+    const summary = await runBenchmark15();
+    expect(BENCHMARK_LOG_ENTRIES).toHaveLength(BENCHMARK_15_CASES.length);
+    expect(BENCHMARK_LOG_ENTRIES).toHaveLength(15);
+
+    const outcomeById = new Map(summary.outcomes.map((o) => [o.id, o]));
+    const caseById = new Map(BENCHMARK_15_CASES.map((c) => [c.id, c]));
+
+    for (const entry of BENCHMARK_LOG_ENTRIES) {
+      const benchCase = caseById.get(entry.id);
+      const outcome = outcomeById.get(entry.id);
+
+      expect(benchCase).toBeDefined();
+      expect(outcome).toBeDefined();
+
+      expect(entry.group).toBe(benchCase?.group);
+      expect(entry.fileName).toBe(benchCase?.fileName);
+      expect(entry.expectedVerdict).toBe(outcome?.expectedVerdict);
+      expect(entry.actualVerdict).toBe(outcome?.actualVerdict);
+      expect(entry.confidencePct).toBe(outcome?.confidencePct);
+      expect(entry.verifiedCitations).toBe(outcome?.verifiedCitations);
+      expect(entry.strippedCitations).toBe(outcome?.strippedCitations);
+      expect(entry.controlVerdict).toBe(outcome?.controlVerdict);
+      expect(entry.snippet.trim().length).toBeGreaterThan(0);
+    }
+  });
+
+  it('defines the 4-stage Evidence Loop and illustrative comparison bars cleanly', () => {
+    expect(EVIDENCE_LOOP_STAGES.map((s) => s.step)).toEqual([1, 2, 3, 4]);
+    expect(EVIDENCE_LOOP_STAGES.filter((s) => s.highlight).map((s) => s.step)).toEqual([2, 3]);
+    expect(BENCHMARK_COMPARISON_BARS).toHaveLength(4);
+    for (const row of BENCHMARK_COMPARISON_BARS) {
+      expect(row.opstraceValue).toBeGreaterThanOrEqual(0);
+      expect(row.opstraceValue).toBeLessThanOrEqual(100);
+      expect(row.baselineValue).toBeGreaterThanOrEqual(0);
+      expect(row.baselineValue).toBeLessThanOrEqual(100);
+    }
+  });
+});

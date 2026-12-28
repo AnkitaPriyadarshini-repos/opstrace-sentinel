@@ -1,10 +1,12 @@
 'use client';
 
+import Link from 'next/link';
 import { FormEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   ArrowLeft,
   ArrowUp,
+  BarChart3,
   BookOpen,
   Check,
   ChevronDown,
@@ -757,13 +759,30 @@ export function IncidentChat({
         className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden bg-black"
       >
         {isWelcomeIdle ? (
-          <div className="mx-auto flex min-h-full w-full max-w-2xl flex-col items-center justify-center px-5 py-6">
+          <div className="mx-auto flex min-h-full w-full max-w-2xl flex-col items-center justify-center px-5 py-4">
             <h1 className="text-center font-sans text-2xl sm:text-[26px] font-medium tracking-[-0.02em] text-[#f4f4f5]">
               What incident are we investigating?
             </h1>
             <p className="mt-2 max-w-md text-center font-sans text-sm leading-relaxed text-[#a1a1aa]">
               Paste raw logs, attach artifacts, or test a scenario with line-verified evidence.
             </p>
+
+            {/* Trust Pill Strip linking directly to /benchmark */}
+            <Link
+              href="/benchmark"
+              className="mt-3 inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-full border border-white/[0.08] bg-[#111113] px-3 py-1 font-sans text-[11px] text-[#a1a1aa] transition-colors hover:border-white/[0.2] hover:text-[#f4f4f5]"
+            >
+              <span className="inline-flex items-center gap-1.5 font-medium text-emerald-400">
+                <BarChart3 className="h-3 w-3" />
+                <span>15-Log Benchmark: 0 Hallucinations</span>
+              </span>
+              <span className="text-[#52525b]">·</span>
+              <span>60/60 Automated Tests</span>
+              <span className="text-[#52525b]">·</span>
+              <span>Read-Only Diagnostics</span>
+              <span className="text-[#52525b]">·</span>
+              <span>$0/mo Local Demo →</span>
+            </Link>
 
             {/* Centered Gemini-Style Auto-Expanding Composer */}
             <form
@@ -779,7 +798,7 @@ export function IncidentChat({
                 void handleComposerFileUpload(e.dataTransfer.files);
               }}
               className={cn(
-                'mt-7 flex w-full min-w-0 flex-col gap-2 rounded-2xl border bg-[#111113] px-3.5 py-3 transition-colors duration-150',
+                'mt-4 flex w-full min-w-0 flex-col gap-2 rounded-2xl border bg-[#111113] px-3.5 py-3 transition-colors duration-150',
                 isDraggingOverComposer
                   ? 'border-white/[0.3] bg-[#16161a]'
                   : 'border-white/[0.08] focus-within:border-white/[0.18]'
@@ -861,7 +880,7 @@ export function IncidentChat({
             </form>
 
             {/* Two Core Action Chips (Auth 504 Refusal first, Checkout 502 second) */}
-            <div className="mt-5 grid w-full grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div className="mt-4 grid w-full grid-cols-1 gap-2.5 sm:grid-cols-2">
               <button
                 type="button"
                 disabled={isAnalyzing}

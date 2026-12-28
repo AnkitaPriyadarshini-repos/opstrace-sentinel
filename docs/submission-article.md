@@ -43,7 +43,7 @@ When logs, runbooks, and telemetry corroborate each other—as in **`Checkout 50
 
 ## 15-Log Benchmark Scorecard
 
-I evaluated OpsTrace across a balanced **15-log benchmark** (`scripts/benchmark-15.ts`) covering **5 diagnosable failure logs**, **5 ambiguous/symptom-only logs** (bare Envoy `502 UC`, bare Lambda 30s timeout, bare Postgres deadlock, bare Nginx close, Node `ECONNRESET`), and **5 healthy/negated logs** (`no OOMKilled`, `cl_waiting=0`, fast `REPORT 145ms`, `502=0`, `0 AccessDeniedException`), run end-to-end through `analyzeIncident` → `enforceGroundedOutput` → `buildDependencyChain` → `runControlVerification`:
+I evaluated OpsTrace across a balanced **15-log benchmark** (`scripts/benchmark-15.ts`, also interactive in the app at [/benchmark](https://opstrace-sentinel.amplify.app/benchmark)) covering **5 diagnosable failure logs**, **5 ambiguous/symptom-only logs** (bare Envoy `502 UC`, bare Lambda 30s timeout, bare Postgres deadlock, bare Nginx close, Node `ECONNRESET`), and **5 healthy/negated logs** (`no OOMKilled`, `cl_waiting=0`, fast `REPORT 145ms`, `502=0`, `0 AccessDeniedException`), run end-to-end through `analyzeIncident` → `enforceGroundedOutput` → `buildDependencyChain` → `runControlVerification`:
 
 | Benchmark Metric | Observed Result |
 | --- | --- |
@@ -52,7 +52,7 @@ I evaluated OpsTrace across a balanced **15-log benchmark** (`scripts/benchmark-
 | **Wrong Confident Answers** (`grounded` when evidence missing/healthy) | **0** |
 | **Verified Citations** | **32 / 32** (`0` stripped) |
 
-*Honesty note:* These 15 cases are pattern-modeled synthetic benchmark logs inspired by common public failure modes (Kubernetes, Postgres, Envoy, AWS Lambda, DynamoDB, IAM, Node.js)—not third-party production captures. Every citation is checked for excerpt provenance (`line_id` + `snippetHash` in `validator.ts`), while `Run Baseline Check` keeps humans as the approval boundary rather than claiming causal perfection. Full unit suite: **54/54 Vitest tests** and **3/3 golden evals** passing (`npm run eval`).
+*Honesty note:* These 15 cases are pattern-modeled synthetic benchmark logs inspired by common public failure modes (Kubernetes, Postgres, Envoy, AWS Lambda, DynamoDB, IAM, Node.js)—not third-party production captures. Every citation is checked for excerpt provenance (`line_id` + `snippetHash` in `validator.ts`), while `Run Baseline Check` keeps humans as the approval boundary rather than claiming causal perfection. Full automated checks: **60/60 Vitest tests** and **4/4 golden evals** passing (`npm run eval`).
 
 ---
 

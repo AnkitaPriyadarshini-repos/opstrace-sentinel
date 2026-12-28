@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AuthGateModal } from '@/components/auth/AuthGateModal';
 import { IncidentChat } from '@/components/incident/IncidentChat';
 import { ReasoningTrace } from '@/components/incident/ReasoningTrace';
@@ -90,6 +90,7 @@ function OpsTraceDashboardInner() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
   const [selectedScenarioId, setSelectedScenarioId] = useState<DemoScenarioId>('checkout-502');
+  const pendingScenarioRef = useRef<DemoScenarioId | null>(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isTraceOpen, setIsTraceOpen] = useState(false);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([DEMO_WORKSPACE]);
@@ -265,9 +266,24 @@ function OpsTraceDashboardInner() {
       }
 
       if (!cancelled) {
+        const params =
+          typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+        const rawScenario = params?.get('scenario');
+        const scenarioParam: DemoScenarioId | null =
+          rawScenario === 'auth-timeout-ambiguous' || rawScenario === 'checkout-502'
+            ? rawScenario
+            : null;
+        const initialWorkspaceId =
+          scenarioParam === 'auth-timeout-ambiguous' ? AUTH_WORKSPACE_ID : DEMO_WORKSPACE_ID;
+
+        if (scenarioParam) {
+          setSelectedScenarioId(scenarioParam);
+          pendingScenarioRef.current = scenarioParam;
+        }
+
         setIsSidebarOpen(typeof window !== 'undefined' && window.innerWidth >= 1280);
         setMode(detectedMode);
-        await hydrateWorkspaceData(detectedMode, DEMO_WORKSPACE_ID, true);
+        await hydrateWorkspaceData(detectedMode, initialWorkspaceId, true);
         if (!cancelled) setIsBootstrapping(false);
       }
     }
@@ -276,6 +292,14 @@ function OpsTraceDashboardInner() {
       cancelled = true;
     };
   }, [hydrateWorkspaceData]);
+
+  useEffect(() => {
+    if (isBootstrapping || !pendingScenarioRef.current || isAnalyzing) return;
+    const target = pendingScenarioRef.current;
+    pendingScenarioRef.current = null;
+    void handleRunDemoIncident(target);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isBootstrapping]);
 
   async function handleToggleMode(nextMode: ExecutionMode) {
     if (nextMode === mode) return;

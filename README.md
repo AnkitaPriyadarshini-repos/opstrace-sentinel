@@ -10,6 +10,8 @@
 >
 > **Live Demo (`ap-southeast-2`):** https://opstrace-sentinel.amplify.app *(zero login required in demo mode)*
 
+> **For Hackathon Judges:** Explore the [Live App](https://opstrace-sentinel.amplify.app) · [Interactive Benchmark Scorecard (`/benchmark`)](https://opstrace-sentinel.amplify.app/benchmark) (`5/5` diagnoses, `10/10` refusals, `0` hallucinations, `32/32` verified citations) · Dual [Amplify Gen 2 (`amplify/`)](amplify/backend.ts) & [Amplify Gen 3 (`amplify-gen3/schema.sql`)](amplify-gen3/schema.sql) architecture · AWS Agent Toolkit verification screenshot placeholder: `[SCREENSHOT_AGENT_TOOLKIT_PROOF]` (`docs/amplify-gen3-setup.md`).
+
 Every citation is checked against exact 1-based line ranges and `snippetHash` digests (`src/lib/engine/validator.ts` + `src/lib/incident/guardrail.ts`)—confirming excerpt provenance while relying on forensic rules and human review for causal correctness. If telemetry is missing or citations fail verification, OpsTrace halts at `insufficient_evidence` and blocks promotion rather than guessing a fix.
 
 - **Also included:** 5-stage collapsible Reasoning Trace (`Parse → Retrieve → Hypothesize → Verify → Mitigate`), one-click COE Markdown preview/export, SSRF-guarded Slack/Discord/Telegram dispatch (`POST /api/dispatch`), and 3 custom log sample chips.

@@ -1,6 +1,7 @@
 'use client';
 
-import { Lock, LogOut, PanelLeft } from 'lucide-react';
+import Link from 'next/link';
+import { BarChart3, Lock, LogOut, PanelLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { AuthUser, ExecutionMode, RuntimeHealth, Workspace } from '@/types/opstrace';
 
@@ -54,6 +55,15 @@ export function TopBar({
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+        <Link
+          href="/benchmark"
+          title="View 15-log evaluation & reliability scorecard"
+          className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-white/[0.06] bg-[#111113] px-2 py-0.5 font-sans text-[11px] font-medium text-[#d4d4d8] transition-colors hover:border-white/[0.16] hover:text-white"
+        >
+          <BarChart3 className="h-3 w-3 text-emerald-400" />
+          <span>Benchmark</span>
+        </Link>
+
         <div
           className="flex shrink-0 items-center rounded-md bg-[#111113] border border-white/[0.06] p-0.5"
           title={
