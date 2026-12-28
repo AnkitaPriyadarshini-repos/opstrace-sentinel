@@ -139,12 +139,12 @@ describe('OpenSRE Dependency Chain & SniffDog Control Verification', () => {
     expect(chain.some((n) => n.name === 'pgbouncer' || n.name === 'redis')).toBe(false);
   });
 
-  it('passes Checkout 502 baseline control verification as Safe to Promote', async () => {
+  it('passes Checkout 502 baseline control verification as Baseline Met (Verify Manually)', async () => {
     const byId = runControlVerification('checkout-502');
     const bySession = runControlVerification(await makeSessionFromScenario('checkout-502'));
 
     for (const outcome of [byId, bySession]) {
-      expect(outcome.verdict).toBe('PASS — Safe to Promote');
+      expect(outcome.verdict).toBe('PASS — Baseline Met (Verify Manually)');
       expect(outcome.checks).toEqual([
         { metric: 'cl_waiting', current: '148', postFixControl: '0', target: '0', status: 'pass' },
         {
@@ -197,7 +197,7 @@ describe('OpenSRE Dependency Chain & SniffDog Control Verification', () => {
       '**Dependency Path**: `envoy-ingress` (degraded) -> `checkout-api v2.18.4` (degraded)'
     );
     expect(md).toContain('## 1b. Baseline Control Verification (Verify-Before-Promote)');
-    expect(md).toContain('`PASS — Safe to Promote`');
+    expect(md).toContain('`PASS — Baseline Met (Verify Manually)`');
     expect(md).toContain('| `cl_waiting` | 148 | 0 | 0 | `PASS` |');
   });
 

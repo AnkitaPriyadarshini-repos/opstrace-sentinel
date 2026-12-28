@@ -37,7 +37,7 @@ Right below the card sits **`Paste output to re-check`**:
 
 ![Auth 504 trace upgraded to Grounded with New Evidence citing the newly pasted CoreDNS timeout artifact](PASTE_SCREENSHOT_3_URL)
 
-When logs, runbooks, and telemetry corroborate each other—as in **`Checkout 502`**—OpsTrace reports **`Likely cause (pattern match) — verify manually`** (`98%` confidence) and explicitly tags fixed demo recovery metrics (`0`, `< 0.2%`, `~42ms`, `PASS — Safe to Promote`) as **`Simulated demo data`**. Clicking **`Audit Proof: Inject Bad Citation`** inside **Reasoning Trace** injects a synthetic line `999` live so judges can watch `validator.ts` strip it fail-closed.
+When logs, runbooks, and telemetry corroborate each other—as in **`Checkout 502`**—OpsTrace reports **`Likely cause (pattern match) — verify manually`** and explicitly tags fixed demo recovery metrics (`0`, `< 0.2%`, `~42ms`) as **`Simulated demo data`**. Clicking **`Audit Proof: Inject Bad Citation`** inside **Reasoning Trace** injects a synthetic line `999` live so judges can watch `validator.ts` strip it fail-closed.
 
 ---
 
@@ -56,15 +56,15 @@ Curated by the author during development to test negation traps, zero-count logs
 
 ---
 
-## What It Costs to Run & Real vs. Simulated Scope ($0/mo Local Demo · AWS billed per usage in live AWS mode)
+## What It Costs to Run & Real vs. Simulated Scope (Amplify Gen 3 Basic Tier Free · Bedrock Billed Separately)
 
-| Layer | Current Live Demo (`https://opstrace-sentinel.amplify.app`) | Monthly Cost |
+| Layer | Current Live Demo (`https://opstrace-sentinel.amplify.app`) | Cost |
 | --- | --- | --- |
-| **Hosting** | AWS Amplify Hosting (`ap-southeast-2`, Next.js 16 SSR via `amplify.yml`) | **$0/mo** (Amplify Basic plan / Free Tier) |
-| **Inference & Guardrails** | Deterministic local forensics, `hasPositiveFailureEvidence`, and fail-closed `validator.ts` (`SIMULATED` CloudWatch fallback) | **~$0/mo** (zero external LLM API bill) |
-| **Auth, Data & Storage** | Browser `LocalMockBackendAdapter` (`NEXT_PUBLIC_ALLOW_DEMO_MODE=true`); Gen 2 Cognito/DynamoDB/S3 backend defined in `amplify/` (`amplifyConfigured: false` until `AMPLIFY_OUTPUTS_JSON` is set) | **$0/mo** at demo scale |
+| **Hosting** | AWS Amplify Gen 3 (`ap-southeast-2`, Next.js 16 SSR) | **Free** (Amplify Gen 3 Basic tier is free) |
+| **Inference & Guardrails** | Deterministic local forensics, `hasPositiveFailureEvidence`, and fail-closed `validator.ts` (`SIMULATED` CloudWatch fallback) | **$0** in local mode (**Amazon Bedrock usage is billed separately** when enabled) |
+| **Auth, Data & Storage** | Browser `LocalMockBackendAdapter` (`NEXT_PUBLIC_ALLOW_DEMO_MODE=true`); AWS Amplify Gen 3 managed PostgreSQL RLS + Better Auth + PostgREST schema (`amplify-gen3/schema.sql`, `gen3Adapter.ts`) | **Free** on Amplify Gen 3 Basic tier |
 
-If an optional **Amazon Bedrock** LLM proposer is enabled on a public no-login endpoint in future versions, requests will be rate-limited and token-capped per session so cost stays bounded while every LLM draft remains gated by `enforceGroundedOutput`.
+When **Amazon Bedrock** is enabled behind `enforceGroundedOutput`, requests are rate-limited per IP/session, token-capped, and secret-redacted so costs stay bounded, while Amazon Bedrock token usage is billed separately to the AWS account. Every LLM draft remains gated by the same fail-closed citation validator and `"verify manually"` causality warning.
 
 *Known Limits:* The local engine cannot tell whether a slow query or wait event actually caused pool exhaustion. Unrelated database activity in the same log (such as an idle `ClientRead` connection, a successful nightly report query, or a `seq_scan` on a small table) can still produce a 'likely cause' result, so verify before acting. Note: the API field still returns `verdict: "grounded"` for compatibility, so downstream automation should not treat that field as confirmed without human review.
 

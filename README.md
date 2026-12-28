@@ -8,7 +8,7 @@
 
 > **Most AI SRE tools guess during an outage. OpsTrace Sentinel refuses to guess when evidence is missing, validates every cited line against an exact `line_id` + `snippetHash`, and derives read-only diagnostic commands so engineers verify root cause before mutating production.**
 >
-> **Live Demo (`ap-southeast-2`):** https://opstrace-sentinel.amplify.app · **[Interactive Scorecard (`/benchmark`)](https://opstrace-sentinel.amplify.app/benchmark)** · **[Full Benchmark Breakdown (`docs/benchmark.md`)](docs/benchmark.md)** *(zero login required in local demo mode; live AWS mode bills per Amplify/managed DB usage)*
+> **Live Demo (`ap-southeast-2`):** https://opstrace-sentinel.amplify.app · **[Interactive Scorecard (`/benchmark`)](https://opstrace-sentinel.amplify.app/benchmark)** · **[Full Benchmark Breakdown (`docs/benchmark.md`)](docs/benchmark.md)** *(zero login required in local demo mode; AWS Amplify Gen 3 Basic tier is free, while Amazon Bedrock usage is billed separately)*
 
 Every citation is checked against exact 1-based line ranges and `snippetHash` digests (`src/lib/engine/validator.ts` + `src/lib/incident/guardrail.ts`)—confirming excerpt provenance while relying on forensic rules and human review for causal correctness. If telemetry is missing or citations fail verification, OpsTrace halts at `insufficient_evidence` and blocks promotion rather than guessing a fix.
 
@@ -55,7 +55,7 @@ When logs, runbooks, and telemetry corroborate each other, OpsTrace surfaces the
 > Analyze the 502 Bad Gateway spike and p99 latency surge in checkout-api over the last 15 minutes.
   workspace: checkout-core-prod (4 artifacts · 73 indexed lines · SIMULATED mode)
 
-  ● SEV-1 · Likely cause (pattern match) — verify manually                 98% confidence
+  ● SEV-1 · Likely cause (pattern match) — verify manually
   ───────────────────────────────────────────────────────────────────────────────────
   Dependency Path:
     envoy-ingress (degraded) -> checkout-api v2.18.4 (degraded)
@@ -72,7 +72,7 @@ When logs, runbooks, and telemetry corroborate each other, OpsTrace surfaces the
     5xx rate     | 18.4%    | 0.14%            | < 0.2%  | PASS
     p99 latency  | 15004ms  | 44ms             | ~42ms   | PASS
 
-  ✓ Verdict: PASS — Safe to Promote (Simulated demo data)
+  ✓ Verdict: PASS — Baseline thresholds met (Simulated demo data — verify manually)
 ```
 
 ---
@@ -105,7 +105,7 @@ We tested 5 hand-written synthetic logs (`scripts/synthetic-logs-eval.ts`) direc
 
 - **Strict grounded verdict & LLM gate:** Unmatched logs (such as the synthetic Nginx and Node fixtures) and unsupported LLM responses now force `insufficient_evidence`, list missing artifacts, and emit zero production-changing mitigation commands.
 - **Symptom-observed vs. root-cause-supported separation:** Bare Lambda `Task timed out` + `REPORT` metrics (without handler errors or VPC Flow Logs) and truncated Postgres deadlock/client-slot errors (without blocking SQL or pool telemetry) now halt as `insufficient_evidence`, and unrelated logs mentioning `order_audit_events` no longer trigger the checkout diagnosis.
-- **Simulated baseline labeling:** Fixed checkout baseline targets (`0`, `< 0.2%`, `~42ms`), sparkline telemetry, and `PASS — Safe to Promote` are explicitly labeled as `Simulated demo data` in both the UI and exported COE Markdown.
+- **Simulated baseline labeling:** Fixed checkout baseline targets (`0`, `< 0.2%`, `~42ms`), sparkline telemetry, and baseline verification results are explicitly labeled as `Simulated demo data` in both the UI and exported COE Markdown.
 - **Telemetry-computed hypothesis evaluation:** Removed the `"JWKSFetchTimeout"` / `"auth-gateway"` shortcut so DB and Redis refutations are calculated strictly from parsed uploaded telemetry (or marked untested when absent).
 - **Synthetic test labeling & limits:** Renamed the 5 fixtures to hand-written synthetic logs and documented remaining parser and causal-verification limits below.
 
@@ -137,22 +137,22 @@ Open [http://localhost:3000](http://localhost:3000) and click **`Auth 504 Refusa
 npm run typecheck   # Strict TypeScript check (noImplicitAny, strictNullChecks)
 npm run lint        # ESLint verification
 npm test            # 71 Vitest tests across 12 suites (unit, negation, regression, security/JWT, benchmarks)
-npm run eval        # 4-scenario Golden Eval Harness (100% precision & refusal recall)
+npm run eval        # 4-scenario Golden Eval Harness (citation verification & refusal check)
 npm run build       # Production Next.js App Router SSR build
 ```
 
 ---
 
-## Public Demo vs. AWS Amplify (`ap-southeast-2`)
+## Public Demo vs. AWS Amplify Gen 3 (`ap-southeast-2`)
 
-The live demo at **[https://opstrace-sentinel.amplify.app](https://opstrace-sentinel.amplify.app)** runs at **$0/month** in `SIMULATED` local mode (`LocalMockBackendAdapter`) with zero login required (*Live AWS mode bills per Amplify Hosting, Cognito, managed PostgreSQL/DynamoDB, S3, and any enabled Bedrock usage*). Both **AWS Amplify Gen 2** ([`amplify/`](amplify/backend.ts)) and **AWS Amplify Gen 3** ([`amplify-gen3/schema.sql`](amplify-gen3/schema.sql) + [`src/lib/amplify/gen3Adapter.ts`](src/lib/amplify/gen3Adapter.ts)) persistence layers are built and ready to enable via environment variables (`NEXT_PUBLIC_BACKEND_PROVIDER=amplify-gen3` or `AMPLIFY_OUTPUTS_JSON`):
+The live demo at **[https://opstrace-sentinel.amplify.app](https://opstrace-sentinel.amplify.app)** runs in `SIMULATED` local mode (`LocalMockBackendAdapter`) on **AWS Amplify Gen 3** with zero login required (*AWS Amplify Gen 3 Basic tier is free, while Amazon Bedrock usage is billed separately*). The **AWS Amplify Gen 3** persistence layer ([`amplify-gen3/schema.sql`](amplify-gen3/schema.sql) + [`src/lib/amplify/gen3Adapter.ts`](src/lib/amplify/gen3Adapter.ts)) is ready to enable via environment variables (`NEXT_PUBLIC_BACKEND_PROVIDER=amplify-gen3`):
 
-| Capability | Public Local / Hosted Demo (`NEXT_PUBLIC_ALLOW_DEMO_MODE=true`) | Wired AWS Amplify Mode (Gen 2 `AMPLIFY_OUTPUTS_JSON` or Gen 3 Env Vars) |
+| Capability | Public Local / Hosted Demo (`NEXT_PUBLIC_ALLOW_DEMO_MODE=true`) | Wired AWS Amplify Gen 3 Mode (`NEXT_PUBLIC_BACKEND_PROVIDER=amplify-gen3`) |
 | --- | --- | --- |
-| **Log Ingestion & Synthesis** | **Real** deterministic parser, `hasPositiveFailureEvidence` negation filter, `SIMULATED` CloudWatch adapter, and K8s/Lambda/Envoy forensics | **LIVE** CloudWatch `FilterLogEvents` (SigV4) when `CLOUDWATCH_LOG_GROUP` is set; optional `BEDROCK_MODEL_ID` / `OPENAI_API_KEY` |
-| **Citation Gate & Confidence** | **Real** fail-closed validation (`documentId`, 1-based line range, `line_id`, `snippetHash`) & mathematical confidence scoring | Identical guardrail wraps live LLM responses |
-| **Auth, Database & Storage** | **Simulated** via `LocalMockBackendAdapter` (`localStorage` + zero login for judges) | **Real** via **Gen 2** (Cognito + AppSync/DynamoDB `allow.owner()` + S3) or **Gen 3** (Better Auth + managed PostgreSQL RLS + PostgREST Data API); `/api/dispatch` enforces auth |
-| **COE Export & Webhook** | **Real** Markdown COE preview/export + SSRF-guarded HTTPS webhook dispatch | Enforces valid user JWT before dispatching external webhooks |
+| **Log Ingestion & Synthesis** | **Real** deterministic parser, `hasPositiveFailureEvidence` negation filter, `SIMULATED` CloudWatch adapter, and K8s/Lambda/Envoy forensics | **LIVE** CloudWatch `FilterLogEvents` (SigV4) when `CLOUDWATCH_LOG_GROUP` is set; optional **Amazon Bedrock** (`BEDROCK_MODEL_ID` / `AI_MODEL_ID`) |
+| **Citation Gate & Confidence** | **Real** fail-closed validation (`documentId`, 1-based line range, `line_id`, `snippetHash`) & mathematical confidence scoring | Identical guardrail wraps live Amazon Bedrock responses |
+| **Auth, Database & Storage** | **Simulated** via `LocalMockBackendAdapter` (`localStorage` + zero login for judges) | **Real** via **AWS Amplify Gen 3** (Better Auth + managed PostgreSQL RLS + PostgREST Data API); `/api/dispatch` enforces auth |
+| **COE Export & Webhook** | **Real** Markdown COE preview/export + SSRF-guarded HTTPS webhook dispatch | Enforces valid user session before dispatching external webhooks |
 
 - **Setup & Feedback Kits:** See [`docs/amplify-gen3-setup.md`](docs/amplify-gen3-setup.md) for Gen 3 PostgreSQL + `/api/health` verification, and [`docs/feedback-template.md`](docs/feedback-template.md) for the external SRE review kit.
 
@@ -166,27 +166,36 @@ flowchart LR
     UI --> API["/api/analyze + /api/ingest (Fail-Closed Citation Gate)"]
     UI --> DISPATCH["/api/dispatch (Auth Guard + SSRF-Safe Webhook)"]
     UI --> SVC["OpsTraceBackendService Adapter"]
-    SVC --> LOCAL["Local Engine ($0/mo Zero-Config Demo)"]
-    SVC --> GEN2["Amplify Gen 2 (Cognito + DynamoDB + S3)"]
-    SVC --> GEN3["Amplify Gen 3 (PostgreSQL RLS + Better Auth + PostgREST)"]
+    SVC --> LOCAL["Local Engine ($0 Zero-Config Demo)"]
+    SVC --> GEN3["AWS Amplify Gen 3 (PostgreSQL RLS + Better Auth + PostgREST)"]
+    API --> BEDROCK["Amazon Bedrock (Gated by Citation & Refusal Rules)"]
 ```
 
-Deployed via `amplify.yml` in **AWS Amplify Hosting (`ap-southeast-2`)**:
-1. Connect `AnkitaPriyadarshini-repos/opstrace-sentinel` (`main`) in [AWS Amplify Console](https://console.aws.amazon.com/amplify/home).
-2. Keep the auto-detected `amplify.yml` SSR build settings (`npm ci` + `npm run build`, `.next/**/*`).
+Deployed via **AWS Amplify Gen 3 (`ap-southeast-2`)**:
+1. Connect `AnkitaPriyadarshini-repos/opstrace-sentinel` (`main`) in [AWS Amplify Gen 3 Console](https://ap-southeast-2.console.aws.amazon.com/amplifygen3/apps/opstrace-sentinel/overview?region=ap-southeast-2).
+2. Keep the SSR build settings (`npm ci` + `npm run build`, `.next/**/*`).
 3. Deploy to serve the Next.js App Router app at `https://opstrace-sentinel.amplify.app`.
+
+---
+
+## Skill Proof
+
+Built and verified using the official **AWS Agent Toolkit / AWS Amplify Gen 3 skill** (`aws-amplify` v3):
+
+- **Amplify Skill Integration Proof:** [`docs/aws-agent-toolkit-amplify-skill.png`](docs/aws-agent-toolkit-amplify-skill.png)
+- **AWS Amplify Gen 3 Production Console (`ap-southeast-2`):** [`docs/amplify-gen3-console.png`](docs/amplify-gen3-console.png)
 
 ---
 
 ## Estimated Cost to Run
 
-At hackathon and low-traffic demo scale, **OpsTrace Sentinel** runs at **$0/month** on AWS Free Tier + Local Deterministic Mode:
+**AWS Amplify Gen 3 Basic tier is free** for hosting and SSR deployments at demo scale, while **Amazon Bedrock usage is billed separately** per token when enabled:
 
 | Component | Baseline Cost (Demo Scale) | Notes |
 | --- | --- | --- |
+| **AWS Amplify Gen 3 Hosting & Basic Tier** | **$0** (Basic tier is free) | Covers SSR builds, hosting, and preview/production environments within Basic limits |
 | **Reasoning Engine (Local Mode)** | **$0** | Runs deterministically on Next.js routes; zero LLM API calls required |
-| **Optional LLM (`BEDROCK_MODEL_ID` / `OPENAI_API_KEY`)** | Pay-per-token (only if set) | Disabled by default; falls back to Local Engine if omitted |
-| **AWS Amplify Hosting + Cognito + DynamoDB + S3** | **$0** within AWS Free Tier | Covered by AWS Free Tier build/bandwidth, Cognito MAUs, DynamoDB & S3 quotas |
+| **Amazon Bedrock (`BEDROCK_MODEL_ID`)** | **Billed separately** (pay-per-token) | Only billed when configured and invoked; rate-limited and token-capped in public demo |
 
 ---
 

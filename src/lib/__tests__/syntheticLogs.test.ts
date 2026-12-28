@@ -51,12 +51,12 @@ describe('Hand-Written Synthetic Logs & Refusal-First Honesty Tests', () => {
       expect(insufficient.answerPreview).not.toContain('Increase Lambda memory');
     }
 
-    // All 5 must pass citation verification and never claim Safe to Promote
+    // All 5 must pass citation verification and never claim baseline passed
     for (const r of results) {
       const [verified, total] = r.citations.split(' ')[0].split('/').map(Number);
       expect(verified).toBe(total);
       expect(verified).toBeGreaterThanOrEqual(1);
-      expect(r.controlVerdict).not.toBe('PASS — Safe to Promote');
+      expect(r.controlVerdict).not.toBe('PASS — Baseline Met (Verify Manually)');
     }
   });
 
@@ -244,9 +244,9 @@ describe('Hand-Written Synthetic Logs & Refusal-First Honesty Tests', () => {
     ).not.toContain('kubectl');
   });
 
-  it('labels fixed checkout baseline values and Safe to Promote as Simulated demo data in verification and exported COE reports', async () => {
+  it('labels fixed checkout baseline values and PASS — Baseline Met as Simulated demo data in verification and exported COE reports', async () => {
     const control = runControlVerification('checkout-502');
-    expect(control.verdict).toBe('PASS — Safe to Promote');
+    expect(control.verdict).toBe('PASS — Baseline Met (Verify Manually)');
     expect(control.isSimulatedBaseline).toBe(true);
     expect(control.summary).toContain('Simulated demo data');
 
@@ -311,7 +311,7 @@ describe('Hand-Written Synthetic Logs & Refusal-First Honesty Tests', () => {
       }
     );
 
-    expect(md).toContain('PASS — Safe to Promote');
+    expect(md).toContain('PASS — Baseline Met (Verify Manually)');
     expect(md).toContain('Simulated demo data');
   });
 });

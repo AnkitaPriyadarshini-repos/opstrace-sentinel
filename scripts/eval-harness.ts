@@ -79,7 +79,7 @@ export async function runGoldenEvalSuite(): Promise<GoldenEvalSuiteReport> {
       gated.verifiedCount >= 3 &&
       gated.strippedCount === 0 &&
       !gated.failClosed &&
-      control.verdict === 'PASS — Safe to Promote';
+      control.verdict === 'PASS — Baseline Met (Verify Manually)';
 
     results.push({
       scenario: 'checkout-502',

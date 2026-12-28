@@ -26,10 +26,10 @@
 ## `1:35–2:15` — `Checkout 502`, Simulated Baselines & Live Audit Proof
 - **Action:**
   1. Click **`New Session`** → click **`Checkout 502`**.
-  2. Point out **`Verified Root Cause`** (`98% confidence`), `KEY EVIDENCE`, copyable rollback commands, click **`Baseline Check`** (`Simulated demo data` clearly labeled), and glance at the compact `⋯` menu (`Preview COE Report` / `Download .md` / `Send to Webhook...`).
+  2. Point out **`Likely cause (pattern match) — verify manually`**, `KEY EVIDENCE`, copyable rollback commands, click **`Baseline Check`** (`Simulated demo data` clearly labeled), and glance at the compact `⋯` menu (`Preview COE Report` / `Download .md` / `Send to Webhook...`).
   3. Click **`Show Trace`** → click **`Audit Proof: Inject Bad Citation`** (`1 citation rejected — fail-closed` for line `999`), then close Trace.
 - **Narration:**
-  > "When logs, runbooks, and telemetry agree—like Checkout 502—OpsTrace outputs Verified Root Cause at 98% confidence, labels demo baselines honestly as Simulated demo data, and lets you test the fail-closed validator live by injecting a fake line 999."
+  > "When logs, runbooks, and telemetry agree—like Checkout 502—OpsTrace outputs Likely cause (pattern match) — verify manually, labels demo baselines honestly as Simulated demo data, and lets you test the fail-closed validator live by injecting a fake line 999."
 
 ---
 

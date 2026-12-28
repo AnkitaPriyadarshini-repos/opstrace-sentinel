@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'OpsTrace — AI Incident & Knowledge Copilot',
+  title: 'OpsTrace Sentinel — AI Incident & Knowledge Copilot',
   description:
-    'Deterministic + LLM-assisted SRE incident copilot with live 5-stage reasoning traces, cited log/runbook excerpts, and AWS Amplify Gen 2 persistence.',
+    'Deterministic + Amazon Bedrock SRE incident copilot with live 5-stage reasoning traces, fail-closed line citations, and AWS Amplify Gen 3 hosting and backend persistence.',
 };
 
 export default function RootLayout({

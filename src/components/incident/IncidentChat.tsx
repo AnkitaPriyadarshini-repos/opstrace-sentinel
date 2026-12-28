@@ -206,7 +206,7 @@ function ControlVerificationPanel({ result }: { result: ControlVerificationResul
   const isBlocked = result.verdict.startsWith('BLOCKED');
   const verdictDot = isPass ? 'bg-emerald-400' : isBlocked ? 'bg-amber-400' : 'bg-[#a1a1aa]';
   const verdictLabel = isPass
-    ? 'Safe to Promote (Simulated demo data)'
+    ? 'Baseline Thresholds Met (Simulated demo data — verify manually)'
     : isBlocked
       ? 'Blocked — Missing Evidence'
       : 'Hold — Verify Manually';

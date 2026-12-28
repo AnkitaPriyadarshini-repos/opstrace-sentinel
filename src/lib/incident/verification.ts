@@ -26,7 +26,7 @@ export interface ControlCheckItem {
 }
 
 export type ControlVerificationVerdict =
-  | 'PASS — Safe to Promote'
+  | 'PASS — Baseline Met (Verify Manually)'
   | 'BLOCKED — Missing Evidence'
   | 'HOLD — Verify Manually';
 
@@ -197,7 +197,7 @@ export function runControlVerification(
   if (scenarioKey === 'checkout-502') {
     return {
       scenarioKey: 'checkout-502',
-      verdict: 'PASS — Safe to Promote',
+      verdict: 'PASS — Baseline Met (Verify Manually)',
       isSimulatedBaseline: true,
       summary:
         'Simulated demo data: post-rollback control metrics meet every healthy baseline threshold with zero waiting pool clients.',
