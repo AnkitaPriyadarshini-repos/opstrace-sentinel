@@ -10,7 +10,7 @@ describe('Pre-Registered 15-Case Baseline — Untuned Local Engine (Dataset 2cc0
   it('runs all 15 locked cases once through the untuned local engine and prints exact raw metrics', async () => {
     expect(PRE_REGISTERED_12_BENCHMARK_CASES).toHaveLength(15);
     expect(PRE_REGISTERED_15_DATASET_META.authoringProvenance).toBe(
-      'AI-generated draft reviewed by project owner'
+      'AI-drafted; author review pending'
     );
 
     let diagExpected = 0;

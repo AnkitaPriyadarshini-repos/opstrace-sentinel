@@ -53,6 +53,9 @@ export function getVerdictDisplayLabel(
   if (verdict === 'insufficient_evidence') {
     return 'Refused — Missing Evidence';
   }
+  if (verdict === 'no_failure_signature_found') {
+    return 'No Failure Signature Found';
+  }
   if (verdict === 'refuted_alternative') {
     return 'Alternative Hypothesis';
   }
@@ -93,6 +96,9 @@ export function resolveUiVerdictLabel(params: {
   }
   if (isInsufficient) {
     return 'Refused — Missing Evidence';
+  }
+  if (params.verdict === 'no_failure_signature_found') {
+    return 'No Failure Signature Found';
   }
   if (params.fallbackReason) {
     return getVerdictDisplayLabel(params.verdict, 'local-engine');

@@ -2,11 +2,11 @@ import { PreRegisteredBenchmarkCase } from '@/data/preRegisteredBenchmark';
 
 /**
  * Pre-registered 15-case evaluation dataset (12 base cases + 3 format variants).
- * Authoring provenance: AI-generated draft reviewed by project owner.
+ * Authoring provenance: AI-drafted; author review pending.
  * Committed on branch `bedrock` BEFORE running the untuned local engine baseline.
  */
 export const PRE_REGISTERED_15_DATASET_META = {
-  authoringProvenance: 'AI-generated draft reviewed by project owner',
+  authoringProvenance: 'AI-drafted; author review pending',
   verdictTaxonomy: ['grounded', 'no_failure_signature_found', 'insufficient_evidence'] as const,
   localEngineNote:
     'The deterministic local engine outputs only grounded | insufficient_evidence | refuted_alternative. Its rules were NOT tuned against these 15 cases.',

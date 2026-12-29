@@ -1476,6 +1476,26 @@ function buildLocalAnalysis(request: AnalyzeIncidentRequest): AnalyzeIncidentRes
       queryLower.includes('payment-gateway') ||
       queryLower.includes('correlate'));
 
+  const hasActiveWarnOrFailure =
+    docs.length === 0 ||
+    signals.errorLines.length > 0 ||
+    Object.values(signals.httpStatusCounts).some((count) => count > 0) ||
+    docs.some((doc) =>
+      doc.content
+        .split(/\r?\n/)
+        .some(
+          (line) =>
+            line.trim().length > 0 &&
+            (hasPositiveFailureEvidence(line, FAILURE_SIGNAL_RX) ||
+              (/\bWARN\b/i.test(line) &&
+                hasPositiveFailureEvidence(
+                  line,
+                  /\b(?:slow|latency|elapsed_ms|evicted|killing|drop|spike|degraded|errorportallocation|timeout)\b/i
+                )))
+        )
+    );
+  const isNoFailureSignature = !hasSpecificCausalMatch && docs.length > 0 && !hasActiveWarnOrFailure;
+
   const severity: IncidentSeverity = isCheckoutPoolScenario
     ? 'sev1'
     : forensicMatch
@@ -1487,7 +1507,7 @@ function buildLocalAnalysis(request: AnalyzeIncidentRequest): AnalyzeIncidentRes
           : 'sev3';
 
   const unmatchedMissingEvidence: string[] = [];
-  if (!hasSpecificCausalMatch) {
+  if (!hasSpecificCausalMatch && !isNoFailureSignature) {
     if (forensicMatch?.evidenceSufficiency === 'symptom_only') {
       unmatchedMissingEvidence.push(...forensicMatch.missingEvidence);
     } else if (docs.length === 0) {
@@ -1507,7 +1527,9 @@ function buildLocalAnalysis(request: AnalyzeIncidentRequest): AnalyzeIncidentRes
     ? 'Unindexed query in checkout-api v2.18.4 (PR #4821) saturated PgBouncer transaction pool (20/20 active, 148 waiting), stalling /readyz probes and triggering Envoy 502 UC resets.'
     : forensicMatch
       ? forensicMatch.hypothesisSummary
-      : `Insufficient evidence: observed ${signals.errorLines.length} error line(s) across ${docs.length} artifact(s), but no causal forensic rule or corroborating upstream/runbook telemetry matched.`;
+      : isNoFailureSignature
+        ? `${signals.totalLines} lines scanned across ${docs.length} artifact(s) — no failure signature found.`
+        : `Insufficient evidence: observed ${signals.errorLines.length} error line(s) across ${docs.length} artifact(s), but no causal forensic rule or corroborating upstream/runbook telemetry matched.`;
 
   const hypothesisCitations = dedupeCitations([
     ...logCitations.slice(0, 1),
@@ -1764,6 +1786,14 @@ function buildLocalAnalysis(request: AnalyzeIncidentRequest): AnalyzeIncidentRes
     }
   } else if (forensicMatch) {
     answer = forensicMatch.answerMarkdown;
+  } else if (isNoFailureSignature) {
+    answer = [
+      '### Status: No Failure Signature Found',
+      '',
+      `**${signals.totalLines} lines scanned** across **${docs.length} artifact(s)** — no failure signature found.`,
+      '',
+      'All scanned entries were either informational or explicitly negated/zero-count metrics. No production-changing commands were generated.',
+    ].join('\n');
   } else {
     answer = formatInsufficientFallbackAnswer(
       unmatchedMissingEvidence,
@@ -1777,15 +1807,23 @@ function buildLocalAnalysis(request: AnalyzeIncidentRequest): AnalyzeIncidentRes
     ? CHECKOUT_CAUSAL_PATTERNS
     : forensicMatch?.matchedPatterns;
 
+  const localVerdict: AnalysisVerdict = hasSpecificCausalMatch
+    ? 'grounded'
+    : isNoFailureSignature
+      ? 'no_failure_signature_found'
+      : 'insufficient_evidence';
+
   return finalizeWithFailClosedValidation(
     {
       sessionTitle: isCheckoutPoolScenario
         ? 'SEV-1: checkout-api v2.18.4 PgBouncer Exhaustion & Envoy 502s'
         : forensicMatch
           ? forensicMatch.sessionTitle
-          : `Insufficient Evidence: ${request.query.slice(0, 56)}${request.query.length > 56 ? '...' : ''}`,
+          : isNoFailureSignature
+            ? `No Failure Signature Found (${signals.totalLines} lines scanned)`
+            : `Insufficient Evidence: ${request.query.slice(0, 56)}${request.query.length > 56 ? '...' : ''}`,
       severity,
-      verdict: hasSpecificCausalMatch ? 'grounded' : 'insufficient_evidence',
+      verdict: localVerdict,
       answer,
       summary: hypothesisSummary,
       totalLatencyMs,
@@ -1802,7 +1840,7 @@ function buildLocalAnalysis(request: AnalyzeIncidentRequest): AnalyzeIncidentRes
 }
 
 const FAILURE_SIGNAL_RX =
-  /\b(?:error|critical|fatal|panic|timeout|timed\s+out|oomkilled|exit\s+code\s+[1-9]\d*|throttl\w*|denied|refused|reset|50[0234]|429|expired|servfail|exhaust\w*|saturated?|deadlock|crashloopbackoff|imagepullbackoff|failed|unreachable|i\/o\s+timeout)\b/i;
+  /\b(?:error|critical|fatal|panic|task\s+timed\s+out|timeout|timed\s+out|oomkilled|exit\s+code\s+[1-9]\d*|throttl\w*|denied|refused|reset|50[0234]|429|expired|servfail|exhaust\w*|saturated?|deadlock|crashloopbackoff|imagepullbackoff|failed|unreachable|i\/o\s+timeout)\b/i;
 
 function resolveLlmCitedEvidence(
   draft: BedrockAnalysisDraft,
@@ -2051,14 +2089,22 @@ function mergeLlmAnalysis(
     const isSymptomOnlySingleDoc =
       localMatch?.evidenceSufficiency === 'symptom_only' && request.documents.length <= 1;
 
+    const totalScannedLines = request.documents.reduce(
+      (sum, d) => sum + d.content.split(/\r?\n/).length,
+      0
+    );
     const requestedVerdict: AnalysisVerdict =
-      parsed.verdict === 'insufficient_evidence' ||
-      strictCheck.survivingClaims.length === 0 ||
-      isSymptomOnlySingleDoc
-        ? 'insufficient_evidence'
-        : parsed.verdict === 'refuted_alternative'
-          ? 'refuted_alternative'
-          : 'grounded';
+      parsed.verdict === 'no_failure_signature_found'
+        ? localBaseline.verdict === 'no_failure_signature_found'
+          ? 'no_failure_signature_found'
+          : 'insufficient_evidence'
+        : parsed.verdict === 'insufficient_evidence' ||
+            strictCheck.survivingClaims.length === 0 ||
+            isSymptomOnlySingleDoc
+          ? 'insufficient_evidence'
+          : parsed.verdict === 'refuted_alternative'
+            ? 'refuted_alternative'
+            : 'grounded';
 
     const mergedMissing = Array.from(
       new Set([
@@ -2071,7 +2117,7 @@ function mergeLlmAnalysis(
     }
 
     const validCitations =
-      requestedVerdict === 'insufficient_evidence' && strictCheck.allValidCitations.length === 0
+      requestedVerdict !== 'grounded' && strictCheck.allValidCitations.length === 0
         ? localBaseline.citations
         : strictCheck.allValidCitations;
 
@@ -2098,7 +2144,13 @@ function mergeLlmAnalysis(
             '',
             `> **Causality Check**: ${CAUSALITY_WARNING_TEXT}`,
           ].join('\n')
-        : formatInsufficientFallbackAnswer(
+        : requestedVerdict === 'no_failure_signature_found'
+          ? [
+              '### Status: No Failure Signature Found',
+              '',
+              `**${totalScannedLines} lines scanned** across **${request.documents.length} artifact(s)** — no failure signature found.`,
+            ].join('\n')
+          : formatInsufficientFallbackAnswer(
             mergedMissing,
             0,
             [],

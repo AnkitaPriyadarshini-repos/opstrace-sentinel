@@ -23,7 +23,11 @@ export type TraceStepStatus =
   | 'insufficient_evidence'
   | 'failed';
 
-export type AnalysisVerdict = 'grounded' | 'refuted_alternative' | 'insufficient_evidence';
+export type AnalysisVerdict =
+  | 'grounded'
+  | 'refuted_alternative'
+  | 'insufficient_evidence'
+  | 'no_failure_signature_found';
 
 export type BackendProviderId = 'local' | 'amplify-gen2' | 'amplify-gen3';
 

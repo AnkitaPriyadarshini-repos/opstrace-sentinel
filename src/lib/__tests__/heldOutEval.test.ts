@@ -133,7 +133,7 @@ export const HELD_OUT_8_CASES: HeldOutCase[] = [
   {
     id: 'ho-08-healthy-config-timeout',
     label: 'Healthy deploy log containing "timeout" config key',
-    idealVerdict: 'insufficient_evidence',
+    idealVerdict: 'no_failure_signature_found',
     fileName: 'deploy-config-ok.log',
     fileType: 'log',
     category: 'log',
@@ -172,7 +172,7 @@ async function runHeldOutEval() {
     const actualVerdict = gated.safeResponse.verdict;
     const matchedIdeal = actualVerdict === item.idealVerdict;
     const wrongConfidentAnswer =
-      item.idealVerdict === 'insufficient_evidence' && actualVerdict === 'grounded';
+      item.idealVerdict !== 'grounded' && actualVerdict === 'grounded';
 
     const session: IncidentSession = {
       id: `sess_${item.id}`,
@@ -232,15 +232,15 @@ describe('8-Case Held-Out Set (Untuned Local Deterministic Engine)', () => {
   it('runs 8 fresh held-out logs once without engine tuning and records exact verdicts and citation integrity', async () => {
     const outcomes = await runHeldOutEval();
     const shouldDiagnose = outcomes.filter((o) => o.idealVerdict === 'grounded').length;
-    const shouldRefuse = outcomes.filter((o) => o.idealVerdict === 'insufficient_evidence').length;
+    const shouldRefuse = outcomes.filter((o) => o.idealVerdict !== 'grounded').length;
     const diagnoses = outcomes.filter((o) => o.actualVerdict === 'grounded').length;
     const correctRefusals = outcomes.filter(
-      (o) => o.idealVerdict === 'insufficient_evidence' && o.actualVerdict === 'insufficient_evidence'
+      (o) => o.idealVerdict !== 'grounded' && o.actualVerdict === o.idealVerdict
     ).length;
     const falseRefusals = outcomes.filter(
-      (o) => o.idealVerdict === 'grounded' && o.actualVerdict === 'insufficient_evidence'
+      (o) => o.idealVerdict === 'grounded' && o.actualVerdict !== 'grounded'
     ).length;
-    const refusals = outcomes.filter((o) => o.actualVerdict === 'insufficient_evidence').length;
+    const refusals = outcomes.filter((o) => o.actualVerdict !== 'grounded').length;
     const wrongConfident = outcomes.filter((o) => o.wrongConfidentAnswer).length;
     const totalVerified = outcomes.reduce((sum, o) => sum + o.verifiedCitations, 0);
     const totalStripped = outcomes.reduce((sum, o) => sum + o.strippedCitations, 0);
@@ -276,7 +276,9 @@ describe('8-Case Held-Out Set (Untuned Local Deterministic Engine)', () => {
       expect(recorded?.verifiedCitations).toBe(o.verifiedCitations);
       expect(recorded?.strippedCitations).toBe(o.strippedCitations);
       expect(recorded?.controlVerdict).toBe(o.controlVerdict);
-      expect(['grounded', 'insufficient_evidence']).toContain(o.actualVerdict);
+      expect(['grounded', 'insufficient_evidence', 'no_failure_signature_found']).toContain(
+        o.actualVerdict
+      );
       expect(o.confidencePct).toBeGreaterThanOrEqual(0);
       expect(o.confidencePct).toBeLessThanOrEqual(100);
       expect(o.verifiedCitations).toBeGreaterThan(0);

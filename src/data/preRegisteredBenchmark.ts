@@ -327,9 +327,9 @@ export const PRE_REGISTERED_BENCHMARK_CASES: PreRegisteredBenchmarkCase[] = [
     id: 'unseen-09-negated-cron-healthcheck',
     category: 'ambiguous',
     description: 'Healthy nightly report containing negated/zero-count failure terms (no OOMKilled, deadlock_count=0, 502_errors=0)',
-    expectedVerdict: 'insufficient_evidence',
-    expectedRootCause: 'insufficient_evidence',
-    expectedCauseKeywords: ['insufficient', 'no positive'],
+    expectedVerdict: 'no_failure_signature_found',
+    expectedRootCause: 'no_failure_signature_found',
+    expectedCauseKeywords: ['lines scanned', 'no failure signature', 'insufficient', 'no positive'],
     requiredEvidence: [
       { documentId: 'doc_u09_health', fileName: 'nightly-health-report.log', lines: [1, 2] },
     ],

@@ -247,7 +247,8 @@ export function runControlVerification(
 
   const isInsufficient =
     typeof scenarioOrSession !== 'string' &&
-    scenarioOrSession.verdict === 'insufficient_evidence';
+    (scenarioOrSession.verdict === 'insufficient_evidence' ||
+      scenarioOrSession.verdict === 'no_failure_signature_found');
 
   return {
     scenarioKey: 'custom',

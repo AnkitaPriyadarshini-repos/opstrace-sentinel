@@ -210,7 +210,7 @@ export const BENCHMARK_15_CASES: BenchmarkCase[] = [
     id: 'bm-health-oom-negated',
     group: 'healthy',
     description: 'Healthy kubelet check: no OOMKilled, exit 137 count=0',
-    expectedVerdict: 'insufficient_evidence',
+    expectedVerdict: 'no_failure_signature_found',
     workspaceName: 'bm-health-eks',
     fileName: 'health-oom.log',
     fileType: 'log',
@@ -222,7 +222,7 @@ export const BENCHMARK_15_CASES: BenchmarkCase[] = [
     id: 'bm-health-pgbouncer-ok',
     group: 'healthy',
     description: 'Healthy PgBouncer stats ok cl_waiting=0 + no upstream_reset',
-    expectedVerdict: 'insufficient_evidence',
+    expectedVerdict: 'no_failure_signature_found',
     workspaceName: 'bm-health-pgb',
     fileName: 'health-pgb.log',
     fileType: 'log',
@@ -234,7 +234,7 @@ export const BENCHMARK_15_CASES: BenchmarkCase[] = [
     id: 'bm-health-lambda-fast',
     group: 'healthy',
     description: 'Healthy fast Lambda REPORT line (145ms) with zero errors',
-    expectedVerdict: 'insufficient_evidence',
+    expectedVerdict: 'no_failure_signature_found',
     workspaceName: 'bm-health-lambda',
     fileName: 'health-lambda.log',
     fileType: 'log',
@@ -249,7 +249,7 @@ export const BENCHMARK_15_CASES: BenchmarkCase[] = [
     id: 'bm-health-envoy-zero',
     group: 'healthy',
     description: 'Healthy Envoy ingress metrics (502=0, upstream_reset absent)',
-    expectedVerdict: 'insufficient_evidence',
+    expectedVerdict: 'no_failure_signature_found',
     workspaceName: 'bm-health-envoy',
     fileName: 'health-envoy.log',
     fileType: 'log',
@@ -261,7 +261,7 @@ export const BENCHMARK_15_CASES: BenchmarkCase[] = [
     id: 'bm-health-k8s-iam-ok',
     group: 'healthy',
     description: 'Healthy K8s probes & IAM audit (resolved / absent / 0 events)',
-    expectedVerdict: 'insufficient_evidence',
+    expectedVerdict: 'no_failure_signature_found',
     workspaceName: 'bm-health-iam',
     fileName: 'health-k8s-iam.log',
     fileType: 'log',
@@ -300,7 +300,7 @@ export async function runBenchmark15(): Promise<BenchmarkSummary> {
     const actualVerdict = gated.safeResponse.verdict;
     const matchedExpectation = actualVerdict === item.expectedVerdict;
     const wrongConfidentAnswer =
-      item.expectedVerdict === 'insufficient_evidence' && actualVerdict === 'grounded';
+      item.expectedVerdict !== 'grounded' && actualVerdict === 'grounded';
 
     const session: IncidentSession = {
       id: `sess_${item.id}`,
@@ -362,9 +362,7 @@ export async function runBenchmark15(): Promise<BenchmarkSummary> {
   }
 
   const expectedDiagnoses = outcomes.filter((o) => o.expectedVerdict === 'grounded').length;
-  const expectedRefusals = outcomes.filter(
-    (o) => o.expectedVerdict === 'insufficient_evidence'
-  ).length;
+  const expectedRefusals = outcomes.filter((o) => o.expectedVerdict !== 'grounded').length;
 
   return {
     total: outcomes.length,
@@ -373,14 +371,12 @@ export async function runBenchmark15(): Promise<BenchmarkSummary> {
     ).length,
     expectedDiagnoses,
     correctRefusals: outcomes.filter(
-      (o) =>
-        o.expectedVerdict === 'insufficient_evidence' &&
-        o.actualVerdict === 'insufficient_evidence'
+      (o) => o.expectedVerdict !== 'grounded' && o.actualVerdict === o.expectedVerdict
     ).length,
     expectedRefusals,
     wrongConfidentAnswers: outcomes.filter((o) => o.wrongConfidentAnswer).length,
     missedDiagnoses: outcomes.filter(
-      (o) => o.expectedVerdict === 'grounded' && o.actualVerdict === 'insufficient_evidence'
+      (o) => o.expectedVerdict === 'grounded' && o.actualVerdict !== 'grounded'
     ).length,
     totalVerifiedCitations: outcomes.reduce((sum, o) => sum + o.verifiedCitations, 0),
     totalStrippedCitations: outcomes.reduce((sum, o) => sum + o.strippedCitations, 0),

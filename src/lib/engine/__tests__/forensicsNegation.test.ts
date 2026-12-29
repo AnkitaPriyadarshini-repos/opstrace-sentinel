@@ -69,9 +69,11 @@ describe('Negated & Healthy Logs Never Trigger Grounded SEV-1 Incidents', () => 
       preferLocalEngine: true,
     });
 
-    expect(result.verdict).toBe('insufficient_evidence');
+    expect(result.verdict).toBe('no_failure_signature_found');
     expect(result.severity).not.toBe('sev1');
-    expect(result.sessionTitle).toContain('Insufficient Evidence');
+    expect(result.sessionTitle).toContain('No Failure Signature Found');
+    expect(result.sessionTitle).toContain('lines scanned');
+    expect(result.summary.toLowerCase()).not.toContain('healthy');
     expect(result.sessionTitle).not.toContain('OOMKilled');
     expect(result.answer).not.toContain('kubectl');
     expect(result.answer).not.toContain('resources.limits.memory');
@@ -88,9 +90,11 @@ describe('Negated & Healthy Logs Never Trigger Grounded SEV-1 Incidents', () => 
       preferLocalEngine: true,
     });
 
-    expect(result.verdict).toBe('insufficient_evidence');
+    expect(result.verdict).toBe('no_failure_signature_found');
     expect(result.severity).not.toBe('sev1');
-    expect(result.sessionTitle).toContain('Insufficient Evidence');
+    expect(result.sessionTitle).toContain('No Failure Signature Found');
+    expect(result.sessionTitle).toContain('lines scanned');
+    expect(result.summary.toLowerCase()).not.toContain('healthy');
     expect(result.sessionTitle).not.toContain('PgBouncer');
     expect(result.sessionTitle).not.toContain('Deadlock');
     expect(result.answer).not.toContain('kubectl');
@@ -165,9 +169,11 @@ describe('Negated & Healthy Logs Never Trigger Grounded SEV-1 Incidents', () => 
       preferLocalEngine: true,
     });
 
-    expect(result.verdict).toBe('insufficient_evidence');
+    expect(result.verdict).toBe('no_failure_signature_found');
     expect(result.severity).not.toBe('sev1');
-    expect(result.sessionTitle).toContain('Insufficient Evidence');
+    expect(result.sessionTitle).toContain('No Failure Signature Found');
+    expect(result.sessionTitle).toContain('lines scanned');
+    expect(result.summary.toLowerCase()).not.toContain('healthy');
     expect(result.sessionTitle).not.toContain(forbiddenTitle);
     expect(result.answer).not.toContain('kubectl');
   });

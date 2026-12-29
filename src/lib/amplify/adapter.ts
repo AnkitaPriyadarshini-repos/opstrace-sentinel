@@ -334,7 +334,10 @@ export class AmplifyGen2BackendAdapter implements OpsTraceBackendService {
       title: session.title,
       severity: session.severity,
       status: session.status,
-      verdict: session.verdict,
+      verdict:
+        session.verdict === 'no_failure_signature_found'
+          ? 'insufficient_evidence'
+          : session.verdict,
       query: session.query,
       summary: session.summary,
       totalLatencyMs: session.totalLatencyMs,

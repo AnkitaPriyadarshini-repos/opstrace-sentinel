@@ -66,6 +66,8 @@ export function computeEvidenceConfidence(input: ConfidenceInput): ConfidenceBre
     capApplied = 0.15;
   } else if (verdict === 'insufficient_evidence') {
     capApplied = 0.38;
+  } else if (verdict === 'no_failure_signature_found') {
+    capApplied = 0.35;
   } else if (verdict === 'refuted_alternative') {
     capApplied = 0.72;
   }

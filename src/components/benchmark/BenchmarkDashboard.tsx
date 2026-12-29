@@ -45,7 +45,7 @@ export function BenchmarkDashboard() {
       case 'diagnosed':
         return BENCHMARK_LOG_ENTRIES.filter((e) => e.group === 'failure');
       case 'refused':
-        return BENCHMARK_LOG_ENTRIES.filter((e) => e.actualVerdict === 'insufficient_evidence');
+        return BENCHMARK_LOG_ENTRIES.filter((e) => e.actualVerdict !== 'grounded');
       case 'negation':
         return BENCHMARK_LOG_ENTRIES.filter((e) => e.group === 'healthy');
       default:

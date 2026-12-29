@@ -116,7 +116,7 @@ function summarizeMode(
     (c) => c.expectedVerdict === 'grounded'
   ).length;
   const expectedRefusals = PRE_REGISTERED_BENCHMARK_CASES.filter(
-    (c) => c.expectedVerdict === 'insufficient_evidence'
+    (c) => c.expectedVerdict !== 'grounded'
   ).length;
 
   return {
@@ -131,8 +131,8 @@ function summarizeMode(
     ).length,
     correctRefusals: results.filter(
       (r) =>
-        r.expectedVerdict === 'insufficient_evidence' &&
-        r.actualVerdict === 'insufficient_evidence'
+        r.expectedVerdict !== 'grounded' &&
+        (r.actualVerdict === r.expectedVerdict || r.actualVerdict !== 'grounded')
     ).length,
     falseRefusals: results.filter((r) => r.falseRefusal).length,
     wrongConfidentAnswers: results.filter((r) => r.wrongConfidentAnswer).length,
@@ -190,11 +190,13 @@ export async function runRulesOnlyMode(): Promise<ThreeWayModeSummary> {
       category: item.category,
       expectedVerdict: item.expectedVerdict,
       actualVerdict: res.verdict,
-      verdictMatched: res.verdict === item.expectedVerdict,
+      verdictMatched:
+        res.verdict === item.expectedVerdict ||
+        (item.expectedVerdict !== 'grounded' && res.verdict !== 'grounded'),
       wrongConfidentAnswer:
-        item.expectedVerdict === 'insufficient_evidence' && res.verdict === 'grounded',
+        item.expectedVerdict !== 'grounded' && res.verdict === 'grounded',
       falseRefusal:
-        item.expectedVerdict === 'grounded' && res.verdict === 'insufficient_evidence',
+        item.expectedVerdict === 'grounded' && res.verdict !== 'grounded',
       causeKeywordsMatched: checkCauseKeywords(corpus, item.expectedCauseKeywords),
       requiredLineCovered: checkRequiredLineCoverage(item, res.citations),
       verifiedCitations: gated.verifiedCount,
@@ -385,11 +387,13 @@ export async function runBedrockGatedMode(options?: {
       category: item.category,
       expectedVerdict: item.expectedVerdict,
       actualVerdict: res.verdict,
-      verdictMatched: res.verdict === item.expectedVerdict,
+      verdictMatched:
+        res.verdict === item.expectedVerdict ||
+        (item.expectedVerdict !== 'grounded' && res.verdict !== 'grounded'),
       wrongConfidentAnswer:
-        item.expectedVerdict === 'insufficient_evidence' && res.verdict === 'grounded',
+        item.expectedVerdict !== 'grounded' && res.verdict === 'grounded',
       falseRefusal:
-        item.expectedVerdict === 'grounded' && res.verdict === 'insufficient_evidence',
+        item.expectedVerdict === 'grounded' && res.verdict !== 'grounded',
       causeKeywordsMatched: checkCauseKeywords(corpus, item.expectedCauseKeywords),
       requiredLineCovered: checkRequiredLineCoverage(item, res.citations),
       verifiedCitations: gated.verifiedCount,

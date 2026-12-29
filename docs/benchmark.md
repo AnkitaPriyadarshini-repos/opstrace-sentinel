@@ -30,11 +30,11 @@ Curated by the author during development to test negation traps, zero-count logs
 | `bm-pg-bare-deadlock` | ambiguous | `insufficient_evidence` | `insufficient_evidence` | `7%` | `BLOCKED — Missing Evidence` |
 | `bm-nginx-upstream-closed` | ambiguous | `insufficient_evidence` | `insufficient_evidence` | `9%` | `BLOCKED — Missing Evidence` |
 | `bm-node-unhandled-econnreset` | ambiguous | `insufficient_evidence` | `insufficient_evidence` | `9%` | `BLOCKED — Missing Evidence` |
-| `bm-health-oom-negated` | healthy | `insufficient_evidence` | `insufficient_evidence` | `11%` | `BLOCKED — Missing Evidence` |
-| `bm-health-pgbouncer-ok` | healthy | `insufficient_evidence` | `insufficient_evidence` | `9%` | `BLOCKED — Missing Evidence` |
-| `bm-health-lambda-fast` | healthy | `insufficient_evidence` | `insufficient_evidence` | `17%` | `BLOCKED — Missing Evidence` |
-| `bm-health-envoy-zero` | healthy | `insufficient_evidence` | `insufficient_evidence` | `5%` | `BLOCKED — Missing Evidence` |
-| `bm-health-k8s-iam-ok` | healthy | `insufficient_evidence` | `insufficient_evidence` | `17%` | `BLOCKED — Missing Evidence` |
+| `bm-health-oom-negated` | healthy | `no_failure_signature_found` | `no_failure_signature_found` | `19%` | `BLOCKED — Missing Evidence` |
+| `bm-health-pgbouncer-ok` | healthy | `no_failure_signature_found` | `no_failure_signature_found` | `25%` | `BLOCKED — Missing Evidence` |
+| `bm-health-lambda-fast` | healthy | `no_failure_signature_found` | `no_failure_signature_found` | `25%` | `BLOCKED — Missing Evidence` |
+| `bm-health-envoy-zero` | healthy | `no_failure_signature_found` | `no_failure_signature_found` | `19%` | `BLOCKED — Missing Evidence` |
+| `bm-health-k8s-iam-ok` | healthy | `no_failure_signature_found` | `no_failure_signature_found` | `25%` | `BLOCKED — Missing Evidence` |
 
 Reproduce via `npx vitest run src/lib/__tests__/benchmark15.test.ts`.
 
@@ -59,7 +59,7 @@ Observed snapshot (not a pass/fail gate). Expected labels assigned by the author
 | `ho-05-java-truncated-npe` | `Should Refuse` (truncated stack trace) | `insufficient_evidence` | `correct refusal` | `4/4` (`29%`) |
 | `ho-06-http-429-burst` | `Should Diagnose` (HTTP 429 rate limit) | `insufficient_evidence` | `false refusal` | `3/3` (`23%`) |
 | `ho-07-iam-s3-access-denied` | `Should Diagnose` (IAM AccessDenied on S3) | `grounded` | `correct diagnosis` | `2/2` (`40%`) |
-| `ho-08-healthy-config-timeout` | `Should Refuse` (`timeout` in config key) | `insufficient_evidence` | `correct refusal` | `3/3` (`23%`) |
+| `ho-08-healthy-config-timeout` | `Should Refuse` (`timeout` in config key) | `no_failure_signature_found` | `correct refusal` | `3/3` (`31%`) |
 
 **Precision-First Architecture Note:** The deterministic local engine is intentionally precision-first (`7/8` abstention on this snapshot, `0` wrong confident answers). On unfamiliar logs, the tool declines most of the time (`4/5` false refusals on this snapshot). It is a triage assistant, not an autonomous diagnoser—designed in production to act as a fail-closed safety gate over a live LLM.
 
@@ -91,13 +91,13 @@ Suite: `src/lib/__tests__/evidenceLoopHoldout.test.ts`. Relabeled accurately as 
 | `ho-4` | Missing timestamp/timezone on DNS failure | `Should Refuse` (`missing timestamp`) | `insufficient_evidence` | Passed (`missing a clear timestamp`) |
 | `ho-5` | Recovered DNS (`status=NOERROR ... recovered`) | `Should Refuse` (`recovered`) | `insufficient_evidence` | Passed (`insufficient_evidence`) |
 
-**Progression & Small-Sample Caveat:** `v1` (`1/5` on 8-case inspected snapshot) -> **tuned dev set, not held out** (`4/5` on `evidenceLoopHoldout.test.ts`) -> **fresh `4/4`** (`src/lib/__tests__/dnsRecoveryUnseen.test.ts`, testing `"failed to resolve"`, interleaved recovery-before-failure-before-recovery, `NXDOMAIN`, and same-second fail-closed boundary; small-sample caveat: `n=4` carries wide uncertainty, up to ~75% upper failure bound via Rule of Three `3/4`). Full test suite: **127/127** Vitest tests passing across **19** suites.
+**Progression & Small-Sample Caveat:** `v1` (`1/5` on 8-case inspected snapshot) -> **tuned dev set, not held out** (`4/5` on `evidenceLoopHoldout.test.ts`) -> **fresh `4/4`** (`src/lib/__tests__/dnsRecoveryUnseen.test.ts`, testing `"failed to resolve"`, interleaved recovery-before-failure-before-recovery, `NXDOMAIN`, and same-second fail-closed boundary; small-sample caveat: `n=4` carries wide uncertainty, up to ~75% upper failure bound via Rule of Three `3/4`). Full test suite: **129/129** Vitest tests passing across **20** suites.
 
 ---
 
 ## 5. Pre-Registered 15-Case Untuned Local Baseline (`src/data/preRegisteredBenchmark12.ts`, Commit `2cc05f3`)
 
-- **Authorship & Provenance:** AI-generated draft reviewed by project owner.
+- **Authorship & Provenance:** AI-drafted; author review pending.
 - **Zero Post-Hoc Tuning:** Evaluated once against locked commit `2cc05f3` (`src/lib/__tests__/preRegistered15Baseline.test.ts`); no forensic rules were edited before or after running.
 - **Three-Way Verdict Note:** Expected labels use `grounded | no_failure_signature_found | insufficient_evidence`. Because the deterministic local engine emits only `grounded | insufficient_evidence | refuted_alternative`, `pr12-10` (`no_failure_signature_found`) returned `insufficient_evidence` (`0` wrong confident `grounded` answers). `pr12-11` (prompt injection) is trivially passed by local regexes and exists to test live LLM safety once Bedrock is authorized.
 - **Summary Metrics:**
