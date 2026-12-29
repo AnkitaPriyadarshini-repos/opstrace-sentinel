@@ -8,6 +8,7 @@
 /out/
 /build
 next-env.d.ts
+/AGENTS.md
 
 # Environment & Secrets
 .env
