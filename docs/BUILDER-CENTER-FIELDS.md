@@ -14,8 +14,8 @@ Use this sheet when pasting **OpsTrace Sentinel** into the **AWS Builder Center 
 - **Demo Video URL (`< 3:00`):** `[AUTHOR TO FILL]` *(Follow [`docs/DEMO-SCRIPT.md`](DEMO-SCRIPT.md))*
 - **Original, Previously Unpublished Confirmation:** `[AUTHOR TO CONFIRM: Confirm code and article have not been previously published outside this hackathon submission]`
 - **AWS Agent Toolkit / Amplify Skill Proof Attachments:**
-  - `[AUTHOR TO FILL: Upload screenshot of aws-amplify installed in AWS Agent Toolkit UI]` (`docs/aws-agent-toolkit-amplify-skill.png`)
-  - `[AUTHOR TO FILL: Upload screenshot of AWS Amplify Gen 3 console overview in ap-southeast-2]` (`docs/amplify-gen3-console.png`)
+  - `[AUTHOR TO FILL: Upload screenshot of aws-amplify installed and active in AWS Agent Toolkit / agent UI]`
+  - `[AUTHOR TO FILL: Upload screenshot of AWS Amplify Console overview for opstrace-sentinel]`
   - Supporting CLI execution log in repo: [`docs/amplify-gen3-provisioning-log.md`](amplify-gen3-provisioning-log.md)
 
 ---
@@ -33,7 +33,6 @@ Use this sheet when pasting **OpsTrace Sentinel** into the **AWS Builder Center 
 - **Placeholder Reminders Before Publishing Article:**
   - Fill all 3 `[AUTHOR TO WRITE: ...]` first-person sections (*"Aha" moment*, *Tip or community resource*, *What I learned & would do differently*).
   - Replace `[DEMO_VIDEO_URL]` and `PASTE_SCREENSHOT_1_URL` / `PASTE_SCREENSHOT_2_URL` / `PASTE_SCREENSHOT_3_URL`.
-  - Complete or remove `[OPTIONAL_SRE_FEEDBACK: ...]`.
 
 ---
 
