@@ -100,7 +100,7 @@ OpsTrace Sentinel deploys on **AWS Amplify Gen 3** using [`amplify.jsonc`](ampli
 
 ### Skill Evidence & Run Cost
 
-- **Skill CLI Execution Log:** [`docs/amplify-gen3-provisioning-log.md`](docs/amplify-gen3-provisioning-log.md) documents `aws amplifygen3 local init`, `local migration create`, `env edit`, `deploy`, `app get`, `migration list`, `backend info`, and RLS/auth checks (`[SCREENSHOT PLACEHOLDER: AWS Agent Toolkit installed-skill & Amplify Console proof]`).
+- **Skill CLI Execution Log:** [`docs/amplify-gen3-provisioning-log.md`](docs/amplify-gen3-provisioning-log.md) documents `aws amplifygen3 local init`, `local migration create`, `env edit`, `deploy`, `app get`, `migration list`, `backend info`, and RLS/auth checks.
 - **Run Cost:** **AWS Amplify Gen 3 Basic tier is free** (`100` BCU-hours/backend and `1 GB` PostgreSQL storage/backend monthly allowances; measured MTD Cost Explorer spend `2026-12-01`..`2026-12-30` was `$0.00 USD`, production storage `9,651,443` bytes / ~`9.20 MiB`, production BCU-hours `0.48485`). Optional **Amazon Bedrock** tokens are billed separately when enabled.
 
 ---

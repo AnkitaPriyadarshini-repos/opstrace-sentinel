@@ -4,7 +4,6 @@
 
 **Live App:** [https://opstrace-sentinel.amplify.app](https://opstrace-sentinel.amplify.app)  
 **GitHub Repo:** [https://github.com/AnkitaPriyadarshini-repos/opstrace-sentinel](https://github.com/AnkitaPriyadarshini-repos/opstrace-sentinel)  
-**Demo Video:** [DEMO_VIDEO_URL]  
 **Category Tag:** `#workplace-efficiency`  
 
 ---
@@ -18,8 +17,6 @@ At 3:02 a.m., login requests return `504 Gateway Timeout` while upstream identit
 2. Refuse at `insufficient_evidence` when causal telemetry is absent, blocking mutating fixes such as `Restart DB pool`.
 3. Output read-only diagnostic commands, let engineers paste output inline, and re-run the same fail-closed verification gate.
 
-![OpsTrace Sentinel welcome screen showing the 3 a.m. incident prompt](PASTE_SCREENSHOT_1_URL)
-
 ---
 
 ## 1. Technical Innovation & Originality
@@ -32,19 +29,9 @@ Instead of appending unverified links after synthesis, OpsTrace Sentinel forces 
 - **Host- and Time-Scoped Correlation:** Upgrading the `Auth 504` refusal requires an explicit-timestamp DNS failure tied to the failing host (`idp-jwks.internal`) within ±15 minutes, ignoring unrelated hosts or earlier recovered alerts (`dnsRecoveryUnseen.test.ts`).
 - **Read-Only Command Allowlist:** Suggested follow-up diagnostics pass an allowlist rejecting mutating verbs (`restart`, `delete`, `drop`, `apply`, `undo`).
 
-### The "Aha" Moment
-
-> [AUTHOR TO WRITE: Describe the specific moment during building or testing when the core idea clicked. Answer concretely:
-> - Which misleading log line or false positive made you prioritize refusal + read-only follow-ups over free-form chat?
-> - What happened when a negation edge case (`"not enough"` or `cl_waiting=40` alone) challenged your assumptions?
-> - How did separating *symptom observed* from *root cause supported* shape the workspace (`Start the 3 a.m. incident` and `Restart DB pool`)?
-> - Which guard (`line_id` + `snippetHash` stripping or host/time-window DNS correlation) captures that lesson?]
-
 ---
 
 ## 2. Craft & Execution
-
-![Auth 504 Refusal card showing refuted DB and Redis checks, missing telemetry, read-only commands, and Paste output to re-check](PASTE_SCREENSHOT_2_URL)
 
 ### AWS Amplify Gen 3 & Security Posture
 
@@ -73,8 +60,6 @@ We report untuned failure baselines separately from rules refined after inspecti
 
 ## 3. Usefulness, Impact & What It Costs to Run
 
-![Auth 504 trace upgraded to Grounded with New Evidence citing the CoreDNS timeout artifact](PASTE_SCREENSHOT_3_URL)
-
 Engineers run the complete loop at `https://opstrace-sentinel.amplify.app` without account setup: inspecting why `Restart DB pool` is blocked, loading `Simulated sample data` (noisy logs stay refused; matching CoreDNS timeouts upgrade with exact citations), or uploading custom logs, while fixed demo thresholds remain labeled **`Simulated demo data`**.
 
 ### What It Costs to Run
@@ -91,23 +76,8 @@ Measured strictly via read-only AWS CLI commands across `2026-12-01` through `20
 
 *Known Limits:* The local engine cannot tell whether a slow query or wait event actually caused pool exhaustion. Unrelated database activity in the same log (such as an idle `ClientRead` connection, a successful nightly report query, or a `seq_scan` on a small table) can still produce a 'likely cause' result, so verify before acting. Note: the API field still returns `verdict: "grounded"` for compatibility, so downstream automation should not treat that field as confirmed without human review.
 
-### Tip or Community Resource That Helped Me
-
-> [AUTHOR TO WRITE: Name one concrete AWS doc, CLI flag, or debugging tip that unblocked you. Answer concretely:
-> - Which specific resource, skill workflow, or Postgres RLS / cookie debugging step saved the most time?
-> - What bug or blocker were you stuck on beforehand?
-> - How did you apply it directly in this repo (`migrations/`, `next.config.ts`, or Vitest suites)?
-> - What single practical takeaway would you share with another Amplify builder?]
-
 ---
 
 ## 4. Creativity, Storytelling & Lessons Learned
 
 Framing the home workflow as a 5-stage 3 a.m. incident (`Alert -> Investigate -> Add evidence -> Verdict -> Report`) demonstrates causal restraint interactively without hiding technical depth, while `Skip story` opens direct log analysis immediately.
-
-### What I Learned & What I Would Do Differently
-
-> [AUTHOR TO WRITE: Share honest engineering lessons from this build. Answer concretely:
-> - What surprised you about phrasing variance, negation bugs, or untuned benchmark recall (`2/10`)?
-> - What would you change if starting Day 1 over (e.g., author-written held-out cases first, Postgres provisioning earlier, or checking Bedrock account eligibility upfront)?
-> - Which next step (`Held-Out v2`, least-privilege IAM role scoping, or live Bedrock evaluation once authorized) matters most next?]
