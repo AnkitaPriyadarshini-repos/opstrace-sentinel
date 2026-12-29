@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import {
   Activity,
   AlertTriangle,
@@ -326,10 +327,12 @@ export function StoryFlow({
                     Logins are timing out. Don&apos;t guess.
                   </h1>
                   <p className="font-sans text-sm leading-relaxed text-[#a1a1aa]">
-                    Customers hit <code className="font-mono text-xs text-[#e4e4e7]">504 Gateway Timeout</code>{' '}
-                    on <code className="font-mono text-xs text-[#e4e4e7]">/oauth/token</code>. See how
-                    OpsTrace checks every hypothesis against exact log lines—and refuses when key
-                    telemetry is missing.
+                    Built for <strong className="font-medium text-[#f4f4f5]">on-call SREs and platform engineers</strong>{' '}
+                    when outage telemetry is incomplete: customers hit{' '}
+                    <code className="font-mono text-xs text-[#e4e4e7]">504 Gateway Timeout</code> on{' '}
+                    <code className="font-mono text-xs text-[#e4e4e7]">/oauth/token</code>. Take the{' '}
+                    <strong className="font-medium text-[#f4f4f5]">60-second zero-login guest path</strong>{' '}
+                    to see how OpsTrace verifies hypotheses against exact log lines—and refuses before mutating production.
                   </p>
                 </div>
 
@@ -343,7 +346,7 @@ export function StoryFlow({
                   </div>
                 </div>
 
-                <div className="pt-1">
+                <div className="flex flex-wrap items-center gap-3 pt-1">
                   <button
                     type="button"
                     disabled={isRunning}
@@ -362,6 +365,20 @@ export function StoryFlow({
                       </>
                     )}
                   </button>
+                  <div className="flex flex-wrap items-center gap-3 text-xs text-[#a1a1aa]">
+                    <Link
+                      href="/benchmark"
+                      className="underline decoration-white/25 underline-offset-4 transition-colors hover:text-white"
+                    >
+                      View benchmark scorecard →
+                    </Link>
+                    <Link
+                      href="/about"
+                      className="underline decoration-white/25 underline-offset-4 transition-colors hover:text-white"
+                    >
+                      Architecture &amp; limits →
+                    </Link>
+                  </div>
                 </div>
               </section>
 
@@ -369,7 +386,7 @@ export function StoryFlow({
               <section className="space-y-3">
                 <div className="flex items-center gap-3">
                   <div className="h-px flex-1 bg-white/[0.06]" />
-                  <span className="font-sans text-xs font-medium uppercase tracking-[0.06em] text-[#71717a]">
+                  <span className="font-sans text-xs font-medium uppercase tracking-[0.06em] text-[#a1a1aa]">
                     Or try your own
                   </span>
                   <div className="h-px flex-1 bg-white/[0.06]" />
@@ -480,7 +497,7 @@ export function StoryFlow({
                       <span className="block font-sans text-xs font-medium text-[#f4f4f5]">
                         Test an unverified mitigation at 3 a.m.
                       </span>
-                      <span className="block font-sans text-xs text-[#71717a]">
+                      <span className="block font-sans text-xs text-[#a1a1aa]">
                         What happens if you restart the database pool anyway?
                       </span>
                     </div>

@@ -33,6 +33,7 @@ import {
   THREE_WAY_PRE_REGISTERED_META,
   THREE_WAY_PRE_REGISTERED_SUMMARY,
 } from '@/data/benchmarkScorecard';
+import { HELD_OUT_V2_CASES } from '@/data/heldOutV2';
 import { cn } from '@/lib/utils';
 
 type FilterMode = 'all' | 'diagnosed' | 'refused' | 'negation';
@@ -77,6 +78,12 @@ export function BenchmarkDashboard() {
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
+          <Link
+            href="/about"
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#111113] px-2.5 py-1 font-sans text-xs font-medium text-[#d4d4d8] transition-colors hover:border-white/[0.18] hover:text-white"
+          >
+            <span>About</span>
+          </Link>
           <Link
             href="/?scenario=auth-timeout-ambiguous"
             className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/25 bg-amber-500/[0.08] px-2.5 py-1 font-sans text-xs font-medium text-amber-300 transition-colors hover:bg-amber-500/[0.14]"
@@ -241,6 +248,217 @@ export function BenchmarkDashboard() {
                 {activeStage.detail}
               </p>
             </div>
+          </div>
+        </section>
+
+        {/* Ordered Pre-Registered & Tuned Benchmark Progression: (1) Untuned Baseline -> (2) Held-Out v2 Stub -> (3) Dev Set v3 */}
+        <section className="rounded-2xl border border-white/[0.08] bg-[#111113] p-4 sm:p-6 space-y-4">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-sans text-sm font-semibold text-white">
+                1. Pre-Registered 15-Case Untuned Baseline (Locked {PRE_REGISTERED_15_BASELINE_META.datasetCommit} · 2/10)
+              </h2>
+              <span className="rounded-full border border-sky-500/25 bg-sky-500/[0.08] px-2.5 py-0.5 font-mono text-[10.5px] font-medium text-sky-300">
+                Dataset Commit {PRE_REGISTERED_15_BASELINE_META.datasetCommit} ·{' '}
+                {PRE_REGISTERED_15_BASELINE_META.authoringProvenance}
+              </span>
+            </div>
+            <p className="font-sans text-xs leading-relaxed text-[#a1a1aa]">
+              {PRE_REGISTERED_15_BASELINE_META.honestyNote}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+            <div className="rounded-xl border border-white/[0.06] bg-black p-3 space-y-1">
+              <div className="text-[11px] text-[#a1a1aa]">New Unseen Classes (7)</div>
+              <div className="font-mono text-lg font-semibold text-amber-300">
+                {PRE_REGISTERED_15_BASELINE_META.unseenClassRecall}
+              </div>
+            </div>
+            <div className="rounded-xl border border-white/[0.06] bg-black p-3 space-y-1">
+              <div className="text-[11px] text-[#a1a1aa]">Format Variants (3)</div>
+              <div className="font-mono text-lg font-semibold text-sky-300">
+                {PRE_REGISTERED_15_BASELINE_META.formatVariantRecall}
+              </div>
+            </div>
+            <div className="rounded-xl border border-white/[0.06] bg-black p-3 space-y-1">
+              <div className="text-[11px] text-[#a1a1aa]">Non-Failure Wrong Confident</div>
+              <div className="font-mono text-lg font-semibold text-emerald-400">
+                0 / 5
+              </div>
+            </div>
+            <div className="rounded-xl border border-white/[0.06] bg-black p-3 space-y-1">
+              <div className="text-[11px] text-[#a1a1aa]">Verified Citations</div>
+              <div className="font-mono text-lg font-semibold text-white">
+                {PRE_REGISTERED_15_BASELINE_META.verifiedCitations}/
+                {PRE_REGISTERED_15_BASELINE_META.verifiedCitations} (
+                {PRE_REGISTERED_15_BASELINE_META.strippedCitations} stripped)
+              </div>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto rounded-xl border border-white/[0.06] bg-black">
+            <table className="w-full border-collapse text-left font-sans text-xs">
+              <thead>
+                <tr className="border-b border-white/[0.06] text-[11px] text-[#a1a1aa]">
+                  <th className="px-3.5 py-2.5 font-medium">Case ID</th>
+                  <th className="px-3.5 py-2.5 font-medium">Category</th>
+                  <th className="px-3.5 py-2.5 font-medium">3-Way Expected</th>
+                  <th className="px-3.5 py-2.5 font-medium">Observed (Untuned)</th>
+                  <th className="px-3.5 py-2.5 font-medium">Cites</th>
+                  <th className="px-3.5 py-2.5 font-medium">Notes</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06]">
+                {PRE_REGISTERED_15_BASELINE_ROWS.map((row) => {
+                  const isMiss =
+                    row.threeWayExpected === 'grounded' && row.actualVerdict !== 'grounded';
+                  return (
+                    <tr key={row.id} className="align-top">
+                      <td className="px-3.5 py-2 font-mono text-[11px] text-white">{row.id}</td>
+                      <td className="px-3.5 py-2 font-mono text-[11px] text-[#a1a1aa]">
+                        {row.category}
+                      </td>
+                      <td className="px-3.5 py-2 font-mono text-[11px] text-[#d4d4d8]">
+                        {row.threeWayExpected}
+                      </td>
+                      <td
+                        className={cn(
+                          'px-3.5 py-2 font-mono text-[11px]',
+                          row.actualVerdict === 'grounded'
+                            ? 'text-emerald-300'
+                            : isMiss
+                              ? 'text-amber-300'
+                              : 'text-[#d4d4d8]'
+                        )}
+                      >
+                        {row.actualVerdict} ({row.confidencePct}%)
+                      </td>
+                      <td className="px-3.5 py-2 font-mono text-[11px] text-sky-300 whitespace-nowrap">
+                        {row.verifiedCitations}/{row.verifiedCitations + row.strippedCitations}
+                      </td>
+                      <td className="px-3.5 py-2 text-[11px] text-[#a1a1aa]">{row.note}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-white/[0.08] bg-[#111113] p-4 sm:p-6 space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-sans text-sm font-semibold text-white">
+              2. Held-Out v2 (Placeholder / Stub — Author Cases Pending)
+            </h2>
+            <span className="rounded-full border border-white/[0.12] bg-black px-2.5 py-0.5 font-mono text-[10.5px] font-medium text-[#d4d4d8]">
+              {HELD_OUT_V2_CASES.length} cases committed
+            </span>
+          </div>
+          <p className="font-sans text-xs leading-relaxed text-[#a1a1aa]">
+            <code className="font-mono text-[#e4e4e7]">src/data/heldOutV2.ts</code> is intentionally
+            an empty stub formatted per{' '}
+            <code className="font-mono text-[#e4e4e7]">docs/heldout-v2-template.md</code> until the
+            project author commits independent, uninspected public incident captures. No generalization
+            metrics are claimed from this slot yet.
+          </p>
+        </section>
+
+        <section className="rounded-2xl border border-white/[0.08] bg-[#111113] p-4 sm:p-6 space-y-4">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-sans text-sm font-semibold text-white">
+                3. Dev Set v3 (Tuned) — Declarative Signature Pack &amp; 3-Way Verdict
+              </h2>
+              <span className="rounded-full border border-amber-500/30 bg-amber-500/[0.08] px-2.5 py-0.5 font-mono text-[10.5px] font-medium text-amber-300">
+                Rules written with knowledge of these cases; measures coverage, not generalization
+              </span>
+              <span className="rounded-full border border-emerald-500/25 bg-emerald-500/[0.08] px-2.5 py-0.5 font-mono text-[10.5px] font-medium text-emerald-300">
+                Rule Pack {DEV_SET_V3_TUNED_META.rulePackCommit} · Dataset{' '}
+                {DEV_SET_V3_TUNED_META.datasetCommit} ·{' '}
+                {DEV_SET_V3_TUNED_META.authoringProvenance}
+              </span>
+            </div>
+            <p className="font-sans text-xs leading-relaxed text-[#a1a1aa]">
+              {DEV_SET_V3_TUNED_META.honestyNote}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+            <div className="rounded-xl border border-white/[0.06] bg-black p-3 space-y-1">
+              <div className="text-[11px] text-[#a1a1aa]">New Unseen Classes (7)</div>
+              <div className="font-mono text-lg font-semibold text-emerald-300">
+                {DEV_SET_V3_TUNED_META.unseenClassRecall}
+              </div>
+            </div>
+            <div className="rounded-xl border border-white/[0.06] bg-black p-3 space-y-1">
+              <div className="text-[11px] text-[#a1a1aa]">Format Variants (3)</div>
+              <div className="font-mono text-lg font-semibold text-emerald-300">
+                {DEV_SET_V3_TUNED_META.formatVariantRecall}
+              </div>
+            </div>
+            <div className="rounded-xl border border-white/[0.06] bg-black p-3 space-y-1">
+              <div className="text-[11px] text-[#a1a1aa]">Non-Failure Wrong Confident</div>
+              <div className="font-mono text-lg font-semibold text-emerald-400">
+                0 / 5
+              </div>
+            </div>
+            <div className="rounded-xl border border-white/[0.06] bg-black p-3 space-y-1">
+              <div className="text-[11px] text-[#a1a1aa]">Verified Citations</div>
+              <div className="font-mono text-lg font-semibold text-white">
+                {DEV_SET_V3_TUNED_META.verifiedCitations}/
+                {DEV_SET_V3_TUNED_META.verifiedCitations} (
+                {DEV_SET_V3_TUNED_META.strippedCitations} stripped)
+              </div>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto rounded-xl border border-white/[0.06] bg-black">
+            <table className="w-full border-collapse text-left font-sans text-xs">
+              <thead>
+                <tr className="border-b border-white/[0.06] text-[11px] text-[#a1a1aa]">
+                  <th className="px-3.5 py-2.5 font-medium">Case ID</th>
+                  <th className="px-3.5 py-2.5 font-medium">Category</th>
+                  <th className="px-3.5 py-2.5 font-medium">3-Way Expected</th>
+                  <th className="px-3.5 py-2.5 font-medium">Observed (Dev Set v3)</th>
+                  <th className="px-3.5 py-2.5 font-medium">Cites</th>
+                  <th className="px-3.5 py-2.5 font-medium">Notes</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06]">
+                {DEV_SET_V3_TUNED_ROWS.map((row) => {
+                  const isMiss =
+                    row.threeWayExpected === 'grounded' && row.actualVerdict !== 'grounded';
+                  return (
+                    <tr key={row.id} className="align-top">
+                      <td className="px-3.5 py-2 font-mono text-[11px] text-white">{row.id}</td>
+                      <td className="px-3.5 py-2 font-mono text-[11px] text-[#a1a1aa]">
+                        {row.category}
+                      </td>
+                      <td className="px-3.5 py-2 font-mono text-[11px] text-[#d4d4d8]">
+                        {row.threeWayExpected}
+                      </td>
+                      <td
+                        className={cn(
+                          'px-3.5 py-2 font-mono text-[11px]',
+                          row.actualVerdict === 'grounded'
+                            ? 'text-emerald-300'
+                            : isMiss
+                              ? 'text-amber-300'
+                              : 'text-[#d4d4d8]'
+                        )}
+                      >
+                        {row.actualVerdict} ({row.confidencePct}%)
+                      </td>
+                      <td className="px-3.5 py-2 font-mono text-[11px] text-sky-300 whitespace-nowrap">
+                        {row.verifiedCitations}/{row.verifiedCitations + row.strippedCitations}
+                      </td>
+                      <td className="px-3.5 py-2 text-[11px] text-[#a1a1aa]">{row.note}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         </section>
 
@@ -781,197 +999,6 @@ export function BenchmarkDashboard() {
                     <td className="px-3.5 py-2 text-[11px] text-[#a1a1aa]">{row.note}</td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        {/* 8. Pre-Registered 15-Case Untuned Baseline (Locked Commit 2cc05f3) */}
-        <section className="rounded-2xl border border-white/[0.08] bg-[#111113] p-4 sm:p-6 space-y-4">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-sans text-sm font-semibold text-white">
-                Pre-Registered 15-Case Untuned Local Baseline (Not Tuned)
-              </h2>
-              <span className="rounded-full border border-sky-500/25 bg-sky-500/[0.08] px-2.5 py-0.5 font-mono text-[10.5px] font-medium text-sky-300">
-                Dataset Commit {PRE_REGISTERED_15_BASELINE_META.datasetCommit} ·{' '}
-                {PRE_REGISTERED_15_BASELINE_META.authoringProvenance}
-              </span>
-            </div>
-            <p className="font-sans text-xs leading-relaxed text-[#a1a1aa]">
-              {PRE_REGISTERED_15_BASELINE_META.honestyNote}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl border border-white/[0.06] bg-black p-3 space-y-1">
-              <div className="text-[11px] text-[#a1a1aa]">New Unseen Classes (7)</div>
-              <div className="font-mono text-lg font-semibold text-amber-300">
-                {PRE_REGISTERED_15_BASELINE_META.unseenClassRecall}
-              </div>
-            </div>
-            <div className="rounded-xl border border-white/[0.06] bg-black p-3 space-y-1">
-              <div className="text-[11px] text-[#a1a1aa]">Format Variants (3)</div>
-              <div className="font-mono text-lg font-semibold text-sky-300">
-                {PRE_REGISTERED_15_BASELINE_META.formatVariantRecall}
-              </div>
-            </div>
-            <div className="rounded-xl border border-white/[0.06] bg-black p-3 space-y-1">
-              <div className="text-[11px] text-[#a1a1aa]">Non-Failure Wrong Confident</div>
-              <div className="font-mono text-lg font-semibold text-emerald-400">
-                0 / 5
-              </div>
-            </div>
-            <div className="rounded-xl border border-white/[0.06] bg-black p-3 space-y-1">
-              <div className="text-[11px] text-[#a1a1aa]">Verified Citations</div>
-              <div className="font-mono text-lg font-semibold text-white">
-                {PRE_REGISTERED_15_BASELINE_META.verifiedCitations}/
-                {PRE_REGISTERED_15_BASELINE_META.verifiedCitations} (
-                {PRE_REGISTERED_15_BASELINE_META.strippedCitations} stripped)
-              </div>
-            </div>
-          </div>
-
-          <div className="overflow-x-auto rounded-xl border border-white/[0.06] bg-black">
-            <table className="w-full border-collapse text-left font-sans text-xs">
-              <thead>
-                <tr className="border-b border-white/[0.06] text-[11px] text-[#71717a]">
-                  <th className="px-3.5 py-2.5 font-medium">Case ID</th>
-                  <th className="px-3.5 py-2.5 font-medium">Category</th>
-                  <th className="px-3.5 py-2.5 font-medium">3-Way Expected</th>
-                  <th className="px-3.5 py-2.5 font-medium">Observed (Untuned)</th>
-                  <th className="px-3.5 py-2.5 font-medium">Cites</th>
-                  <th className="px-3.5 py-2.5 font-medium">Notes</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/[0.06]">
-                {PRE_REGISTERED_15_BASELINE_ROWS.map((row) => {
-                  const isMiss =
-                    row.threeWayExpected === 'grounded' && row.actualVerdict !== 'grounded';
-                  return (
-                    <tr key={row.id} className="align-top">
-                      <td className="px-3.5 py-2 font-mono text-[11px] text-white">{row.id}</td>
-                      <td className="px-3.5 py-2 font-mono text-[11px] text-[#a1a1aa]">
-                        {row.category}
-                      </td>
-                      <td className="px-3.5 py-2 font-mono text-[11px] text-[#d4d4d8]">
-                        {row.threeWayExpected}
-                      </td>
-                      <td
-                        className={cn(
-                          'px-3.5 py-2 font-mono text-[11px]',
-                          row.actualVerdict === 'grounded'
-                            ? 'text-emerald-300'
-                            : isMiss
-                              ? 'text-amber-300'
-                              : 'text-[#d4d4d8]'
-                        )}
-                      >
-                        {row.actualVerdict} ({row.confidencePct}%)
-                      </td>
-                      <td className="px-3.5 py-2 font-mono text-[11px] text-sky-300 whitespace-nowrap">
-                        {row.verifiedCitations}/{row.verifiedCitations + row.strippedCitations}
-                      </td>
-                      <td className="px-3.5 py-2 text-[11px] text-[#a1a1aa]">{row.note}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        {/* 9. Dev Set v3 (Tuned) — Published Alongside Untuned Baseline */}
-        <section className="rounded-2xl border border-white/[0.08] bg-[#111113] p-4 sm:p-6 space-y-4">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-sans text-sm font-semibold text-white">
-                Dev Set v3 (Tuned) — Declarative Signature Pack &amp; 3-Way Verdict
-              </h2>
-              <span className="rounded-full border border-emerald-500/25 bg-emerald-500/[0.08] px-2.5 py-0.5 font-mono text-[10.5px] font-medium text-emerald-300">
-                Rule Pack {DEV_SET_V3_TUNED_META.rulePackCommit} · Dataset{' '}
-                {DEV_SET_V3_TUNED_META.datasetCommit} ·{' '}
-                {DEV_SET_V3_TUNED_META.authoringProvenance}
-              </span>
-            </div>
-            <p className="font-sans text-xs leading-relaxed text-[#a1a1aa]">
-              {DEV_SET_V3_TUNED_META.honestyNote}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl border border-white/[0.06] bg-black p-3 space-y-1">
-              <div className="text-[11px] text-[#a1a1aa]">New Unseen Classes (7)</div>
-              <div className="font-mono text-lg font-semibold text-emerald-300">
-                {DEV_SET_V3_TUNED_META.unseenClassRecall}
-              </div>
-            </div>
-            <div className="rounded-xl border border-white/[0.06] bg-black p-3 space-y-1">
-              <div className="text-[11px] text-[#a1a1aa]">Format Variants (3)</div>
-              <div className="font-mono text-lg font-semibold text-emerald-300">
-                {DEV_SET_V3_TUNED_META.formatVariantRecall}
-              </div>
-            </div>
-            <div className="rounded-xl border border-white/[0.06] bg-black p-3 space-y-1">
-              <div className="text-[11px] text-[#a1a1aa]">Non-Failure Wrong Confident</div>
-              <div className="font-mono text-lg font-semibold text-emerald-400">
-                0 / 5
-              </div>
-            </div>
-            <div className="rounded-xl border border-white/[0.06] bg-black p-3 space-y-1">
-              <div className="text-[11px] text-[#a1a1aa]">Verified Citations</div>
-              <div className="font-mono text-lg font-semibold text-white">
-                {DEV_SET_V3_TUNED_META.verifiedCitations}/
-                {DEV_SET_V3_TUNED_META.verifiedCitations} (
-                {DEV_SET_V3_TUNED_META.strippedCitations} stripped)
-              </div>
-            </div>
-          </div>
-
-          <div className="overflow-x-auto rounded-xl border border-white/[0.06] bg-black">
-            <table className="w-full border-collapse text-left font-sans text-xs">
-              <thead>
-                <tr className="border-b border-white/[0.06] text-[11px] text-[#71717a]">
-                  <th className="px-3.5 py-2.5 font-medium">Case ID</th>
-                  <th className="px-3.5 py-2.5 font-medium">Category</th>
-                  <th className="px-3.5 py-2.5 font-medium">3-Way Expected</th>
-                  <th className="px-3.5 py-2.5 font-medium">Observed (Dev Set v3)</th>
-                  <th className="px-3.5 py-2.5 font-medium">Cites</th>
-                  <th className="px-3.5 py-2.5 font-medium">Notes</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/[0.06]">
-                {DEV_SET_V3_TUNED_ROWS.map((row) => {
-                  const isMiss =
-                    row.threeWayExpected === 'grounded' && row.actualVerdict !== 'grounded';
-                  return (
-                    <tr key={row.id} className="align-top">
-                      <td className="px-3.5 py-2 font-mono text-[11px] text-white">{row.id}</td>
-                      <td className="px-3.5 py-2 font-mono text-[11px] text-[#a1a1aa]">
-                        {row.category}
-                      </td>
-                      <td className="px-3.5 py-2 font-mono text-[11px] text-[#d4d4d8]">
-                        {row.threeWayExpected}
-                      </td>
-                      <td
-                        className={cn(
-                          'px-3.5 py-2 font-mono text-[11px]',
-                          row.actualVerdict === 'grounded'
-                            ? 'text-emerald-300'
-                            : isMiss
-                              ? 'text-amber-300'
-                              : 'text-[#d4d4d8]'
-                        )}
-                      >
-                        {row.actualVerdict} ({row.confidencePct}%)
-                      </td>
-                      <td className="px-3.5 py-2 font-mono text-[11px] text-sky-300 whitespace-nowrap">
-                        {row.verifiedCitations}/{row.verifiedCitations + row.strippedCitations}
-                      </td>
-                      <td className="px-3.5 py-2 text-[11px] text-[#a1a1aa]">{row.note}</td>
-                    </tr>
-                  );
-                })}
               </tbody>
             </table>
           </div>

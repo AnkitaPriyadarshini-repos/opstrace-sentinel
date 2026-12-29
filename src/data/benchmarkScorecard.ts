@@ -69,9 +69,9 @@ export const BENCHMARK_METRICS = {
   verifiedCitations: 32,
   strippedCitations: 0,
   totalAttemptedCitations: 32,
-  vitestPassed: 129,
-  vitestTotal: 129,
-  vitestSuites: 20,
+  vitestPassed: 139,
+  vitestTotal: 139,
+  vitestSuites: 21,
   goldenEvalScenarios: 4,
 } as const;
 
@@ -979,7 +979,7 @@ export const DEV_SET_V3_TUNED_META = {
   verifiedCitations: 44,
   strippedCitations: 0,
   honestyNote:
-    'Dev set v3 (tuned): re-evaluation of the same 15 cases from commit 2cc05f3 after committing the declarative public-doc signature pack and 3-way verdict at commit 44786b6. Published strictly alongside the untouched 2/10 untuned baseline (never replacing it) and NOT claimed as held-out generalization. pr12-03 (Nginx worker_connections) was left untuned at no_failure_signature_found (1 false non-grounded miss), pr12-09 returned no_failure_signature_found instead of insufficient_evidence, and pr12-10 correctly emitted no_failure_signature_found.',
+    'Rules written with knowledge of these cases; measures coverage, not generalization. Re-evaluation of the same 15 cases from commit 2cc05f3 after committing DECLARATIVE_SIGNATURE_PACK and the 3-way verdict at commit 44786b6, published beside the untouched 2/10 untuned baseline (never replacing it). pr12-03 (Nginx "worker_connections are not enough") was left unfixed at no_failure_signature_found because negation.ts internal multi-word check matched "not enough$" inside the literal Nginx error string; left frozen post-run to avoid overfitting.',
 } as const;
 
 export const DEV_SET_V3_TUNED_ROWS: PreRegistered15BaselineRow[] = [
@@ -1014,7 +1014,7 @@ export const DEV_SET_V3_TUNED_ROWS: PreRegistered15BaselineRow[] = [
     verifiedCitations: 3,
     strippedCitations: 0,
     kwMatched: false,
-    note: 'Safe non-grounded miss (not tuned post-run): Nginx worker_connections wording did not trigger active failure regexes.',
+    note: 'Left unfixed post-run (no_failure_signature_found): negation.ts matched "not enough$" inside literal "worker_connections are not enough"; kept frozen at 44786b6.',
   },
   {
     id: 'pr12-04-aws-kms-key-disabled',

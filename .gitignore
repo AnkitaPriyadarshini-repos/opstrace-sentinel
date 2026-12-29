@@ -26,3 +26,5 @@ amplifyconfiguration.json
 
 .secrets/
 /amplify.local.json
+/test-results/
+/playwright-report/

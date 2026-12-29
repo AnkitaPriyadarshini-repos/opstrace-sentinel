@@ -78,6 +78,7 @@ export const DECLARATIVE_SIGNATURE_PACK: DeclarativeSignatureRule[] = [
   },
 
   // Source: https://nginx.org/en/docs/ngx_core_module.html#worker_connections
+  // Note: pr12-03 missed at 44786b6 because negation.ts flags "not enough$" inside "worker_connections are not enough"; kept frozen post-run.
   {
     id: 'nginx-worker-connections-exhausted',
     domain: 'Nginx Worker Connections Exhaustion',
@@ -114,7 +115,7 @@ export const DECLARATIVE_SIGNATURE_PACK: DeclarativeSignatureRule[] = [
     telemetryGate: 'always_causal',
   },
 
-  // Source: https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html#nat-gateway-cloudwatch-metrics
+  // Source: https://docs.aws.amazon.com/vpc/latest/userguide/metrics-dimensions-nat-gateway.html
   {
     id: 'aws-nat-snat-port-exhaustion',
     domain: 'AWS NAT Gateway SNAT Port Exhaustion',
@@ -155,7 +156,7 @@ export const DECLARATIVE_SIGNATURE_PACK: DeclarativeSignatureRule[] = [
   },
 
   // Source: https://istio.io/latest/docs/reference/config/security/peer_authentication/
-  // Source: https://www.envoyproxy.io/docs/envoy/latest/configuration/observability/access_log/usage#config-access-log-format-response-flags
+  // Source: https://www.envoyproxy.io/docs/envoy/latest/configuration/observability/access_log/usage#config-access-log-default-format
   {
     id: 'istio-strict-mtls-mismatch',
     domain: 'Istio STRICT PeerAuthentication / mTLS Mismatch',
@@ -193,7 +194,7 @@ export const DECLARATIVE_SIGNATURE_PACK: DeclarativeSignatureRule[] = [
     telemetryGate: 'k8s_oom_termination',
   },
 
-  // Source: https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#example-states
+  // Source: https://kubernetes.io/docs/concepts/containers/images/
   {
     id: 'k8s-imagepull',
     domain: 'Kubernetes Registry / ImagePull',
@@ -273,7 +274,7 @@ export const DECLARATIVE_SIGNATURE_PACK: DeclarativeSignatureRule[] = [
     telemetryGate: 'k8s_crashloop_cause',
   },
 
-  // Source: https://docs.aws.amazon.com/lambda/latest/dg/troubleshooting-execution.html
+  // Source: https://docs.aws.amazon.com/lambda/latest/dg/troubleshooting-invocation.html
   {
     id: 'aws-lambda-timeout',
     domain: 'AWS Lambda / CloudWatch Execution',
@@ -294,7 +295,7 @@ export const DECLARATIVE_SIGNATURE_PACK: DeclarativeSignatureRule[] = [
     telemetryGate: 'lambda_timeout_cause',
   },
 
-  // Source: https://www.postgresql.org/docs/current/view-pg-stat-activity.html
+  // Source: https://www.postgresql.org/docs/current/monitoring-stats.html#MONITORING-PG-STAT-ACTIVITY-VIEW
   // Source: https://www.pgbouncer.org/usage.html
   {
     id: 'db-lock-pool',
@@ -321,7 +322,7 @@ export const DECLARATIVE_SIGNATURE_PACK: DeclarativeSignatureRule[] = [
     telemetryGate: 'db_pool_activity',
   },
 
-  // Source: https://www.envoyproxy.io/docs/envoy/latest/configuration/observability/access_log/usage#config-access-log-format-response-flags
+  // Source: https://www.envoyproxy.io/docs/envoy/latest/configuration/observability/access_log/usage#config-access-log-default-format
   {
     id: 'envoy-upstream',
     domain: 'Envoy / Ingress Proxy 5xx',

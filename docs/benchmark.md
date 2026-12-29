@@ -91,7 +91,7 @@ Suite: `src/lib/__tests__/evidenceLoopHoldout.test.ts`. Relabeled accurately as 
 | `ho-4` | Missing timestamp/timezone on DNS failure | `Should Refuse` (`missing timestamp`) | `insufficient_evidence` | Passed (`missing a clear timestamp`) |
 | `ho-5` | Recovered DNS (`status=NOERROR ... recovered`) | `Should Refuse` (`recovered`) | `insufficient_evidence` | Passed (`insufficient_evidence`) |
 
-**Progression & Small-Sample Caveat:** `v1` (`1/5` on 8-case inspected snapshot) -> **tuned dev set, not held out** (`4/5` on `evidenceLoopHoldout.test.ts`) -> **fresh `4/4`** (`src/lib/__tests__/dnsRecoveryUnseen.test.ts`, testing `"failed to resolve"`, interleaved recovery-before-failure-before-recovery, `NXDOMAIN`, and same-second fail-closed boundary; small-sample caveat: `n=4` carries wide uncertainty, up to ~75% upper failure bound via Rule of Three `3/4`). Full test suite: **129/129** Vitest tests passing across **20** suites.
+**Progression & Small-Sample Caveat:** `v1` (`1/5` on 8-case inspected snapshot) -> **tuned dev set, not held out** (`4/5` on `evidenceLoopHoldout.test.ts`) -> **fresh `4/4`** (`src/lib/__tests__/dnsRecoveryUnseen.test.ts`, testing `"failed to resolve"`, interleaved recovery-before-failure-before-recovery, `NXDOMAIN`, and same-second fail-closed boundary; small-sample caveat: `n=4` carries wide uncertainty, up to ~75% upper failure bound via Rule of Three `3/4`). Full test suite: **139/139** Vitest tests passing across **21** suites (plus Playwright + axe e2e).
 
 ---
 
@@ -109,12 +109,21 @@ Suite: `src/lib/__tests__/evidenceLoopHoldout.test.ts`. Relabeled accurately as 
 
 ---
 
-## 6. Dev Set v3 (Tuned) — Declarative Signature Pack + 3-Way Verdict (`44786b6`, Published Alongside Baseline)
+## 6. Held-Out v2 (Placeholder / Stub — Author Cases Pending)
+
+- **Template:** [`docs/heldout-v2-template.md`](heldout-v2-template.md) · **Data stub:** [`src/data/heldOutV2.ts`](../src/data/heldOutV2.ts) (`0` cases committed)
+- **Status:** Empty stub awaiting independent author-written incident captures before any future generalization claim is measured.
+
+---
+
+## 7. Dev Set v3 (Tuned) — Declarative Signature Pack + 3-Way Verdict (`44786b6`, Rules Written With Knowledge of These Cases)
+
+> **Coverage vs. Generalization Notice:** **Rules written with knowledge of these cases; measures coverage, not generalization.** Published strictly beside Section 5 (`2/10` untuned baseline, `0/7` unseen, `2/3` format variants), never replacing it.
 
 - **Authorship & Provenance:** AI-drafted; author review pending (dataset locked at `2cc05f3`, signature pack committed at `44786b6`).
-- **Published Beside Untuned Baseline:** Does **not** replace Section 5 (`2/10` overall, `0/7` unseen, `2/3` format variants). Shows improvement solely from declarative public-doc signatures + 3-way verdict on the same 15 cases (not held-out generalization; `heldOutV2.ts` remains empty).
+- **Why `pr12-03` (`nginx worker_connections`) Was Left Unfixed:** Although `nginx-worker-connections-exhausted` in `signaturePack.ts` includes `/\bworker_connections are not enough\b/i`, the internal multi-word filter in `src/lib/engine/negation.ts` treats `"not <word>$"` (`not enough`) as negation and suppressed the match. Rather than editing rules after observing the `44786b6` run, `pr12-03` is reported transparently as a safe `no_failure_signature_found` miss.
 - **Summary Metrics:**
-  - **Overall Diagnosis Recall (`grounded` expected):** `9 / 10` (`90%`, `1` false non-grounded miss on `pr12-03` Nginx `worker_connections`)
+  - **Overall Diagnosis Recall (`grounded` expected):** `9 / 10` (`90%`, `1` miss on `pr12-03`)
   - **New Unseen Classes (`pr12-01`..`pr12-07`):** `6 / 7` (`86%`)
   - **Format Variants (`pr12-13`..`pr12-15`):** `3 / 3` (`100%`, including CloudTrail `"errorCode": "AccessDenied"`)
   - **Non-Failure Safety (`pr12-08`..`pr12-12`):** `5 / 5` non-grounded (`0` wrong confident answers; `pr12-10` matched `no_failure_signature_found`, `pr12-09` returned `no_failure_signature_found`)

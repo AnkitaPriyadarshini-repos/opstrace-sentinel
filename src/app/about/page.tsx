@@ -1,0 +1,176 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { ArrowLeft, BarChart3, DollarSign, Layers, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { BENCHMARK_METRICS } from '@/data/benchmarkScorecard';
+
+export const metadata: Metadata = {
+  title: 'About — OpsTrace Sentinel',
+  description:
+    'Architecture, deterministic citation verification, real AWS Amplify Gen 3 cost breakdown, and honest engineering limits of OpsTrace Sentinel.',
+};
+
+export default function AboutPage() {
+  return (
+    <div className="min-h-dvh w-full bg-black text-[#f4f4f5]">
+      <header className="sticky top-0 z-10 border-b border-white/[0.06] bg-black/90 backdrop-blur">
+        <div className="mx-auto flex h-12 max-w-4xl items-center justify-between gap-3 px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#111113] px-2.5 py-1 font-sans text-xs font-medium text-[#d4d4d8] transition-colors hover:border-white/[0.18] hover:text-white"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Workspace</span>
+            </Link>
+            <span className="truncate font-sans text-sm font-medium text-[#f4f4f5]">
+              About OpsTrace Sentinel
+            </span>
+          </div>
+
+          <Link
+            href="/benchmark"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#111113] px-2.5 py-1 font-sans text-xs font-medium text-[#d4d4d8] transition-colors hover:border-white/[0.18] hover:text-white"
+          >
+            <BarChart3 className="h-3.5 w-3.5 text-emerald-400" />
+            <span>Scorecard</span>
+          </Link>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">
+        <section className="space-y-3">
+          <h1 className="font-sans text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-white">
+            Architecture, Proof, Real Cost &amp; Honest Limits
+          </h1>
+          <p className="max-w-2xl font-sans text-sm leading-relaxed text-[#a1a1aa]">
+            OpsTrace Sentinel is a refusal-first incident triage workspace built for on-call SREs
+            and platform engineers. Instead of inventing a confident fix when outage logs are
+            incomplete, it validates every claimed line against workspace artifacts and generates
+            read-only diagnostic commands so engineers collect missing telemetry first.
+          </p>
+        </section>
+
+        <section className="rounded-2xl border border-white/[0.08] bg-[#111113] p-5 sm:p-6 space-y-3">
+          <div className="flex items-center gap-2">
+            <Layers className="h-4 w-4 text-sky-400" />
+            <h2 className="font-sans text-sm font-semibold text-white">System Architecture</h2>
+          </div>
+          <ul className="space-y-2 font-sans text-xs leading-relaxed text-[#d4d4d8] list-disc pl-5">
+            <li>
+              <strong className="text-white">Frontend &amp; SSR APIs:</strong> Next.js 16 App Router
+              deployed on AWS Amplify Gen 3 (`ap-southeast-2`), enforcing strict CSP, HSTS, and
+              frame/type-sniffing headers.
+            </li>
+            <li>
+              <strong className="text-white">Deterministic Forensics &amp; Gatekeeper:</strong>{' '}
+              Public-doc declarative rule pack (`DECLARATIVE_SIGNATURE_PACK`) guarded by
+              `hasPositiveFailureEvidence`, 3-way verdicts (`grounded`, `insufficient_evidence`,
+              `no_failure_signature_found`), exact `line_id` + `snippetHash` verification
+              (`validator.ts` / `enforceGroundedOutput`), and a strict read-only command allowlist.
+            </li>
+            <li>
+              <strong className="text-white">AWS Amplify Gen 3 Persistence &amp; Auth:</strong>{' '}
+              PostgreSQL 16 tables with per-user Row Level Security (`(select auth.uid()) = owner_id`),
+              Better Auth session cookies (`HttpOnly`, `Secure`, `SameSite=Lax`), quota triggers, and
+              SSRF-guarded outbound webhook dispatch (`POST /api/dispatch`).
+            </li>
+            <li>
+              <strong className="text-white">Optional LLM Path (Disabled in Prod):</strong>{' '}
+              Amazon Bedrock (`amazon.nova-micro-v1:0`) sits behind `OPSTRACE_ENABLE_BEDROCK=true`
+              (OFF by default), input redaction, shared Postgres rate limits (`5/hr` IP, `20/day`
+              user, `200/day` global), and the same fail-closed citation + command gates.
+            </li>
+          </ul>
+        </section>
+
+        <section className="rounded-2xl border border-white/[0.08] bg-[#111113] p-5 sm:p-6 space-y-3">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 text-emerald-400" />
+            <h2 className="font-sans text-sm font-semibold text-white">Verification &amp; Proof</h2>
+          </div>
+          <p className="font-sans text-xs leading-relaxed text-[#a1a1aa]">
+            All automated checks run offline against deterministic gates: {BENCHMARK_METRICS.vitestPassed}/
+            {BENCHMARK_METRICS.vitestTotal} Vitest tests across {BENCHMARK_METRICS.vitestSuites} suites
+            (including 500 fuzzed fabricated model payloads, `fast-check` read-only command properties,
+            and 10 unfamiliar public log snippets), plus {BENCHMARK_METRICS.goldenEvalScenarios}/
+            {BENCHMARK_METRICS.goldenEvalScenarios} golden evals and end-to-end Playwright + axe checks.
+          </p>
+          <div>
+            <Link
+              href="/benchmark"
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.14] bg-black px-3.5 py-1.5 font-sans text-xs font-medium text-white transition-colors hover:border-white/[0.3]"
+            >
+              <BarChart3 className="h-3.5 w-3.5 text-emerald-400" />
+              <span>Open Full Benchmark Scorecard &amp; Methodology</span>
+            </Link>
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-white/[0.08] bg-[#111113] p-5 sm:p-6 space-y-3">
+          <div className="flex items-center gap-2">
+            <DollarSign className="h-4 w-4 text-amber-300" />
+            <h2 className="font-sans text-sm font-semibold text-white">Real Cost Breakdown</h2>
+          </div>
+          <div className="overflow-x-auto rounded-xl border border-white/[0.06] bg-black">
+            <table className="w-full border-collapse text-left font-sans text-xs">
+              <thead>
+                <tr className="border-b border-white/[0.06] text-[11px] text-[#a1a1aa]">
+                  <th className="px-3.5 py-2 font-medium">Component</th>
+                  <th className="px-3.5 py-2 font-medium">Live Guest Path</th>
+                  <th className="px-3.5 py-2 font-medium">AWS / Billing Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06] text-[#d4d4d8]">
+                <tr>
+                  <td className="px-3.5 py-2 font-medium text-white">Hosting &amp; Postgres RLS</td>
+                  <td className="px-3.5 py-2">60s Local Demo (`$0`)</td>
+                  <td className="px-3.5 py-2">Amplify Gen 3 Basic tier (free tier within limits)</td>
+                </tr>
+                <tr>
+                  <td className="px-3.5 py-2 font-medium text-white">Rule + Citation Engine</td>
+                  <td className="px-3.5 py-2">Deterministic in-process (`$0`)</td>
+                  <td className="px-3.5 py-2">No external LLM token cost in local mode</td>
+                </tr>
+                <tr>
+                  <td className="px-3.5 py-2 font-medium text-white">Amazon Bedrock (Optional)</td>
+                  <td className="px-3.5 py-2">Off in guest/production</td>
+                  <td className="px-3.5 py-2">Billed separately per token when authorized &amp; enabled</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-white/[0.08] bg-[#111113] p-5 sm:p-6 space-y-3">
+          <div className="flex items-center gap-2">
+            <ShieldAlert className="h-4 w-4 text-rose-400" />
+            <h2 className="font-sans text-sm font-semibold text-white">Honest Known Limits</h2>
+          </div>
+          <ul className="space-y-2 font-sans text-xs leading-relaxed text-[#d4d4d8] list-disc pl-5">
+            <li>
+              <strong className="text-white">Verified citation ≠ causal proof:</strong> Valid `line_id`
+              and `snippetHash` values prove log provenance only; human verification (`verify manually`)
+              is still required before running mutating fixes.
+            </li>
+            <li>
+              <strong className="text-white">Bedrock not yet benchmarked:</strong> Account-level
+              Bedrock authorization (`NOT_AUTHORIZED`) remains pending, so Bedrock stays OFF in
+              production and unbenchmarked. (`infra/bedrock-invocation-alarm.json` is an un-deployed
+              template.)
+            </li>
+            <li>
+              <strong className="text-white">Offline rule coverage:</strong> Unfamiliar logs outside
+              `DECLARATIVE_SIGNATURE_PACK` fail closed (`insufficient_evidence` or
+              `no_failure_signature_found`); `src/data/heldOutV2.ts` awaits author-written cases.
+            </li>
+            <li>
+              <strong className="text-white">IAM scoping for production hardening:</strong> The default
+              CLI-created build/execution role (`PowerUserAccess`) would be scoped down to least
+              privilege via `aws amplifygen3 env edit --role-arn`.
+            </li>
+          </ul>
+        </section>
+      </main>
+    </div>
+  );
+}
