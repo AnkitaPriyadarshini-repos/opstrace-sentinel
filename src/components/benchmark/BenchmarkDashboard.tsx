@@ -97,7 +97,8 @@ export function BenchmarkDashboard() {
             <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
             <span>
               Reproducible Evaluation · {BENCHMARK_METRICS.vitestPassed}/
-              {BENCHMARK_METRICS.vitestTotal} Automated Tests Passing
+              {BENCHMARK_METRICS.vitestTotal} Automated Tests Across{' '}
+              {BENCHMARK_METRICS.vitestSuites} Suites
             </span>
           </div>
           <h1 className="font-sans text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-white">
@@ -718,17 +719,20 @@ export function BenchmarkDashboard() {
           </div>
         </section>
 
-        {/* 7. Auth 504 DNS Follow-Up Holdout (ho-1 through ho-5, Untuned) */}
+        {/* 7. Auth 504 DNS Follow-Up Tuning Dev Set & Fresh Recovery Check */}
         <section className="rounded-2xl border border-white/[0.08] bg-[#111113] p-4 sm:p-6 space-y-4">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="font-sans text-sm font-semibold text-white">
-                Auth 504 DNS Follow-Up Holdout (Measured on Previous Engine Version)
+                Auth 504 DNS Follow-Up Correlation (Tuned Dev Set, Not Held Out)
               </h2>
               <span className="rounded-full border border-amber-500/25 bg-amber-500/[0.08] px-2.5 py-0.5 font-mono text-[10.5px] font-medium text-amber-300">
                 {DNS_CORRELATION_HOLDOUT_SUMMARY.summaryLabel}
               </span>
             </div>
+            <p className="font-mono text-[11px] text-emerald-300/90">
+              Progression: {DNS_CORRELATION_HOLDOUT_SUMMARY.progressionLabel}
+            </p>
             <p className="font-sans text-xs text-[#a1a1aa]">
               <code className="font-mono text-[#e4e4e7]">
                 {DNS_CORRELATION_HOLDOUT_SUMMARY.suiteFile}

@@ -30,6 +30,7 @@ import {
 import { CitationAuditProofResult, runCitationAuditProof } from '@/lib/engine/validator';
 import { downloadPostMortemMarkdown } from '@/lib/exportPostMortem';
 import { enforceGroundedOutput } from '@/lib/incident/guardrail';
+import { MAX_PASTED_LOG_BYTES, MAX_UPLOADED_DOC_BYTES } from '@/lib/security/limits';
 import {
   buildDependencyChain,
   ControlVerificationResult,
@@ -447,7 +448,17 @@ function OpsTraceDashboardInner() {
       if (!ext) {
         throw new Error(`Unsupported file "${file.name}". Allowed: .md, .txt, .json, .log`);
       }
+      if (file.size > MAX_UPLOADED_DOC_BYTES) {
+        throw new Error(
+          `File "${file.name}" exceeds the ${Math.round(MAX_UPLOADED_DOC_BYTES / 1024)} KB per-artifact limit.`
+        );
+      }
       const content = await file.text();
+      if (new Blob([content]).size > MAX_UPLOADED_DOC_BYTES) {
+        throw new Error(
+          `File "${file.name}" exceeds the ${Math.round(MAX_UPLOADED_DOC_BYTES / 1024)} KB per-artifact limit.`
+        );
+      }
       const category = inferDocumentCategory(file.name, ext, content);
       const summary = summarizeDocument(file.name, category, content);
 
@@ -946,6 +957,12 @@ function OpsTraceDashboardInner() {
     if (!activeWorkspace) return;
     let targetDocs = documents;
     if (pastedLog && pastedLog.trim()) {
+      const pastedBytes = new Blob([pastedLog]).size;
+      if (pastedBytes > MAX_PASTED_LOG_BYTES) {
+        throw new Error(
+          `Pasted log is ${Math.ceil(pastedBytes / 1024)} KB, exceeding the ${Math.round(MAX_PASTED_LOG_BYTES / 1024)} KB limit.`
+        );
+      }
       const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(11, 19);
       const fileName = `pasted-log-${stamp}.log`;
       const category = inferDocumentCategory(fileName, 'log', pastedLog);
@@ -968,6 +985,12 @@ function OpsTraceDashboardInner() {
 
   async function handleRecheckEvidence(pastedOutput: string) {
     if (!activeWorkspace || !pastedOutput.trim() || isAnalyzing) return;
+    const pastedBytes = new Blob([pastedOutput]).size;
+    if (pastedBytes > MAX_PASTED_LOG_BYTES) {
+      throw new Error(
+        `Follow-up evidence is ${Math.ceil(pastedBytes / 1024)} KB, exceeding the ${Math.round(MAX_PASTED_LOG_BYTES / 1024)} KB limit.`
+      );
+    }
     const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(11, 19);
     const fileName = `followup-evidence-${stamp}.log`;
     const category = inferDocumentCategory(fileName, 'log', pastedOutput);
@@ -1108,6 +1131,13 @@ function OpsTraceDashboardInner() {
     sourceKind: 'simulated-dns' | 'simulated-noisy' | 'custom-paste'
   ) {
     if (isStoryRunning) return;
+    const outputBytes = new Blob([rawOutput]).size;
+    if (outputBytes > MAX_PASTED_LOG_BYTES) {
+      setStoryError(
+        `Diagnostic output is ${Math.ceil(outputBytes / 1024)} KB, exceeding the ${Math.round(MAX_PASTED_LOG_BYTES / 1024)} KB limit.`
+      );
+      return;
+    }
     setIsStoryRunning(true);
     setStoryError(null);
     const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(11, 19);

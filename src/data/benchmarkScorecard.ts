@@ -54,7 +54,7 @@ export interface EvidenceLoopStage {
 }
 
 /**
- * Exact typed scorecard derived strictly from `npx vitest run` (10 suites, 60/60 passing)
+ * Exact typed scorecard derived strictly from `npx vitest run` (18 suites, 113/113 passing)
  * and `npx vitest run src/lib/__tests__/benchmark15.test.ts` (scripts/benchmark-15.ts).
  */
 export const BENCHMARK_METRICS = {
@@ -69,9 +69,9 @@ export const BENCHMARK_METRICS = {
   verifiedCitations: 32,
   strippedCitations: 0,
   totalAttemptedCitations: 32,
-  vitestPassed: 71,
-  vitestTotal: 71,
-  vitestSuites: 12,
+  vitestPassed: 113,
+  vitestTotal: 113,
+  vitestSuites: 18,
   goldenEvalScenarios: 4,
 } as const;
 
@@ -716,12 +716,15 @@ export interface DnsCorrelationHoldoutRow {
 
 export const DNS_CORRELATION_HOLDOUT_SUMMARY = {
   suiteFile: 'src/lib/__tests__/evidenceLoopHoldout.test.ts',
+  freshSuiteFile: 'src/lib/__tests__/dnsRecoveryUnseen.test.ts',
   totalCases: 5,
   passedExpectedIdeal: 4,
   safeFalseRefusals: 1,
   wrongConfidentAnswers: 0,
-  summaryLabel: '4/5 passed, 1 safe false refusal, 0 wrong confident answers (previous engine)',
-  note: 'Measured on the previous engine version (prior to the 6a/6c recovery fix): ho-1 ("did not answer" / "aborted") remained insufficient_evidence instead of fitting regexes to holdout phrasing, keeping wrong confident answers at 0. A fresh 4-case recovery holdout on the updated engine (src/lib/__tests__/dnsRecoveryUnseen.test.ts) passed 4/4 on its unedited first run.',
+  summaryLabel: '4/5 passed — tuned dev set, not held out (0 wrong confident answers)',
+  progressionLabel:
+    'v1 (1/5 on 8-case inspected snapshot) → tuned dev set, not held out (4/5 on evidenceLoopHoldout.test.ts) → fresh 4/4 (dnsRecoveryUnseen.test.ts)',
+  note: 'Relabeled accurately as a tuned dev set, not held out: built after iterating on the 5a–5c host/timestamp correlation rules. ho-1 ("did not answer" / "aborted") remained insufficient_evidence instead of fitting regexes to phrasing, keeping wrong confident answers at 0. Progression: v1 (1/5) → tuned dev set, not held out (4/5) → fresh 4/4 on src/lib/__tests__/dnsRecoveryUnseen.test.ts (small-sample caveat: n=4 carries wide uncertainty, up to ~75% upper failure bound via Rule of Three 3/4).',
 } as const;
 
 export const DNS_CORRELATION_HOLDOUT_CASES: DnsCorrelationHoldoutRow[] = [

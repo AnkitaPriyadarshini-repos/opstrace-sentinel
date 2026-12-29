@@ -25,6 +25,7 @@ import {
 } from '@/lib/engine/evidenceLoop';
 import { buildPostMortemMarkdown, downloadPostMortemMarkdown } from '@/lib/exportPostMortem';
 import { buildDependencyChain, runControlVerification } from '@/lib/incident/verification';
+import { MAX_PASTED_LOG_BYTES } from '@/lib/security/limits';
 import { cn, formatConfidence } from '@/lib/utils';
 import {
   AnalyzeIncidentResponse,
@@ -95,6 +96,8 @@ export function StoryFlow({
   const customFileRef = useRef<HTMLInputElement | null>(null);
 
   const activeStepIdx = STORY_STEPS.findIndex((s) => s.id === currentStep);
+
+  const evidenceTooLarge = new Blob([evidenceText]).size > MAX_PASTED_LOG_BYTES;
 
   const diagnosticCommands = useMemo(() => {
     const missing = step2Result?.missingEvidence ?? [
@@ -623,6 +626,14 @@ export function StoryFlow({
                   className="w-full min-w-0 resize-y rounded-xl border border-white/[0.1] bg-black px-3.5 py-2.5 font-mono text-xs leading-relaxed text-[#f4f4f5] placeholder:text-[#71717a] focus:border-white/[0.25] focus:outline-none disabled:opacity-60"
                 />
 
+                {evidenceTooLarge && (
+                  <p className="font-sans text-xs text-rose-300">
+                    Pasted diagnostic output exceeds the{' '}
+                    {Math.round(MAX_PASTED_LOG_BYTES / 1024)} KB per-artifact limit. Trim lines
+                    before running.
+                  </p>
+                )}
+
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
@@ -668,7 +679,7 @@ export function StoryFlow({
 
                 <button
                   type="button"
-                  disabled={!evidenceText.trim() || isRunning}
+                  disabled={!evidenceText.trim() || evidenceTooLarge || isRunning}
                   onClick={() => void onRunCombinedEvidence(evidenceText.trim(), draftSourceKind)}
                   className="inline-flex items-center gap-2 rounded-full bg-[#f4f4f5] px-4 py-2 font-sans text-xs font-medium text-black transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
                 >

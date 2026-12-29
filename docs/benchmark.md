@@ -79,9 +79,9 @@ Observed snapshot (not a pass/fail gate). Expected labels assigned by the author
 
 ---
 
-## 4. Auth 504 DNS Follow-Up Holdout (`src/lib/__tests__/evidenceLoopHoldout.test.ts`, Previous Engine Version)
+## 4. Auth 504 DNS Follow-Up Correlation (Tuned Dev Set, Not Held Out)
 
-Executed once on the **previous engine version** (prior to the `6a`/`6c` recovery-regex and timestamp-ordering fix) without tuning (**4/5 passed, 1 safe false refusal, 0 wrong confident answers** — intentionally untuned on `ho-1` rather than overfitting to holdout phrasing):
+Suite: `src/lib/__tests__/evidenceLoopHoldout.test.ts`. Relabeled accurately as a **tuned dev set, not held out** (created while iterating on the 5a–5c host/timestamp correlation rules prior to the `6a`/`6c` recovery-regex and timestamp-ordering fix): **4/5 passed, 1 safe false refusal, 0 wrong confident answers** (`ho-1` intentionally left uncodified rather than overfitting to phrasing):
 
 | Case | Scenario | Expected Ideal | Observed Verdict | Outcome |
 | --- | --- | --- | --- | --- |
@@ -91,4 +91,4 @@ Executed once on the **previous engine version** (prior to the `6a`/`6c` recover
 | `ho-4` | Missing timestamp/timezone on DNS failure | `Should Refuse` (`missing timestamp`) | `insufficient_evidence` | Passed (`missing a clear timestamp`) |
 | `ho-5` | Recovered DNS (`status=NOERROR ... recovered`) | `Should Refuse` (`recovered`) | `insufficient_evidence` | Passed (`insufficient_evidence`) |
 
-On the updated recovery rules (`src/lib/engine/analyzer.ts` with host-scoped, timestamp-ordered DNS recovery and negation-safe `isDnsRecoveryLine`), the fresh 4-case follow-up suite (`src/lib/__tests__/dnsRecoveryUnseen.test.ts`) passed **4/4** on its unedited first run (`"failed to resolve"`, interleaved recovery-before-failure-before-recovery, `NXDOMAIN`, and same-second fail-closed boundary).
+**Progression & Small-Sample Caveat:** `v1` (`1/5` on 8-case inspected snapshot) -> **tuned dev set, not held out** (`4/5` on `evidenceLoopHoldout.test.ts`) -> **fresh `4/4`** (`src/lib/__tests__/dnsRecoveryUnseen.test.ts`, testing `"failed to resolve"`, interleaved recovery-before-failure-before-recovery, `NXDOMAIN`, and same-second fail-closed boundary; small-sample caveat: `n=4` carries wide uncertainty, up to ~75% upper failure bound via Rule of Three `3/4`). Full test suite: **113/113** Vitest tests passing across **18** suites.

@@ -1,19 +1,16 @@
 import { NextRequest } from 'next/server';
 import {
+  ANALYZE_LIMITS,
+  MAX_PASTED_LOG_BYTES,
+  MAX_UPLOADED_DOC_BYTES,
+} from '@/lib/security/limits';
+import {
   AnalyzeIncidentRequest,
   DocumentCategory,
   SupportedFileExtension,
 } from '@/types/opstrace';
 
-export const ANALYZE_LIMITS = {
-  maxBodyBytes: 512 * 1024,
-  maxQueryChars: 2000,
-  maxDocuments: 40,
-  maxDocumentChars: 200_000,
-  maxTotalContentChars: 400_000,
-  maxTotalLines: 10_000,
-  maxHistoryItems: 40,
-} as const;
+export { ANALYZE_LIMITS, MAX_PASTED_LOG_BYTES, MAX_UPLOADED_DOC_BYTES };
 
 const VALID_FILE_TYPES = new Set<SupportedFileExtension>(['md', 'txt', 'json', 'log']);
 const VALID_CATEGORIES = new Set<DocumentCategory>(['runbook', 'log', 'telemetry', 'postmortem']);
@@ -144,11 +141,15 @@ export function validateAnalyzePayload(raw: unknown): ValidationResult<AnalyzeIn
     }
 
     const cleanContent = sanitizeLogText(d.content);
-    if (cleanContent.length > ANALYZE_LIMITS.maxDocumentChars) {
+    const contentBytes = Buffer.byteLength(cleanContent, 'utf8');
+    if (
+      cleanContent.length > ANALYZE_LIMITS.maxDocumentChars ||
+      contentBytes > ANALYZE_LIMITS.maxDocumentBytes
+    ) {
       return {
         ok: false,
         status: 413,
-        error: `Document "${d.fileName}" exceeds ${ANALYZE_LIMITS.maxDocumentChars} character limit.`,
+        error: `Document "${d.fileName}" exceeds ${Math.round(ANALYZE_LIMITS.maxDocumentBytes / 1024)} KB per-artifact limit.`,
       };
     }
 

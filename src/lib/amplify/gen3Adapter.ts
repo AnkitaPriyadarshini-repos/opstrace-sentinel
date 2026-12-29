@@ -4,7 +4,10 @@ import {
   SignUpResult,
   UploadDocumentInput,
 } from '@/lib/backend/interface';
+import { GEN3_USER_QUOTAS } from '@/lib/security/limits';
 import { createId, slugify } from '@/lib/utils';
+
+export { GEN3_USER_QUOTAS };
 import {
   AnalysisVerdict,
   AuthUser,
@@ -296,6 +299,10 @@ export class AmplifyGen3BackendAdapter implements OpsTraceBackendService {
 
     if (!res.ok) {
       const detail = await res.text().catch(() => '');
+      const quotaMatch = detail.match(/Quota exceeded:[^"}\n]+/);
+      if (quotaMatch) {
+        throw new Error(quotaMatch[0]);
+      }
       throw new Error(
         `Amplify Gen 3 Data API error (HTTP ${res.status}): ${detail.slice(0, 200) || res.statusText}`
       );
@@ -621,6 +628,12 @@ export class AmplifyGen3BackendAdapter implements OpsTraceBackendService {
   }
 
   async uploadDocument(input: UploadDocumentInput): Promise<KnowledgeDocument> {
+    const contentBytes = new TextEncoder().encode(input.content).byteLength;
+    if (contentBytes > GEN3_USER_QUOTAS.maxDocBytes) {
+      throw new Error(
+        `Artifact "${input.fileName}" is ${Math.ceil(contentBytes / 1024)} KB, exceeding the ${Math.round(GEN3_USER_QUOTAS.maxDocBytes / 1024)} KB per-artifact quota.`
+      );
+    }
     const cfg = await this.ensureConfig();
     const ownerId = await this.resolveOwnerId(cfg);
     const rowPayload = mapDocumentInputToGen3Row(input, ownerId);

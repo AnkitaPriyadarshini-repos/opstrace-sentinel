@@ -1,0 +1,211 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
+import { POST as postGen3Auth } from '@/app/api/gen3/auth/route';
+import {
+  AmplifyGen3BackendAdapter,
+  GEN3_USER_QUOTAS,
+} from '@/lib/amplify/gen3Adapter';
+import { MAX_PASTED_LOG_BYTES, MAX_UPLOADED_DOC_BYTES } from '@/lib/security/limits';
+import { resetRateLimitStores } from '@/lib/security/rateLimit';
+import { validateAnalyzePayload } from '@/lib/security/validation';
+
+const ORIGINAL_ENV = { ...process.env };
+
+afterEach(() => {
+  process.env = { ...ORIGINAL_ENV };
+  resetRateLimitStores();
+  vi.restoreAllMocks();
+});
+
+describe('Per-User Quotas, Max Log Size & Gen 3 Auth Rate Limits', () => {
+  it('rejects pasted/uploaded logs larger than 64 KB with HTTP 413 in validateAnalyzePayload', () => {
+    expect(MAX_PASTED_LOG_BYTES).toBe(64 * 1024);
+    expect(MAX_UPLOADED_DOC_BYTES).toBe(64 * 1024);
+
+    const oversized = 'x'.repeat(MAX_UPLOADED_DOC_BYTES + 1);
+    const result = validateAnalyzePayload({
+      query: 'Check log',
+      documents: [
+        {
+          id: 'doc_big',
+          fileName: 'oversized.log',
+          fileType: 'log',
+          category: 'log',
+          content: oversized,
+        },
+      ],
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.status).toBe(413);
+      expect(result.error).toContain('64 KB');
+    }
+  });
+
+  it('rejects uploads exceeding 64 KB in AmplifyGen3BackendAdapter before hitting PostgREST', async () => {
+    process.env.AMPLIFY_GEN3_API_URL = 'https://gen3-data.example.com/rest/v1';
+    process.env.AMPLIFY_GEN3_API_KEY = 'test-gen3-key';
+
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+
+    const adapter = new AmplifyGen3BackendAdapter();
+    await expect(
+      adapter.uploadDocument({
+        workspaceId: 'ws_1',
+        title: 'huge',
+        fileName: 'huge.log',
+        fileType: 'log',
+        category: 'log',
+        content: 'a'.repeat(GEN3_USER_QUOTAS.maxDocBytes + 10),
+        summary: 'huge file',
+      })
+    ).rejects.toThrow(/64 KB per-artifact quota/i);
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('surfaces clean PostgreSQL quota violation errors from Data API responses', async () => {
+    process.env.AMPLIFY_GEN3_API_URL = 'https://gen3-data.example.com/rest/v1';
+    process.env.AMPLIFY_GEN3_API_KEY = 'test-gen3-key';
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            code: '23514',
+            message: 'Quota exceeded: max 50 documents per user.',
+          }),
+          { status: 400, headers: { 'Content-Type': 'application/json' } }
+        )
+      )
+    );
+
+    const adapter = new AmplifyGen3BackendAdapter();
+    await expect(
+      adapter.uploadDocument({
+        workspaceId: 'ws_1',
+        title: 'ok',
+        fileName: 'ok.log',
+        fileType: 'log',
+        category: 'log',
+        content: 'ERROR sample line',
+        summary: '1 line',
+      })
+    ).rejects.toThrow(/Quota exceeded: max 50 documents per user\./);
+  });
+
+  it('enforces per-IP 429 rate limits on /api/gen3/auth signUp and resendVerification', async () => {
+    resetRateLimitStores();
+    process.env.AMPLIFY_BACKEND_URL = 'https://abc123.backend.amplify.app';
+    process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY = 'hpk_v1.test';
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({ token: null, user: { id: 'u1', emailVerified: false } }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      )
+    );
+
+    // Sign-up limit defaults to 5 per 15 min per IP; 6th attempt must return 429
+    for (let i = 0; i < 5; i++) {
+      const res = await postGen3Auth(
+        new NextRequest('https://preview-k4lg--opstrace-sentinel.amplify.app/api/gen3/auth', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-forwarded-for': '203.0.113.42',
+            origin: 'https://preview-k4lg--opstrace-sentinel.amplify.app',
+            host: 'preview-k4lg--opstrace-sentinel.amplify.app',
+          },
+          body: JSON.stringify({
+            action: 'signUp',
+            email: `user${i}@example.org`,
+            password: 'StrongPassword123!',
+          }),
+        })
+      );
+      expect(res.status).toBe(200);
+    }
+
+    const blockedSignUp = await postGen3Auth(
+      new NextRequest('https://preview-k4lg--opstrace-sentinel.amplify.app/api/gen3/auth', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-forwarded-for': '203.0.113.42',
+          origin: 'https://preview-k4lg--opstrace-sentinel.amplify.app',
+          host: 'preview-k4lg--opstrace-sentinel.amplify.app',
+        },
+        body: JSON.stringify({
+          action: 'signUp',
+          email: 'user6@example.org',
+          password: 'StrongPassword123!',
+        }),
+      })
+    );
+    expect(blockedSignUp.status).toBe(429);
+    expect(blockedSignUp.headers.get('retry-after')).toBeTruthy();
+
+    // Different IP can resend up to 3 times; 4th resend returns 429
+    for (let i = 0; i < 3; i++) {
+      const res = await postGen3Auth(
+        new NextRequest('https://preview-k4lg--opstrace-sentinel.amplify.app/api/gen3/auth', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-forwarded-for': '203.0.113.99',
+            origin: 'https://preview-k4lg--opstrace-sentinel.amplify.app',
+            host: 'preview-k4lg--opstrace-sentinel.amplify.app',
+          },
+          body: JSON.stringify({
+            action: 'resendVerification',
+            email: 'user@example.org',
+          }),
+        })
+      );
+      expect(res.status).toBe(200);
+    }
+
+    const blockedResend = await postGen3Auth(
+      new NextRequest('https://preview-k4lg--opstrace-sentinel.amplify.app/api/gen3/auth', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-forwarded-for': '203.0.113.99',
+          origin: 'https://preview-k4lg--opstrace-sentinel.amplify.app',
+          host: 'preview-k4lg--opstrace-sentinel.amplify.app',
+        },
+        body: JSON.stringify({
+          action: 'resendVerification',
+          email: 'user@example.org',
+        }),
+      })
+    );
+    expect(blockedResend.status).toBe(429);
+  });
+
+  it('defines PostgreSQL quota CHECK and SECURITY INVOKER triggers in the quota migration without disabling RLS', () => {
+    const sql = fs.readFileSync(
+      path.join(process.cwd(), 'migrations/20261229065110_enforce_per_user_quotas.sql'),
+      'utf8'
+    );
+
+    expect(sql).toContain('octet_length(content) <= 65536');
+    expect(sql).toContain('ws_count >= 10');
+    expect(sql).toContain('user_doc_count >= 50');
+    expect(sql).toContain('ws_doc_count >= 20');
+    expect(sql).toContain('2097152');
+    expect(sql).toContain('sess_count >= 30');
+    expect(sql).toContain('SECURITY INVOKER');
+    expect(sql).toContain("SET search_path = ''");
+    expect(sql).not.toMatch(/SECURITY DEFINER|DISABLE ROW LEVEL SECURITY|USING\s*\(\s*true\s*\)/i);
+  });
+});

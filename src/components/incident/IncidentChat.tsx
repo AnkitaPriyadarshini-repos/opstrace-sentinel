@@ -30,6 +30,7 @@ import {
 import { CitationDrawer } from '@/components/incident/CitationDrawer';
 import { CopyableCodeBlock, IncidentMarkdown } from '@/components/incident/IncidentMarkdown';
 import { TelemetrySparkline } from '@/components/incident/TelemetrySparkline';
+import { BENCHMARK_METRICS } from '@/data/benchmarkScorecard';
 import { DemoScenarioId } from '@/data/demoIncident';
 import { CUSTOM_LOG_SAMPLES, CustomLogSample } from '@/data/sampleLogs';
 import { getClientAuthHeaders } from '@/lib/amplify/client';
@@ -38,6 +39,7 @@ import {
   SAMPLE_EVIDENCE_FOLLOWUPS,
 } from '@/lib/engine/evidenceLoop';
 import { buildPostMortemMarkdown } from '@/lib/exportPostMortem';
+import { MAX_PASTED_LOG_BYTES } from '@/lib/security/limits';
 import {
   ControlVerificationResult,
   DependencyNode,
@@ -558,6 +560,14 @@ export function IncidentChat({
       finalQuery = 'Analyze these attached log lines and identify any supported root cause or missing evidence.';
     }
 
+    if (finalPastedLog && new Blob([finalPastedLog]).size > MAX_PASTED_LOG_BYTES) {
+      setAttachFeedback(
+        `Error: Pasted log exceeds the ${Math.round(MAX_PASTED_LOG_BYTES / 1024)} KB limit.`
+      );
+      window.setTimeout(() => setAttachFeedback(null), 3600);
+      return;
+    }
+
     setInput('');
     setPastedLogBuffer(null);
     await onSendQuery(finalQuery, finalPastedLog);
@@ -565,6 +575,14 @@ export function IncidentChat({
 
   function handleComposerPaste(e: React.ClipboardEvent<HTMLTextAreaElement>) {
     const pasted = e.clipboardData.getData('text');
+    if (pasted && new Blob([pasted]).size > MAX_PASTED_LOG_BYTES) {
+      e.preventDefault();
+      setAttachFeedback(
+        `Error: Pasted log exceeds the ${Math.round(MAX_PASTED_LOG_BYTES / 1024)} KB limit.`
+      );
+      window.setTimeout(() => setAttachFeedback(null), 3600);
+      return;
+    }
     if (pasted && looksLikeRawLogPaste(pasted) && !input.trim()) {
       e.preventDefault();
       setPastedLogBuffer(pasted.trim());
@@ -579,8 +597,8 @@ export function IncidentChat({
       setAttachFeedback(`Attached ${files.length} file${files.length > 1 ? 's' : ''}`);
       window.setTimeout(() => setAttachFeedback(null), 2400);
     } catch (err) {
-      setAttachFeedback(err instanceof Error ? err.message : 'Unsupported file type');
-      window.setTimeout(() => setAttachFeedback(null), 3200);
+      setAttachFeedback(err instanceof Error ? `Error: ${err.message}` : 'Error: Unsupported file type');
+      window.setTimeout(() => setAttachFeedback(null), 3600);
     }
   }
 
@@ -870,6 +888,10 @@ export function IncidentChat({
                 <span>Refuses to guess without evidence</span>
               </span>
               <span className="text-[#52525b]">·</span>
+              <span className="font-mono text-[#d4d4d8] tabular-nums">
+                {BENCHMARK_METRICS.vitestPassed}/{BENCHMARK_METRICS.vitestTotal} tests ({BENCHMARK_METRICS.vitestSuites} suites)
+              </span>
+              <span className="text-[#52525b]">·</span>
               <span>View Benchmark Scorecard →</span>
             </Link>
 
@@ -893,6 +915,19 @@ export function IncidentChat({
                   : 'border-white/[0.08] focus-within:border-white/[0.18]'
               )}
             >
+              {attachFeedback && (
+                <div
+                  className={cn(
+                    'rounded-lg border px-2.5 py-1 font-sans text-[11px]',
+                    attachFeedback.startsWith('Error:')
+                      ? 'border-rose-500/30 bg-rose-500/[0.08] text-rose-200'
+                      : 'border-emerald-500/20 bg-emerald-500/[0.06] text-emerald-300'
+                  )}
+                >
+                  {attachFeedback}
+                </div>
+              )}
+
               {pastedLogBuffer && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-black/80 px-3 py-1.5 font-sans text-xs">
                   <span className="text-[#d4d4d8]">
@@ -914,7 +949,14 @@ export function IncidentChat({
               )}
 
               {attachFeedback && (
-                <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/[0.06] px-3 py-1 font-sans text-xs text-emerald-300">
+                <div
+                  className={cn(
+                    'rounded-lg border px-3 py-1 font-sans text-xs',
+                    attachFeedback.startsWith('Error:')
+                      ? 'border-rose-500/30 bg-rose-500/[0.08] text-rose-200'
+                      : 'border-emerald-500/20 bg-emerald-500/[0.06] text-emerald-300'
+                  )}
+                >
                   {attachFeedback}
                 </div>
               )}
@@ -1663,6 +1705,13 @@ export function IncidentChat({
                         onClick={() => {
                           const payload = recheckInput.trim();
                           if (!payload) return;
+                          if (new Blob([payload]).size > MAX_PASTED_LOG_BYTES) {
+                            setAttachFeedback(
+                              `Error: Follow-up output exceeds the ${Math.round(MAX_PASTED_LOG_BYTES / 1024)} KB limit.`
+                            );
+                            window.setTimeout(() => setAttachFeedback(null), 3600);
+                            return;
+                          }
                           setRecheckInput('');
                           void onRecheckEvidence(payload);
                         }}
@@ -1750,6 +1799,19 @@ export function IncidentChat({
                   : 'border-white/[0.08] focus-within:border-white/[0.18]'
               )}
             >
+              {attachFeedback && (
+                <div
+                  className={cn(
+                    'rounded-lg border px-2.5 py-1 font-sans text-[11px]',
+                    attachFeedback.startsWith('Error:')
+                      ? 'border-rose-500/30 bg-rose-500/[0.08] text-rose-200'
+                      : 'border-emerald-500/20 bg-emerald-500/[0.06] text-emerald-300'
+                  )}
+                >
+                  {attachFeedback}
+                </div>
+              )}
+
               {pastedLogBuffer && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-black/80 px-2.5 py-1 font-sans text-[11px]">
                   <span className="text-[#d4d4d8]">

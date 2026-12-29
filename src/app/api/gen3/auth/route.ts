@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getGen3PublicClientConfig } from '@/lib/amplify/gen3Adapter';
+import {
+  checkGen3AuthRateLimit,
+  extractClientKeys,
+  type Gen3AuthRateAction,
+} from '@/lib/security/rateLimit';
 
 export const dynamic = 'force-dynamic';
 
@@ -182,6 +187,32 @@ export async function POST(request: NextRequest) {
     email?: string;
     password?: string;
   };
+
+  if (
+    body.action === 'signUp' ||
+    body.action === 'resendVerification' ||
+    body.action === 'signIn'
+  ) {
+    const rateKeys = extractClientKeys(request);
+    const rateLimit = checkGen3AuthRateLimit(rateKeys, body.action as Gen3AuthRateAction);
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        {
+          error: `Too many ${body.action} attempts from this IP. Retry in ${rateLimit.retryAfterSec}s.`,
+          retryAfterSec: rateLimit.retryAfterSec,
+          code: 'RATE_LIMITED',
+        },
+        {
+          status: 429,
+          headers: {
+            'Retry-After': String(rateLimit.retryAfterSec),
+            'X-RateLimit-Limit': String(rateLimit.limit),
+            'X-RateLimit-Remaining': '0',
+          },
+        }
+      );
+    }
+  }
 
   if (body.action === 'signOut') {
     const rawCookie = decodeCookieValue(request.cookies.get(SESSION_COOKIE_NAME)?.value);

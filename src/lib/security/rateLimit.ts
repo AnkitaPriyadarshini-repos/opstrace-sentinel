@@ -29,6 +29,11 @@ interface CounterWindow {
 const MAX_STORE_ENTRIES = 5000;
 const publicApiStore = new Map<string, CounterWindow>();
 const bedrockQuotaStore = new Map<string, CounterWindow>();
+const gen3SignUpStore = new Map<string, CounterWindow>();
+const gen3ResendStore = new Map<string, CounterWindow>();
+const gen3SignInStore = new Map<string, CounterWindow>();
+
+export type Gen3AuthRateAction = 'signUp' | 'resendVerification' | 'signIn';
 
 function parsePositiveIntEnv(name: string, fallback: number): number {
   const raw = process.env[name];
@@ -49,6 +54,27 @@ export function getBedrockQuotaConfig(): RateLimitBucketConfig {
     windowMs: parsePositiveIntEnv('OPSTRACE_BEDROCK_WINDOW_MS', 60_000),
     maxRequests: parsePositiveIntEnv('OPSTRACE_BEDROCK_RATE_LIMIT', 8),
   };
+}
+
+export function getGen3AuthRateLimitConfig(action: Gen3AuthRateAction): RateLimitBucketConfig {
+  const windowMs = parsePositiveIntEnv('OPSTRACE_AUTH_WINDOW_MS', 15 * 60_000);
+  switch (action) {
+    case 'signUp':
+      return {
+        windowMs,
+        maxRequests: parsePositiveIntEnv('OPSTRACE_SIGNUP_RATE_LIMIT', 5),
+      };
+    case 'resendVerification':
+      return {
+        windowMs,
+        maxRequests: parsePositiveIntEnv('OPSTRACE_RESEND_RATE_LIMIT', 3),
+      };
+    case 'signIn':
+      return {
+        windowMs,
+        maxRequests: parsePositiveIntEnv('OPSTRACE_SIGNIN_RATE_LIMIT', 20),
+      };
+  }
 }
 
 export interface ClientRateKeys {
@@ -197,7 +223,30 @@ export function checkBedrockQuota(
   return evaluateDualKeys(bedrockQuotaStore, keys, config, now);
 }
 
+/**
+ * Per-IP rate limits protecting Amplify Gen 3 sign-up, resend verification, and sign-in routes.
+ */
+export function checkGen3AuthRateLimit(
+  keys: ClientRateKeys,
+  action: Gen3AuthRateAction,
+  config = getGen3AuthRateLimitConfig(action),
+  now = Date.now()
+): RateLimitDecision {
+  const store =
+    action === 'signUp'
+      ? gen3SignUpStore
+      : action === 'resendVerification'
+        ? gen3ResendStore
+        : gen3SignInStore;
+  // Intentionally key auth rate limits strictly by IP to block mass account creation / email abuse.
+  const ipOnlyKeys: ClientRateKeys = { ipKey: keys.ipKey, sessionKey: null };
+  return evaluateDualKeys(store, ipOnlyKeys, config, now);
+}
+
 export function resetRateLimitStores(): void {
   publicApiStore.clear();
   bedrockQuotaStore.clear();
+  gen3SignUpStore.clear();
+  gen3ResendStore.clear();
+  gen3SignInStore.clear();
 }

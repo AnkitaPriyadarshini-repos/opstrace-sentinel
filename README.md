@@ -112,6 +112,7 @@ We tested 5 hand-written synthetic logs (`scripts/synthetic-logs-eval.ts`) direc
 
 - **15-Case Dev Set (`scripts/benchmark-15.ts`):** `5/5` diagnoses, `10/10` refusals, `0` wrong confident answers, `32/32` verified citations (`Rule of Three: 3/15` -> ~20% 95% error upper bound).
 - **8-Case Snapshot (Inspected) (`src/lib/__tests__/heldOutEval.test.ts`):** `1/5` diagnosis recall (`20%`, wide 95% CI ~0.5% to ~72%), `4` false refusals (`ho-02`, `ho-03`, `ho-04`, `ho-06`), `3/3` correct refusals, `0` wrong confident answers, `25/25` verified citations. Post-hoc labels; precision-first triage assistant, not an autonomous diagnoser.
+- **DNS Follow-Up Correlation Progression:** `v1` (`1/5` on 8-case inspected snapshot) -> **tuned dev set, not held out** (`4/5` on `src/lib/__tests__/evidenceLoopHoldout.test.ts`; `ho-1` safe false refusal, `0` wrong confident answers) -> **fresh `4/4`** (`src/lib/__tests__/dnsRecoveryUnseen.test.ts`; small-sample caveat: `n=4` gives wide uncertainty up to ~75% via Rule of Three `3/4`).
 - Full per-case tables and statistical disclosures: **[`docs/benchmark.md`](docs/benchmark.md)** & **[`/benchmark`](https://opstrace-sentinel.amplify.app/benchmark)**.
 
 ---
@@ -151,7 +152,7 @@ Open [http://localhost:3000](http://localhost:3000) and click **`Auth 504 Refusa
 ```bash
 npm run typecheck   # Strict TypeScript check (noImplicitAny, strictNullChecks)
 npm run lint        # ESLint verification
-npm test            # 85 Vitest tests across 14 suites (unit, negation, regression, Bedrock/LLM guardrails, benchmarks)
+npm test            # 113 Vitest tests across 18 suites (unit, negation, regression, quotas/rate limits, docs sync, Bedrock/LLM guardrails, benchmarks)
 npm run eval        # 4-scenario Golden Eval Harness (citation verification & refusal check)
 npm run build       # Production Next.js App Router SSR build
 ```
