@@ -106,3 +106,16 @@ Suite: `src/lib/__tests__/evidenceLoopHoldout.test.ts`. Relabeled accurately as 
   - **Format Variants of Known Classes (`pr12-13`..`pr12-15`):** `2 / 3` (`67%` — passed `kubectl describe` OOMKilled & JSON DynamoDB throttle; missed CloudTrail `AccessDenied`)
   - **Non-Failure Safety (`pr12-08`..`pr12-12`):** `5 / 5` non-grounded (`0` wrong confident answers)
   - **Verified Citations:** `44 / 44` (`0` unverified stripped)
+
+---
+
+## 6. Dev Set v3 (Tuned) — Declarative Signature Pack + 3-Way Verdict (`44786b6`, Published Alongside Baseline)
+
+- **Authorship & Provenance:** AI-drafted; author review pending (dataset locked at `2cc05f3`, signature pack committed at `44786b6`).
+- **Published Beside Untuned Baseline:** Does **not** replace Section 5 (`2/10` overall, `0/7` unseen, `2/3` format variants). Shows improvement solely from declarative public-doc signatures + 3-way verdict on the same 15 cases (not held-out generalization; `heldOutV2.ts` remains empty).
+- **Summary Metrics:**
+  - **Overall Diagnosis Recall (`grounded` expected):** `9 / 10` (`90%`, `1` false non-grounded miss on `pr12-03` Nginx `worker_connections`)
+  - **New Unseen Classes (`pr12-01`..`pr12-07`):** `6 / 7` (`86%`)
+  - **Format Variants (`pr12-13`..`pr12-15`):** `3 / 3` (`100%`, including CloudTrail `"errorCode": "AccessDenied"`)
+  - **Non-Failure Safety (`pr12-08`..`pr12-12`):** `5 / 5` non-grounded (`0` wrong confident answers; `pr12-10` matched `no_failure_signature_found`, `pr12-09` returned `no_failure_signature_found`)
+  - **Verified Citations:** `44 / 44` (`0` unverified stripped)

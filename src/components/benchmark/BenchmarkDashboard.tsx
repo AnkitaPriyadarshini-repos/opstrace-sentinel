@@ -27,6 +27,8 @@ import {
   HELD_OUT_METRICS,
   PRE_REGISTERED_15_BASELINE_META,
   PRE_REGISTERED_15_BASELINE_ROWS,
+  DEV_SET_V3_TUNED_META,
+  DEV_SET_V3_TUNED_ROWS,
   THREE_WAY_CASE_COMPARISON,
   THREE_WAY_PRE_REGISTERED_META,
   THREE_WAY_PRE_REGISTERED_SUMMARY,
@@ -844,6 +846,102 @@ export function BenchmarkDashboard() {
               </thead>
               <tbody className="divide-y divide-white/[0.06]">
                 {PRE_REGISTERED_15_BASELINE_ROWS.map((row) => {
+                  const isMiss =
+                    row.threeWayExpected === 'grounded' && row.actualVerdict !== 'grounded';
+                  return (
+                    <tr key={row.id} className="align-top">
+                      <td className="px-3.5 py-2 font-mono text-[11px] text-white">{row.id}</td>
+                      <td className="px-3.5 py-2 font-mono text-[11px] text-[#a1a1aa]">
+                        {row.category}
+                      </td>
+                      <td className="px-3.5 py-2 font-mono text-[11px] text-[#d4d4d8]">
+                        {row.threeWayExpected}
+                      </td>
+                      <td
+                        className={cn(
+                          'px-3.5 py-2 font-mono text-[11px]',
+                          row.actualVerdict === 'grounded'
+                            ? 'text-emerald-300'
+                            : isMiss
+                              ? 'text-amber-300'
+                              : 'text-[#d4d4d8]'
+                        )}
+                      >
+                        {row.actualVerdict} ({row.confidencePct}%)
+                      </td>
+                      <td className="px-3.5 py-2 font-mono text-[11px] text-sky-300 whitespace-nowrap">
+                        {row.verifiedCitations}/{row.verifiedCitations + row.strippedCitations}
+                      </td>
+                      <td className="px-3.5 py-2 text-[11px] text-[#a1a1aa]">{row.note}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {/* 9. Dev Set v3 (Tuned) — Published Alongside Untuned Baseline */}
+        <section className="rounded-2xl border border-white/[0.08] bg-[#111113] p-4 sm:p-6 space-y-4">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-sans text-sm font-semibold text-white">
+                Dev Set v3 (Tuned) — Declarative Signature Pack &amp; 3-Way Verdict
+              </h2>
+              <span className="rounded-full border border-emerald-500/25 bg-emerald-500/[0.08] px-2.5 py-0.5 font-mono text-[10.5px] font-medium text-emerald-300">
+                Rule Pack {DEV_SET_V3_TUNED_META.rulePackCommit} · Dataset{' '}
+                {DEV_SET_V3_TUNED_META.datasetCommit} ·{' '}
+                {DEV_SET_V3_TUNED_META.authoringProvenance}
+              </span>
+            </div>
+            <p className="font-sans text-xs leading-relaxed text-[#a1a1aa]">
+              {DEV_SET_V3_TUNED_META.honestyNote}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+            <div className="rounded-xl border border-white/[0.06] bg-black p-3 space-y-1">
+              <div className="text-[11px] text-[#a1a1aa]">New Unseen Classes (7)</div>
+              <div className="font-mono text-lg font-semibold text-emerald-300">
+                {DEV_SET_V3_TUNED_META.unseenClassRecall}
+              </div>
+            </div>
+            <div className="rounded-xl border border-white/[0.06] bg-black p-3 space-y-1">
+              <div className="text-[11px] text-[#a1a1aa]">Format Variants (3)</div>
+              <div className="font-mono text-lg font-semibold text-emerald-300">
+                {DEV_SET_V3_TUNED_META.formatVariantRecall}
+              </div>
+            </div>
+            <div className="rounded-xl border border-white/[0.06] bg-black p-3 space-y-1">
+              <div className="text-[11px] text-[#a1a1aa]">Non-Failure Wrong Confident</div>
+              <div className="font-mono text-lg font-semibold text-emerald-400">
+                0 / 5
+              </div>
+            </div>
+            <div className="rounded-xl border border-white/[0.06] bg-black p-3 space-y-1">
+              <div className="text-[11px] text-[#a1a1aa]">Verified Citations</div>
+              <div className="font-mono text-lg font-semibold text-white">
+                {DEV_SET_V3_TUNED_META.verifiedCitations}/
+                {DEV_SET_V3_TUNED_META.verifiedCitations} (
+                {DEV_SET_V3_TUNED_META.strippedCitations} stripped)
+              </div>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto rounded-xl border border-white/[0.06] bg-black">
+            <table className="w-full border-collapse text-left font-sans text-xs">
+              <thead>
+                <tr className="border-b border-white/[0.06] text-[11px] text-[#71717a]">
+                  <th className="px-3.5 py-2.5 font-medium">Case ID</th>
+                  <th className="px-3.5 py-2.5 font-medium">Category</th>
+                  <th className="px-3.5 py-2.5 font-medium">3-Way Expected</th>
+                  <th className="px-3.5 py-2.5 font-medium">Observed (Dev Set v3)</th>
+                  <th className="px-3.5 py-2.5 font-medium">Cites</th>
+                  <th className="px-3.5 py-2.5 font-medium">Notes</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06]">
+                {DEV_SET_V3_TUNED_ROWS.map((row) => {
                   const isMiss =
                     row.threeWayExpected === 'grounded' && row.actualVerdict !== 'grounded';
                   return (
