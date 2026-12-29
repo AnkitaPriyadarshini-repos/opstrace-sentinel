@@ -43,7 +43,7 @@ When logs, runbooks, and telemetry corroborate each other—as in **`Checkout 50
 
 ## Pre-Registered 3-Way Evaluation & 15-Log Benchmark Scorecard
 
-To test OpsTrace fairly without overfitting regex rules, I locked a **9-case unseen benchmark dataset** (`src/data/preRegisteredBenchmark.ts`, committed first at **`0c1d390`**) spanning 3 single-cause failures, 3 multi-hop dependency cascades, and 3 ambiguous/healthy cases, then ran all three configurations end-to-end (`docs/benchmark-results.md`). **Transparency note:** Because AWS Bedrock access on account `008378743517` remained pending under an account-level hold, the live LLM runs below used **`gemini-3.5-flash-lite`** via OpsTrace's OpenAI-compatible provider switch (`LLM_PROVIDER=gemini`):
+To test OpsTrace fairly without overfitting regex rules, I locked a **9-case unseen benchmark dataset** (`src/data/preRegisteredBenchmark.ts`, committed first at **`0c1d390`**) spanning 3 single-cause failures, 3 multi-hop dependency cascades, and 3 ambiguous/healthy cases, then ran all three configurations end-to-end (`docs/benchmark-results.md`). **Transparency note:** Because AWS Bedrock access on the test account remained pending under an account-level hold, the live LLM runs below used **`gemini-3.5-flash-lite`** via OpsTrace's OpenAI-compatible provider switch (`LLM_PROVIDER=gemini`):
 
 | Setup (`0c1d390`, 9 unseen cases) | Diagnoses | Refusals | Wrong Confident | False Refusals | Cause Match | Citations |
 | --- | --- | --- | --- | --- | --- | --- |

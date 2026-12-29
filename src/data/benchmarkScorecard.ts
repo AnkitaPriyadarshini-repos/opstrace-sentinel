@@ -558,7 +558,7 @@ export const THREE_WAY_PRE_REGISTERED_META = {
   runTimestampUtc: '2026-12-28T20:59:15.118Z',
   totalCases: 9,
   disclosureNote:
-    'Live LLM evaluation ran with gemini-3.5-flash-lite via the OpenAI-compatible provider switch (LLM_PROVIDER=gemini) while AWS Bedrock access on account 008378743517 remained pending.',
+    'Live LLM evaluation ran with gemini-3.5-flash-lite via the OpenAI-compatible provider switch (LLM_PROVIDER=gemini) while AWS Bedrock access on the test account remained pending.',
 } as const;
 
 export const THREE_WAY_PRE_REGISTERED_SUMMARY: ThreeWayScorecardRow[] = [

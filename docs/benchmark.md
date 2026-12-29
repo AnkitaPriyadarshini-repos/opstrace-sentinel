@@ -67,7 +67,7 @@ Observed snapshot (not a pass/fail gate). Expected labels assigned by the author
 
 ## 3. Pre-Registered 9-Case 3-Way Evaluation (`scripts/benchmark-3way.ts`, Commit `0c1d390`)
 
-> **Live Model Note:** Run at `2026-12-28T20:59:15.118Z` using `gemini-3.5-flash-lite` via OpsTrace's OpenAI-compatible provider switch (`LLM_PROVIDER=gemini`) while AWS Bedrock access on account `008378743517` remained pending. Raw results archived in [`docs/benchmark-results.md`](benchmark-results.md).
+> **Live Model Note:** Run at `2026-12-28T20:59:15.118Z` using `gemini-3.5-flash-lite` via OpsTrace's OpenAI-compatible provider switch (`LLM_PROVIDER=gemini`) while AWS Bedrock access on the test account remained pending. Raw results archived in [`docs/benchmark-results.md`](benchmark-results.md).
 
 | Setup | Diagnoses | Refusals | Wrong Confident | False Refusals | Cause Match | Req Lines | Citations |
 | --- | --- | --- | --- | --- | --- | --- | --- |
