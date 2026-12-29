@@ -13,6 +13,7 @@ interface TopBarProps {
   user: AuthUser | null;
   isSidebarOpen: boolean;
   hideSidebarToggle?: boolean;
+  hideModeToggle?: boolean;
   onToggleSidebar: () => void;
   onToggleMode: (nextMode: ExecutionMode) => void;
   onOpenAuthModal: () => void;
@@ -27,6 +28,7 @@ export function TopBar({
   user,
   isSidebarOpen,
   hideSidebarToggle = false,
+  hideModeToggle = false,
   onToggleSidebar,
   onToggleMode,
   onOpenAuthModal,
@@ -85,36 +87,38 @@ export function TopBar({
           <span>Benchmark</span>
         </Link>
 
-        <div
-          className="flex shrink-0 items-center rounded-md bg-[#111113] border border-white/[0.06] p-0.5"
-          title={awsModeTitle}
-        >
-          <button
-            type="button"
-            onClick={() => onToggleMode('local')}
-            className={cn(
-              'whitespace-nowrap rounded-[4px] px-2 py-0.5 font-sans text-[11px] font-medium transition-colors duration-150',
-              mode === 'local'
-                ? 'bg-white/[0.12] text-[#f4f4f5]'
-                : 'text-[#a1a1aa] hover:text-[#d4d4d8]'
-            )}
-          >
-            Local
-          </button>
-          <button
-            type="button"
-            onClick={() => onToggleMode('aws')}
+        {!hideModeToggle && (
+          <div
+            className="flex shrink-0 items-center rounded-md bg-[#111113] border border-white/[0.06] p-0.5"
             title={awsModeTitle}
-            className={cn(
-              'whitespace-nowrap rounded-[4px] px-2 py-0.5 font-sans text-[11px] font-medium transition-colors duration-150',
-              mode === 'aws'
-                ? 'bg-white/[0.12] text-[#f4f4f5]'
-                : 'text-[#a1a1aa] hover:text-[#d4d4d8]'
-            )}
           >
-            AWS<span className="hidden md:inline text-[10px] text-[#a1a1aa]"> · Auth/DB</span>
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => onToggleMode('local')}
+              className={cn(
+                'whitespace-nowrap rounded-[4px] px-2 py-0.5 font-sans text-[11px] font-medium transition-colors duration-150',
+                mode === 'local'
+                  ? 'bg-white/[0.12] text-[#f4f4f5]'
+                  : 'text-[#a1a1aa] hover:text-[#d4d4d8]'
+              )}
+            >
+              Local
+            </button>
+            <button
+              type="button"
+              onClick={() => onToggleMode('aws')}
+              title={awsModeTitle}
+              className={cn(
+                'whitespace-nowrap rounded-[4px] px-2 py-0.5 font-sans text-[11px] font-medium transition-colors duration-150',
+                mode === 'aws'
+                  ? 'bg-white/[0.12] text-[#f4f4f5]'
+                  : 'text-[#a1a1aa] hover:text-[#d4d4d8]'
+              )}
+            >
+              AWS<span className="hidden md:inline text-[10px] text-[#a1a1aa]"> · Auth/DB</span>
+            </button>
+          </div>
+        )}
 
         {awsBackendState === 'waking' && (
           <span

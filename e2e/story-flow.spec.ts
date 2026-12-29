@@ -59,8 +59,10 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
 
     const html = await res.text();
     expect(html).toContain('Logins are timing out.');
-    expect(html).toContain('on-call SREs and platform engineers');
-    expect(html).toContain('60-second zero-login guest path');
+    expect(html).toContain('restarting the database is tempting');
+    expect(html).toContain('See what the evidence supports first.');
+    expect(html).toContain('Simulated incident');
+    expect(html).toContain('No sign-up needed.');
     expect(html).toContain('/benchmark');
     expect(html).toContain('/about');
     expect(html).toContain('Amazon Bedrock integration is disabled and not benchmarked');

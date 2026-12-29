@@ -244,9 +244,9 @@ export function StoryFlow({
       {/* Slim, mobile-responsive 5-step progress bar + permanent Skip story button */}
       <nav
         aria-label="Guided incident story progress"
-        className="flex w-full min-w-0 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] bg-[#0a0a0c] px-3 py-2 sm:px-5"
+        className="flex w-full max-w-full min-w-0 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-white/[0.06] bg-[#0a0a0c] px-3 py-2 sm:px-5"
       >
-        <ol className="flex min-w-0 flex-1 flex-wrap items-center gap-1 sm:gap-2">
+        <ol className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 sm:gap-2">
           {STORY_STEPS.map((step, idx) => {
             const isActive = idx === activeStepIdx;
             const isCompleted = idx < activeStepIdx;
@@ -292,7 +292,7 @@ export function StoryFlow({
         <button
           type="button"
           onClick={onSkipStory}
-          className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 font-sans text-[11px] font-medium text-[#d4d4d8] transition-colors hover:border-white/[0.18] hover:bg-white/[0.08] hover:text-white"
+          className="ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 font-sans text-[11px] font-medium text-[#d4d4d8] transition-colors hover:border-white/[0.18] hover:bg-white/[0.08] hover:text-white"
         >
           <SkipForward className="h-3 w-3 text-[#a1a1aa]" />
           <span>Skip story</span>
@@ -317,6 +317,9 @@ export function StoryFlow({
                     <span className="h-1.5 w-1.5 rounded-full bg-rose-400" />
                     03:00 UTC Alert · SEV-2
                   </span>
+                  <span className="inline-flex items-center rounded-full border border-amber-500/30 bg-amber-500/[0.08] px-2.5 py-0.5 font-sans text-[11px] font-medium text-amber-200">
+                    Simulated incident
+                  </span>
                   <span>auth-edge-prod</span>
                   <span className="text-[#52525b]">·</span>
                   <span>19.2% HTTP 504 timeouts</span>
@@ -327,12 +330,8 @@ export function StoryFlow({
                     Logins are timing out. Don&apos;t guess.
                   </h1>
                   <p className="font-sans text-sm leading-relaxed text-[#a1a1aa]">
-                    Built for <strong className="font-medium text-[#f4f4f5]">on-call SREs and platform engineers</strong>{' '}
-                    when outage telemetry is incomplete: customers hit{' '}
-                    <code className="font-mono text-xs text-[#e4e4e7]">504 Gateway Timeout</code> on{' '}
-                    <code className="font-mono text-xs text-[#e4e4e7]">/oauth/token</code>. Take the{' '}
-                    <strong className="font-medium text-[#f4f4f5]">60-second zero-login guest path</strong>{' '}
-                    to see how OpsTrace verifies hypotheses against exact log lines—and refuses before mutating production.
+                    You&apos;re the only engineer on call. Customers can&apos;t log in, and
+                    restarting the database is tempting. See what the evidence supports first.
                   </p>
                 </div>
 
@@ -346,37 +345,40 @@ export function StoryFlow({
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3 pt-1">
-                  <button
-                    type="button"
-                    disabled={isRunning}
-                    onClick={() => void onStartIncident()}
-                    className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full bg-[#f4f4f5] px-5 py-2.5 font-sans text-sm font-medium text-black transition-colors hover:bg-white disabled:opacity-50"
-                  >
-                    {isRunning ? (
-                      <>
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        <span>Running 5-stage line-verified check...</span>
-                      </>
-                    ) : (
-                      <>
-                        <span>Start the 3 a.m. incident</span>
-                        <ArrowRight className="h-4 w-4" />
-                      </>
-                    )}
-                  </button>
-                  <div className="flex flex-wrap items-center gap-3 text-xs text-[#a1a1aa]">
+                <div className="space-y-3 pt-1">
+                  <div className="space-y-1.5">
+                    <button
+                      type="button"
+                      disabled={isRunning}
+                      onClick={() => void onStartIncident()}
+                      className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full bg-[#f4f4f5] px-5 py-2.5 font-sans text-sm font-medium text-black transition-colors hover:bg-white disabled:opacity-50"
+                    >
+                      {isRunning ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          <span>Running 5-stage line-verified check...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Start the 3 a.m. incident</span>
+                          <ArrowRight className="h-4 w-4" />
+                        </>
+                      )}
+                    </button>
+                    <p className="font-sans text-xs text-[#a1a1aa]">No sign-up needed.</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-4 pt-1 text-[11px] text-[#a1a1aa]">
                     <Link
                       href="/benchmark"
-                      className="underline decoration-white/25 underline-offset-4 transition-colors hover:text-white"
+                      className="underline decoration-white/20 underline-offset-4 transition-colors hover:text-[#f4f4f5]"
                     >
-                      View benchmark scorecard →
+                      Benchmark scorecard
                     </Link>
                     <Link
                       href="/about"
-                      className="underline decoration-white/25 underline-offset-4 transition-colors hover:text-white"
+                      className="underline decoration-white/20 underline-offset-4 transition-colors hover:text-[#f4f4f5]"
                     >
-                      Architecture &amp; limits →
+                      Architecture &amp; limits
                     </Link>
                   </div>
                 </div>

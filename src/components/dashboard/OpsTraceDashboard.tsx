@@ -1425,6 +1425,7 @@ function OpsTraceDashboardInner() {
           user={user}
           isSidebarOpen={isSidebarOpen}
           hideSidebarToggle={isStoryActive}
+          hideModeToggle={isStoryActive}
           onToggleSidebar={() => setIsSidebarOpen((v) => !v)}
           onToggleMode={(next) => void handleToggleMode(next)}
           onOpenAuthModal={() => setAuthModalOpen(true)}
