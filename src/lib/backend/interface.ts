@@ -49,6 +49,7 @@ export interface OpsTraceBackendService {
   signIn(email: string, password: string): Promise<AuthUser>;
   signUp(email: string, password: string): Promise<SignUpResult>;
   confirmSignUp(email: string, code: string): Promise<void>;
+  resendVerificationEmail?(email: string): Promise<void>;
   signOut(): Promise<void>;
 
   // Workspaces

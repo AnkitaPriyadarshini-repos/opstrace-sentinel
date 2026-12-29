@@ -245,3 +245,31 @@ aws amplifygen3 deployment list -e preview --app opstrace-sentinel --region ap-s
   - DNS timeout sample (`Load DNS timeout sample`) upgraded to `grounded` (`20% → 63%`, `+1 verified line`, `"Likely cause, verify manually"`).
 - **In-app Sign-Up / Persistence UI gap observed on `w7brbrp400`:** Clicking `AWS` in `TopBar` opened `AuthGateModal` showing the Gen 2 `amplify_outputs.json` missing-config notice because `src/app/page.tsx`, `src/lib/backend/index.ts`, `src/components/auth/AuthGateModal.tsx`, and `src/lib/amplify/gen3Adapter.ts` were still gated on `amplifyConfigured` / Cognito rather than hydrating the public Gen 3 runtime config and Better Auth JWT exchange (`/auth/token`) in the browser.
 
+---
+
+## 6. Gen 3 Browser Auth, Memory-Only JWT & Email Verification (`gen3-preview` → Deployment `p4slfbqfa7`)
+
+Created branch `gen3-preview` from local work while keeping `main` cleanly at `origin/main` (`b2160f3`, untouched). Wired the browser Gen 3 auth & persistence fixes (`src/app/api/gen3/auth/route.ts`, `src/lib/amplify/gen3Adapter.ts`, `src/components/auth/AuthGateModal.tsx`, `src/components/layout/TopBar.tsx`, `src/app/page.tsx`, `amplify.jsonc`):
+- Enabled `"requireEmailVerification": true` under `backend.auth.emailAndPassword` (`env.production` + root/`preview`).
+- Kept the 15-minute PostgREST JWT strictly in JS memory (never `localStorage` or `sessionStorage`) backed by a same-origin `HttpOnly` session cookie on `/api/gen3/auth`, enforcing strict same-origin checks (`403` on foreign `Origin`, zero wildcard CORS headers).
+- Relabeled the AWS mode toggle as auth & persistence only (`AWS · Auth/DB`, `"AWS mode: Amplify auth and storage; diagnosis runs on the deterministic engine"`) and removed all `"npx ampx sandbox"` fallback copy.
+
+### Preview Deployments (`oihw0cc7m2` → `p4slfbqfa7`)
+
+```powershell
+aws amplifygen3 deploy --app opstrace-sentinel --region ap-southeast-2
+```
+
+- Deployment **`p4slfbqfa7`** succeeded on `preview` (`https://preview-k4lg--opstrace-sentinel.amplify.app`, `AppliedBackendConfig.Auth` verified with `"requireEmailVerification":true`).
+
+### Acceptance, Negative RLS, CORS & Client Bundle Scan Results
+
+- **Desktop (`1280×860`) & Phone (`375×812`) Acceptance (`https://preview-k4lg--opstrace-sentinel.amplify.app`):**
+  - **Passed** both viewports: `sign-up` → `Verify your email before signing in` → unverified sign-in blocked (`HTTP 403`) → email verified → `sign-in` → per-user PostgreSQL workspace seeded (`checkout-core-prod` + 4 docs) → created incident (`Likely cause (pattern match) — verify manually`) → reload persisted signed-in state & saved incident → `sign-out` cleared session and returned to guest mode (`overflowCreate: false`, `overflowReload: false`, `0` Web Storage / `document.cookie` JWT leaks).
+- **Negative RLS Checks (Direct API Calls on `preview`):**
+  - **Passed:** Two verified test accounts isolated across `workspaces`, `documents`, `incident_sessions`, and `trace_steps` (`SELECT`/`PATCH`/`DELETE` returned `200 []`, `owner_id` spoof `INSERT` returned `409 WRITE_CONFLICT`); signed-out `anon` `GET`/`POST`/`PATCH`/`DELETE` with valid columns returned `HTTP 401` (`42501 permission denied`). Both test users and seeded rows deleted after verification.
+- **CORS Origin Check:**
+  - **Passed:** `POST /api/gen3/auth` with `Origin: https://evil.example.com` returned `403 Forbidden` (`{"error":"Origin not allowed."}`) with zero `Access-Control-Allow-Origin` header.
+- **Built `.next/static` Client Bundle Secret Scan (15 files, counts only):**
+  - `AKIA`: `0`, `ASIA`: `0`, private keys: `0`, `service_role`: `0`, LLM/AWS secret literals: `0`, `sk-`: `0`, publishable-format string (`hpk_`/`eyJ`): `1` (zero service/secret keys exposed).
+

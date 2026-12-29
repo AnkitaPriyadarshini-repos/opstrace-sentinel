@@ -6,7 +6,8 @@
         "auth": {
           "appName": "opstrace-sentinel",
           "emailAndPassword": {
-            "enabled": true
+            "enabled": true,
+            "requireEmailVerification": true
           }
         }
       }
@@ -22,7 +23,8 @@
     "auth": {
       "appName": "opstrace-sentinel",
       "emailAndPassword": {
-        "enabled": true
+        "enabled": true,
+        "requireEmailVerification": true
       },
       "trustedOrigins": [
         "http://localhost:3000"

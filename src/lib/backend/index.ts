@@ -1,6 +1,6 @@
 import { AmplifyGen2BackendAdapter } from '@/lib/amplify/adapter';
 import { AmplifyGen3BackendAdapter } from '@/lib/amplify/gen3Adapter';
-import { ExecutionMode } from '@/types/opstrace';
+import { BackendProviderId, ExecutionMode } from '@/types/opstrace';
 import { OpsTraceBackendService } from './interface';
 import { LocalMockBackendAdapter } from './localAdapter';
 
@@ -13,16 +13,19 @@ const amplifyGen3Instance = new AmplifyGen3BackendAdapter();
  *
  * Routes:
  * - `mode === 'local'` or `NEXT_PUBLIC_BACKEND_PROVIDER === 'local'` -> LocalMockBackendAdapter
- * - `NEXT_PUBLIC_BACKEND_PROVIDER === 'amplify-gen3'` -> AmplifyGen3BackendAdapter
+ * - `providerHint === 'amplify-gen3'` or `NEXT_PUBLIC_BACKEND_PROVIDER === 'amplify-gen3'` -> AmplifyGen3BackendAdapter
  * - otherwise -> AmplifyGen2BackendAdapter
  */
-export function getBackendService(mode: ExecutionMode): OpsTraceBackendService {
+export function getBackendService(
+  mode: ExecutionMode,
+  providerHint?: BackendProviderId
+): OpsTraceBackendService {
   const configuredProvider = process.env.NEXT_PUBLIC_BACKEND_PROVIDER;
   if (mode === 'local' || configuredProvider === 'local') {
     return localInstance;
   }
 
-  if (configuredProvider === 'amplify-gen3') {
+  if (providerHint === 'amplify-gen3' || configuredProvider === 'amplify-gen3') {
     return amplifyGen3Instance;
   }
 

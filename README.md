@@ -8,7 +8,7 @@
 
 > **Most AI SRE tools guess during an outage. OpsTrace Sentinel refuses to guess when evidence is missing, validates every cited line against an exact `line_id` + `snippetHash`, and derives read-only diagnostic commands so engineers verify root cause before mutating production.**
 >
-> **Live Demo (`ap-southeast-2`):** https://opstrace-sentinel.amplify.app · **[Interactive Scorecard (`/benchmark`)](https://opstrace-sentinel.amplify.app/benchmark)** · **[Full Benchmark Breakdown (`docs/benchmark.md`)](docs/benchmark.md)** *(zero login required in local demo mode; AWS Amplify Gen 3 Basic tier is free, while Amazon Bedrock usage is billed separately)*
+> **Live Demo (`ap-southeast-2`):** https://opstrace-sentinel.amplify.app · **[Interactive Scorecard (`/benchmark`)](https://opstrace-sentinel.amplify.app/benchmark)** · **[Full Benchmark Breakdown (`docs/benchmark.md`)](docs/benchmark.md)** *(zero login required in local demo mode; **AWS mode: Amplify auth and storage; diagnosis runs on the deterministic engine**; AWS Amplify Gen 3 Basic tier is free, while Amazon Bedrock usage is billed separately)*
 
 Every citation is checked against exact 1-based line ranges and `snippetHash` digests (`src/lib/engine/validator.ts` + `src/lib/incident/guardrail.ts`)—confirming excerpt provenance while relying on forensic rules and human review for causal correctness. If telemetry is missing or citations fail verification, OpsTrace halts at `insufficient_evidence` and blocks promotion rather than guessing a fix.
 

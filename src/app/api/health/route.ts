@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { isGen3Configured } from '@/lib/amplify/gen3Adapter';
+import { getGen3PublicClientConfig, isGen3Configured } from '@/lib/amplify/gen3Adapter';
 import { resolveActiveLlmConfig } from '@/lib/engine/bedrock';
 import { getLogIngestionStatus } from '@/lib/ingestion/cloudwatch';
 import { isDemoModeAllowed, loadAmplifyOutputs } from '@/lib/security/authGuard';
@@ -40,7 +40,10 @@ export async function GET(request: NextRequest) {
   const recommendedMode: RuntimeHealth['recommendedMode'] =
     forceLocalMode || (!amplifyConfigured && !gen3Configured) ? 'local' : 'aws';
 
-  const body: RuntimeHealth & { amplifyOutputs?: Record<string, unknown> | null } = {
+  const body: RuntimeHealth & {
+    amplifyOutputs?: Record<string, unknown> | null;
+    gen3Config?: { url: string; publishableKey: string } | null;
+  } = {
     amplifyConfigured,
     gen3Configured,
     backendProvider,
@@ -55,6 +58,7 @@ export async function GET(request: NextRequest) {
 
   if (includeOutputs) {
     body.amplifyOutputs = amplifyOutputs;
+    body.gen3Config = gen3Configured ? getGen3PublicClientConfig() : null;
   }
 
   return NextResponse.json(body);

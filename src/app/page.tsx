@@ -127,6 +127,7 @@ function OpsTraceDashboardInner() {
   const [liveMissing, setLiveMissing] = useState<string[] | undefined>(undefined);
   const [engineUsed, setEngineUsed] = useState<string>('local-engine');
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
+  const [isHydratingWorkspace, setIsHydratingWorkspace] = useState<boolean>(false);
   const [auditProofResult, setAuditProofResult] = useState<CitationAuditProofResult | null>(null);
   const [recheckOutcome, setRecheckOutcome] = useState<'stayed_refused' | 'upgraded' | null>(null);
   const [recheckDelta, setRecheckDelta] = useState<RecheckDeltaSummary | null>(null);
@@ -139,7 +140,10 @@ function OpsTraceDashboardInner() {
   const [citationFocusSeq, setCitationFocusSeq] = useState<number>(0);
   const [docPreviewCitations, setDocPreviewCitations] = useState<CitationExcerpt[]>([]);
 
-  const backend = useMemo(() => getBackendService(mode), [mode]);
+  const backend = useMemo(
+    () => getBackendService(mode, health?.backendProvider),
+    [mode, health?.backendProvider]
+  );
 
   const activeWorkspace = useMemo(
     () => workspaces.find((w) => w.id === activeWorkspaceId) ?? workspaces[0] ?? null,
@@ -209,51 +213,91 @@ function OpsTraceDashboardInner() {
     async (
       targetMode: ExecutionMode,
       preferredWorkspaceId?: string,
-      preserveWelcome = false
+      preserveWelcome = false,
+      providerHint?: RuntimeHealth['backendProvider']
     ) => {
-      const svc = getBackendService(targetMode);
+      const svc = getBackendService(targetMode, providerHint);
       const currentUser = await svc.getCurrentUser();
       setUser(currentUser);
 
       if (targetMode === 'aws' && !currentUser) {
         setAuthModalOpen(true);
-        return;
+        return false;
       }
 
-      const loadedWorkspaces = await svc.listWorkspaces();
-      const nextWorkspaces =
-        loadedWorkspaces.length > 0
-          ? loadedWorkspaces
-          : targetMode === 'local'
-            ? [DEMO_WORKSPACE]
-            : [];
-      setWorkspaces(nextWorkspaces);
-
-      const selectedWsId =
-        preferredWorkspaceId && nextWorkspaces.some((w) => w.id === preferredWorkspaceId)
-          ? preferredWorkspaceId
-          : (nextWorkspaces[0]?.id ?? '');
-
-      setActiveWorkspaceId(selectedWsId);
-
-      if (selectedWsId) {
-        const [docs, sess] = await Promise.all([
-          svc.listDocuments(selectedWsId),
-          svc.listSessions(selectedWsId),
-        ]);
-        setDocuments(docs);
-        setSelectedDocumentId(docs[0]?.id ?? null);
-        setInspectedDocId(null);
-        setSessions(sess);
-        setActiveSessionId(preserveWelcome ? null : (sess[0]?.id ?? null));
-        setIsTraceOpen(false);
-        setLiveSteps([]);
-      } else {
+      if (targetMode === 'aws') {
+        setIsHydratingWorkspace(true);
+        setWorkspaces([]);
+        setActiveWorkspaceId('');
         setDocuments([]);
-        setSelectedDocumentId(null);
         setSessions([]);
         setActiveSessionId(null);
-        setIsTraceOpen(false);
+      }
+
+      try {
+        let loadedWorkspaces = await svc.listWorkspaces();
+        if (targetMode === 'aws' && loadedWorkspaces.length === 0 && currentUser) {
+          const seededWs = await svc.createWorkspace({
+            name: DEMO_WORKSPACE.name,
+            description: DEMO_WORKSPACE.description,
+            environment: DEMO_WORKSPACE.environment,
+          });
+          await Promise.all(
+            DEMO_DOCUMENTS.map((doc) =>
+              svc.uploadDocument({
+                workspaceId: seededWs.id,
+                title: doc.title,
+                fileName: doc.fileName,
+                fileType: doc.fileType,
+                category: doc.category,
+                content: doc.content,
+                summary: doc.summary,
+              })
+            )
+          );
+          loadedWorkspaces = [seededWs];
+        }
+
+        const nextWorkspaces =
+          loadedWorkspaces.length > 0
+            ? loadedWorkspaces
+            : targetMode === 'local'
+              ? [DEMO_WORKSPACE]
+              : [];
+        setWorkspaces(nextWorkspaces);
+
+        const selectedWsId =
+          preferredWorkspaceId && nextWorkspaces.some((w) => w.id === preferredWorkspaceId)
+            ? preferredWorkspaceId
+            : (nextWorkspaces[0]?.id ?? '');
+
+        setActiveWorkspaceId(selectedWsId);
+
+        if (selectedWsId) {
+          const [docs, sess] = await Promise.all([
+            svc.listDocuments(selectedWsId),
+            svc.listSessions(selectedWsId),
+          ]);
+          setDocuments(docs);
+          setSelectedDocumentId(docs[0]?.id ?? null);
+          setInspectedDocId(null);
+          setSessions(sess);
+          setActiveSessionId(preserveWelcome ? null : (sess[0]?.id ?? null));
+          setIsTraceOpen(false);
+          setLiveSteps([]);
+          return sess.length > 0;
+        } else {
+          setDocuments([]);
+          setSelectedDocumentId(null);
+          setSessions([]);
+          setActiveSessionId(null);
+          setIsTraceOpen(false);
+          return false;
+        }
+      } finally {
+        if (targetMode === 'aws') {
+          setIsHydratingWorkspace(false);
+        }
       }
     },
     []
@@ -263,14 +307,19 @@ function OpsTraceDashboardInner() {
     let cancelled = false;
     async function bootstrap() {
       let detectedMode: ExecutionMode = 'local';
+      let detectedProvider: RuntimeHealth['backendProvider'] = 'local';
       try {
         const res = await fetch('/api/health', { cache: 'no-store' });
         if (res.ok) {
           const data = (await res.json()) as RuntimeHealth;
           if (!cancelled) {
             setHealth(data);
+            detectedProvider = data.backendProvider;
             if (data.recommendedMode === 'aws') {
-              const existingAwsUser = await getBackendService('aws').getCurrentUser();
+              const existingAwsUser = await getBackendService(
+                'aws',
+                data.backendProvider
+              ).getCurrentUser();
               detectedMode = existingAwsUser ? 'aws' : 'local';
             } else {
               detectedMode = 'local';
@@ -292,18 +341,27 @@ function OpsTraceDashboardInner() {
         const initialWorkspaceId =
           scenarioParam === 'auth-timeout-ambiguous' ? AUTH_WORKSPACE_ID : DEMO_WORKSPACE_ID;
 
+        setMode(detectedMode);
+        const hasPersistedAwsSessions = await hydrateWorkspaceData(
+          detectedMode,
+          detectedMode === 'aws' ? undefined : initialWorkspaceId,
+          detectedMode !== 'aws',
+          detectedProvider
+        );
+
         if (scenarioParam) {
           setSelectedScenarioId(scenarioParam);
           pendingScenarioRef.current = scenarioParam;
           setStoryStep(null);
           setIsSidebarOpen(typeof window !== 'undefined' && window.innerWidth >= 1280);
+        } else if (detectedMode === 'aws' && hasPersistedAwsSessions) {
+          setStoryStep(null);
+          setIsSidebarOpen(typeof window !== 'undefined' && window.innerWidth >= 768);
         } else {
           setStoryStep('alert');
           setIsSidebarOpen(false);
         }
 
-        setMode(detectedMode);
-        await hydrateWorkspaceData(detectedMode, initialWorkspaceId, true);
         if (!cancelled) setIsBootstrapping(false);
       }
     }
@@ -323,12 +381,27 @@ function OpsTraceDashboardInner() {
 
   async function handleToggleMode(nextMode: ExecutionMode) {
     if (nextMode === mode) return;
-    if (nextMode === 'aws' && !health?.amplifyConfigured) {
-      setAuthModalOpen(true);
-      return;
+    if (nextMode === 'aws') {
+      if (!health?.amplifyConfigured && !health?.gen3Configured) {
+        setAuthModalOpen(true);
+        return;
+      }
+      const existingAwsUser = await getBackendService(
+        'aws',
+        health?.backendProvider
+      ).getCurrentUser();
+      if (!existingAwsUser) {
+        setAuthModalOpen(true);
+        return;
+      }
     }
     setMode(nextMode);
-    await hydrateWorkspaceData(nextMode);
+    await hydrateWorkspaceData(
+      nextMode,
+      undefined,
+      nextMode === 'local',
+      health?.backendProvider
+    );
   }
 
   async function handleSelectWorkspace(workspaceId: string) {
@@ -738,7 +811,7 @@ function OpsTraceDashboardInner() {
   }
 
   async function handleRunDemoIncident(scenarioIdArg?: DemoScenarioId) {
-    if (isAnalyzing) return;
+    if (isAnalyzing || isHydratingWorkspace) return;
     const scenarioId = scenarioIdArg ?? selectedScenarioId;
     setSelectedScenarioId(scenarioId);
     const scenario = DEMO_SCENARIOS[scenarioId];
@@ -746,21 +819,60 @@ function OpsTraceDashboardInner() {
     setActiveSessionId(null);
     setLiveSteps([]);
 
-    const targetWs =
-      workspaces.find((w) => w.id === scenario.workspace.id) ?? scenario.workspace;
-    if (!workspaces.some((w) => w.id === scenario.workspace.id) && mode === 'local') {
-      setWorkspaces((prev) => [scenario.workspace, ...prev]);
+    const candidateWorkspaces =
+      mode === 'aws'
+        ? workspaces.filter((w) => w.id !== DEMO_WORKSPACE_ID && w.id !== AUTH_WORKSPACE_ID)
+        : workspaces;
+
+    let targetWs =
+      candidateWorkspaces.find(
+        (w) => w.id === scenario.workspace.id || w.slug === scenario.workspace.slug
+      ) ?? null;
+
+    if (!targetWs) {
+      if (mode === 'aws') {
+        targetWs = await backend.createWorkspace({
+          name: scenario.workspace.name,
+          description: scenario.workspace.description,
+          environment: scenario.workspace.environment,
+        });
+        setWorkspaces((prev) => [
+          targetWs!,
+          ...prev.filter((w) => w.id !== DEMO_WORKSPACE_ID && w.id !== AUTH_WORKSPACE_ID),
+        ]);
+      } else {
+        targetWs = scenario.workspace;
+        setWorkspaces((prev) => [scenario.workspace, ...prev]);
+      }
     }
 
     let targetDocs = documents;
     let workspaceSessions = sessions;
-    if (activeWorkspaceId !== targetWs.id) {
+    if (activeWorkspaceId !== targetWs.id || mode === 'aws') {
       setActiveWorkspaceId(targetWs.id);
       const [loaded, loadedSessions] = await Promise.all([
         backend.listDocuments(targetWs.id),
         backend.listSessions(targetWs.id),
       ]);
-      targetDocs = loaded.length > 0 ? loaded : scenario.documents;
+      if (loaded.length > 0) {
+        targetDocs = loaded;
+      } else if (mode === 'aws') {
+        targetDocs = await Promise.all(
+          scenario.documents.map((doc) =>
+            backend.uploadDocument({
+              workspaceId: targetWs!.id,
+              title: doc.title,
+              fileName: doc.fileName,
+              fileType: doc.fileType,
+              category: doc.category,
+              content: doc.content,
+              summary: doc.summary,
+            })
+          )
+        );
+      } else {
+        targetDocs = scenario.documents;
+      }
       workspaceSessions = loadedSessions;
       setDocuments(targetDocs);
       setSessions(loadedSessions);
@@ -1050,10 +1162,47 @@ function OpsTraceDashboardInner() {
 
     if (!finalResult) return;
 
-    setActiveWorkspaceId(AUTH_WORKSPACE_ID);
+    let targetWsId = AUTH_WORKSPACE_ID;
+    let nextDocs = storyCombinedDocs;
+
+    if (mode === 'aws') {
+      let authWs =
+        workspaces.find((w) => w.slug === AUTH_TIMEOUT_WORKSPACE.slug) ?? null;
+      if (!authWs) {
+        authWs = await backend.createWorkspace({
+          name: AUTH_TIMEOUT_WORKSPACE.name,
+          description: AUTH_TIMEOUT_WORKSPACE.description,
+          environment: AUTH_TIMEOUT_WORKSPACE.environment,
+        });
+        setWorkspaces((prev) => [authWs!, ...prev]);
+      }
+      targetWsId = authWs.id;
+      const existingDocs = await backend.listDocuments(authWs.id);
+      if (existingDocs.length === 0) {
+        const uploaded: KnowledgeDocument[] = [];
+        for (const doc of storyCombinedDocs) {
+          uploaded.push(
+            await backend.uploadDocument({
+              workspaceId: authWs.id,
+              title: doc.title,
+              fileName: doc.fileName,
+              fileType: doc.fileType,
+              category: doc.category,
+              content: doc.content,
+              summary: doc.summary,
+            })
+          );
+        }
+        nextDocs = uploaded;
+      } else {
+        nextDocs = existingDocs;
+      }
+    }
+
+    setActiveWorkspaceId(targetWsId);
     setSelectedScenarioId('auth-timeout-ambiguous');
-    setDocuments(storyCombinedDocs);
-    setSelectedDocumentId(storyCombinedDocs[0]?.id ?? null);
+    setDocuments(nextDocs);
+    setSelectedDocumentId(nextDocs[0]?.id ?? null);
 
     const now = new Date().toISOString();
     const sid = createId('sess');
@@ -1075,7 +1224,7 @@ function OpsTraceDashboardInner() {
     };
     const completed: IncidentSession = {
       id: sid,
-      workspaceId: AUTH_WORKSPACE_ID,
+      workspaceId: targetWsId,
       title: finalResult.sessionTitle,
       severity: finalResult.severity,
       status: 'investigating',
@@ -1201,7 +1350,15 @@ function OpsTraceDashboardInner() {
           onToggleMode={(next) => void handleToggleMode(next)}
           onOpenAuthModal={() => setAuthModalOpen(true)}
           onSignOut={() => {
-            void backend.signOut().then(() => setUser(null));
+            void backend.signOut().then(async () => {
+              setMode('local');
+              setSessions([]);
+              setActiveSessionId(null);
+              setLiveSteps([]);
+              setStoryStep('alert');
+              setIsSidebarOpen(false);
+              await hydrateWorkspaceData('local', DEMO_WORKSPACE_ID, true);
+            });
           }}
         />
 
@@ -1240,7 +1397,7 @@ function OpsTraceDashboardInner() {
             citationFocusSeq={citationFocusSeq}
             isDrawerOpen={isDrawerOpen}
             isTraceOpen={isTraceOpen}
-            isAnalyzing={isAnalyzing}
+            isAnalyzing={isAnalyzing || isHydratingWorkspace}
             documentCount={documents.length}
             documents={documents}
             selectedDocumentId={inspectedDocId}
@@ -1319,16 +1476,20 @@ function OpsTraceDashboardInner() {
       <AuthGateModal
         isOpen={authModalOpen}
         amplifyConfigured={Boolean(health?.amplifyConfigured)}
-        awsService={getBackendService('aws')}
+        gen3Configured={Boolean(health?.gen3Configured)}
+        llmConfigured={Boolean(health?.llmConfigured)}
+        awsService={getBackendService('aws', health?.backendProvider)}
         onClose={() => setAuthModalOpen(false)}
         onAuthenticated={(signedInUser) => {
           setUser(signedInUser);
           setMode('aws');
-          void hydrateWorkspaceData('aws');
+          setStoryStep(null);
+          restoreSidebarAfterStory();
+          void hydrateWorkspaceData('aws', undefined, false, health?.backendProvider);
         }}
         onSwitchToLocal={() => {
           setMode('local');
-          void hydrateWorkspaceData('local', DEMO_WORKSPACE_ID);
+          void hydrateWorkspaceData('local', DEMO_WORKSPACE_ID, true);
         }}
       />
     </div>

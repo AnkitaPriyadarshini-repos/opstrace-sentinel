@@ -1,5 +1,8 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import { GET as getGen3Auth, POST as postGen3Auth } from '@/app/api/gen3/auth/route';
 import { GET as getHealth } from '@/app/api/health/route';
 import {
   AmplifyGen3BackendAdapter,
@@ -136,5 +139,52 @@ describe('Amplify Gen 3 Backend Adapter, Router & Health Checks', () => {
     expect(healthJson.gen3Configured).toBe(true);
     expect(healthJson.backendProvider).toBe('amplify-gen3');
     expect(healthJson.recommendedMode).toBe('aws');
+
+    const outputsRes = await getHealth(
+      new NextRequest('http://localhost/api/health?includeOutputs=1')
+    );
+    const outputsJson = (await outputsRes.json()) as {
+      gen3Config?: { url: string; publishableKey: string } | null;
+    };
+    expect(outputsJson.gen3Config).toEqual({
+      url: 'https://abc123.backend.amplify.app',
+      publishableKey: 'hpk_v1.test_key',
+    });
+  });
+
+  it('keeps Gen 3 JWT strictly in memory (no localStorage/sessionStorage), routes providerHint=amplify-gen3, rejects foreign origins on /api/gen3/auth, and hides npx ampx sandbox in UI', async () => {
+    delete process.env.NEXT_PUBLIC_BACKEND_PROVIDER;
+    const hinted = getBackendService('aws', 'amplify-gen3');
+    expect(hinted.providerId).toBe('amplify-gen3');
+
+    const adapterSource = fs.readFileSync(
+      path.join(process.cwd(), 'src/lib/amplify/gen3Adapter.ts'),
+      'utf8'
+    );
+    expect(adapterSource).not.toMatch(/localStorage|sessionStorage|setItem|getItem/);
+
+    const authModalSource = fs.readFileSync(
+      path.join(process.cwd(), 'src/components/auth/AuthGateModal.tsx'),
+      'utf8'
+    );
+    expect(authModalSource).not.toContain('npx ampx sandbox');
+
+    const rejectedGet = await getGen3Auth(
+      new NextRequest('https://preview-k4lg--opstrace-sentinel.amplify.app/api/gen3/auth', {
+        headers: { origin: 'https://evil.example.com', host: 'preview-k4lg--opstrace-sentinel.amplify.app' },
+      })
+    );
+    expect(rejectedGet.status).toBe(403);
+    expect(rejectedGet.headers.get('access-control-allow-origin')).toBeNull();
+
+    const rejectedPost = await postGen3Auth(
+      new NextRequest('https://preview-k4lg--opstrace-sentinel.amplify.app/api/gen3/auth', {
+        method: 'POST',
+        headers: { origin: 'https://evil.example.com', host: 'preview-k4lg--opstrace-sentinel.amplify.app' },
+        body: JSON.stringify({ action: 'signOut' }),
+      })
+    );
+    expect(rejectedPost.status).toBe(403);
+    expect(rejectedPost.headers.get('access-control-allow-origin')).toBeNull();
   });
 });

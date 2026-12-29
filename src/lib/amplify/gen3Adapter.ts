@@ -98,7 +98,32 @@ interface Gen3TraceStepRow {
   created_at: string;
 }
 
-const SESSION_STORAGE_KEY = 'opstrace_gen3_session_v1';
+let hydratedGen3Config: Gen3RuntimeConfig | null = null;
+let hydratePromise: Promise<Gen3RuntimeConfig | null> | null = null;
+
+export function getGen3PublicClientConfig(): {
+  url: string;
+  publishableKey: string;
+} | null {
+  const amplifyBackendUrl = (
+    process.env.AMPLIFY_BACKEND_URL ||
+    process.env.NEXT_PUBLIC_AMPLIFY_BACKEND_URL ||
+    ''
+  )
+    .trim()
+    .replace(/\/+$/, '');
+  const publishableKey = (
+    process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY ||
+    process.env.NEXT_PUBLIC_AMPLIFY_BACKEND_PUBLISHABLE_KEY ||
+    process.env.AMPLIFY_GEN3_API_KEY ||
+    ''
+  ).trim();
+
+  if (amplifyBackendUrl && publishableKey) {
+    return { url: amplifyBackendUrl, publishableKey };
+  }
+  return null;
+}
 
 export function getGen3Config(): Gen3RuntimeConfig | null {
   const amplifyBackendUrl = (
@@ -126,12 +151,47 @@ export function getGen3Config(): Gen3RuntimeConfig | null {
     (amplifyBackendUrl ? `${amplifyBackendUrl}/auth` : '')
   ).trim();
 
-  if (!apiUrl) return null;
+  if (!apiUrl) {
+    return hydratedGen3Config;
+  }
   return {
     apiUrl: apiUrl.replace(/\/+$/, ''),
     apiKey: apiKey || undefined,
     authUrl: authUrl ? authUrl.replace(/\/+$/, '') : undefined,
   };
+}
+
+export async function ensureGen3Configured(): Promise<Gen3RuntimeConfig | null> {
+  const existing = getGen3Config();
+  if (existing) return existing;
+  if (typeof window === 'undefined') return null;
+
+  if (!hydratePromise) {
+    hydratePromise = fetch('/api/health?includeOutputs=1', { cache: 'no-store' })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const payload = (await res.json()) as {
+          gen3Configured?: boolean;
+          gen3Config?: { url?: string; publishableKey?: string } | null;
+        };
+        const url = payload.gen3Config?.url?.trim().replace(/\/+$/, '');
+        const key = payload.gen3Config?.publishableKey?.trim();
+        if (payload.gen3Configured && url && key) {
+          hydratedGen3Config = {
+            apiUrl: `${url}/rest`,
+            apiKey: key,
+            authUrl: `${url}/auth`,
+          };
+          return hydratedGen3Config;
+        }
+        return null;
+      })
+      .catch(() => null)
+      .finally(() => {
+        hydratePromise = null;
+      });
+  }
+  return hydratePromise;
 }
 
 export function isGen3Configured(): boolean {
@@ -172,45 +232,21 @@ export class AmplifyGen3BackendAdapter implements OpsTraceBackendService {
   readonly providerId = 'amplify-gen3' as const;
   readonly displayName = 'AWS Amplify Gen 3 (PostgreSQL + Better Auth + PostgREST)';
 
+  // Kept strictly in memory (never persisted in browser Web Storage) per security policy.
   private activeUser: AuthUser | null = null;
   private bearerToken: string | null = null;
 
   private loadStoredAuth(): { user: AuthUser | null; token: string | null } {
-    if (this.activeUser || this.bearerToken) {
-      return { user: this.activeUser, token: this.bearerToken };
-    }
-    if (typeof window === 'undefined') {
-      return { user: null, token: null };
-    }
-    try {
-      const raw = window.sessionStorage.getItem(SESSION_STORAGE_KEY);
-      if (!raw) return { user: null, token: null };
-      const parsed = JSON.parse(raw) as { user?: AuthUser; token?: string };
-      this.activeUser = parsed.user ?? null;
-      this.bearerToken = parsed.token ?? null;
-      return { user: this.activeUser, token: this.bearerToken };
-    } catch {
-      return { user: null, token: null };
-    }
+    return { user: this.activeUser, token: this.bearerToken };
   }
 
   private persistStoredAuth(user: AuthUser | null, token: string | null): void {
     this.activeUser = user;
     this.bearerToken = token;
-    if (typeof window === 'undefined') return;
-    try {
-      if (!user && !token) {
-        window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
-      } else {
-        window.sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ user, token }));
-      }
-    } catch {
-      // Ignore storage errors in restricted contexts
-    }
   }
 
-  private requireConfig(): Gen3RuntimeConfig {
-    const cfg = getGen3Config();
+  private async ensureConfig(): Promise<Gen3RuntimeConfig> {
+    const cfg = getGen3Config() ?? (await ensureGen3Configured());
     const { token } = this.loadStoredAuth();
     if (!cfg || (!cfg.apiKey && !token && !cfg.authUrl)) {
       throw new Error(
@@ -223,18 +259,18 @@ export class AmplifyGen3BackendAdapter implements OpsTraceBackendService {
   private async resolveOwnerId(cfg: Gen3RuntimeConfig): Promise<string> {
     const current = await this.getCurrentUser();
     if (current) return current.id;
-    if (cfg.apiKey) return 'service-account';
+    if (process.env.AMPLIFY_GEN3_API_KEY?.trim() && cfg.apiKey) return 'service-account';
     throw new Error('Amplify Gen 3 authentication required: sign in with Better Auth first.');
   }
 
-  private async rest<T>(path: string, init: RequestInit = {}): Promise<T> {
-    const cfg = this.requireConfig();
+  private async rest<T>(path: string, init: RequestInit = {}, retryOn401 = true): Promise<T> {
+    const cfg = await this.ensureConfig();
     const { token } = this.loadStoredAuth();
     const hasLegacyGen3Key = Boolean(process.env.AMPLIFY_GEN3_API_KEY?.trim());
     const bearer = token || (hasLegacyGen3Key ? cfg.apiKey : undefined);
-    if (!bearer && !cfg.apiKey) {
+    if (!bearer && !hasLegacyGen3Key) {
       throw new Error(
-        'Amplify Gen 3 request blocked: missing AMPLIFY_BACKEND_PUBLISHABLE_KEY / AMPLIFY_GEN3_API_KEY or Better Auth bearer token.'
+        'Amplify Gen 3 request blocked: sign in first so requests carry an authenticated user JWT.'
       );
     }
 
@@ -251,6 +287,13 @@ export class AmplifyGen3BackendAdapter implements OpsTraceBackendService {
       headers,
     });
 
+    if (res.status === 401 && retryOn401 && typeof window !== 'undefined') {
+      const refreshed = await this.refreshSessionFromProxy();
+      if (refreshed) {
+        return this.rest<T>(path, init, false);
+      }
+    }
+
     if (!res.ok) {
       const detail = await res.text().catch(() => '');
       throw new Error(
@@ -266,13 +309,37 @@ export class AmplifyGen3BackendAdapter implements OpsTraceBackendService {
     return JSON.parse(text) as T;
   }
 
+  private async refreshSessionFromProxy(): Promise<AuthUser | null> {
+    try {
+      const res = await fetch('/api/gen3/auth', {
+        method: 'GET',
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+      if (!res.ok) return null;
+      const data = (await res.json()) as { user?: AuthUser | null; jwt?: string | null };
+      if (!data.user || !data.jwt) {
+        this.persistStoredAuth(null, null);
+        return null;
+      }
+      this.persistStoredAuth(data.user, data.jwt);
+      return data.user;
+    } catch {
+      return null;
+    }
+  }
+
   async getCurrentUser(): Promise<AuthUser | null> {
-    const cfg = getGen3Config();
+    const cfg = getGen3Config() ?? (await ensureGen3Configured());
     if (!cfg) return null;
 
     const stored = this.loadStoredAuth();
     if (stored.user && stored.token) {
       return stored.user;
+    }
+
+    if (typeof window !== 'undefined') {
+      return this.refreshSessionFromProxy();
     }
 
     if (!cfg.authUrl) {
@@ -282,7 +349,10 @@ export class AmplifyGen3BackendAdapter implements OpsTraceBackendService {
     try {
       const res = await fetch(`${cfg.authUrl}/get-session`, {
         credentials: 'include',
-        headers: stored.token ? { Authorization: `Bearer ${stored.token}` } : undefined,
+        headers: {
+          ...(cfg.apiKey ? { apikey: cfg.apiKey } : {}),
+          ...(stored.token ? { Authorization: `Bearer ${stored.token}` } : {}),
+        },
       });
       if (!res.ok) return null;
       const data = (await res.json()) as {
@@ -304,7 +374,27 @@ export class AmplifyGen3BackendAdapter implements OpsTraceBackendService {
   }
 
   async signIn(email: string, password: string): Promise<AuthUser> {
-    const cfg = this.requireConfig();
+    await this.ensureConfig();
+    if (typeof window !== 'undefined') {
+      const res = await fetch('/api/gen3/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ action: 'signIn', email, password }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        user?: AuthUser;
+        jwt?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.user || !data.jwt) {
+        throw new Error(data.error || `Sign-in failed (HTTP ${res.status}).`);
+      }
+      this.persistStoredAuth(data.user, data.jwt);
+      return data.user;
+    }
+
+    const cfg = await this.ensureConfig();
     const authBase = cfg.authUrl ?? `${cfg.apiUrl}/auth`;
     const res = await fetch(`${authBase}/sign-in/email`, {
       method: 'POST',
@@ -336,7 +426,31 @@ export class AmplifyGen3BackendAdapter implements OpsTraceBackendService {
   }
 
   async signUp(email: string, password: string): Promise<SignUpResult> {
-    const cfg = this.requireConfig();
+    await this.ensureConfig();
+    if (typeof window !== 'undefined') {
+      const res = await fetch('/api/gen3/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ action: 'signUp', email, password }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        user?: AuthUser | null;
+        jwt?: string | null;
+        needsConfirmation?: boolean;
+        error?: string;
+      };
+      if (!res.ok) {
+        throw new Error(data.error || `Sign-up failed (HTTP ${res.status}).`);
+      }
+      if (data.needsConfirmation || !data.user || !data.jwt) {
+        return { user: null, needsConfirmation: true };
+      }
+      this.persistStoredAuth(data.user, data.jwt);
+      return { user: data.user, needsConfirmation: false };
+    }
+
+    const cfg = await this.ensureConfig();
     const authBase = cfg.authUrl ?? `${cfg.apiUrl}/auth`;
     const res = await fetch(`${authBase}/sign-up/email`, {
       method: 'POST',
@@ -356,9 +470,9 @@ export class AmplifyGen3BackendAdapter implements OpsTraceBackendService {
     }
     const data = (await res.json()) as {
       token?: string;
-      user?: { id: string; email: string; name?: string };
+      user?: { id: string; email: string; name?: string; emailVerified?: boolean };
     };
-    if (!data.user?.id) {
+    if (!data.user?.id || !data.token || data.user.emailVerified === false) {
       return { user: null, needsConfirmation: true };
     }
     const user: AuthUser = {
@@ -371,12 +485,46 @@ export class AmplifyGen3BackendAdapter implements OpsTraceBackendService {
     return { user, needsConfirmation: false };
   }
 
+  async resendVerificationEmail(email: string): Promise<void> {
+    await this.ensureConfig();
+    if (typeof window !== 'undefined') {
+      const res = await fetch('/api/gen3/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ action: 'resendVerification', email }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        throw new Error(data.error || `Resend verification failed (HTTP ${res.status}).`);
+      }
+      return;
+    }
+
+    const cfg = await this.ensureConfig();
+    const authBase = cfg.authUrl ?? `${cfg.apiUrl}/auth`;
+    const res = await fetch(`${authBase}/send-verification-email`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(cfg.apiKey ? { apikey: cfg.apiKey } : {}),
+      },
+      body: JSON.stringify({ email }),
+    });
+    if (!res.ok) {
+      throw new Error(`Better Auth resend verification failed (HTTP ${res.status}).`);
+    }
+  }
+
   async confirmSignUp(email: string, code: string): Promise<void> {
-    const cfg = this.requireConfig();
+    const cfg = await this.ensureConfig();
     const authBase = cfg.authUrl ?? `${cfg.apiUrl}/auth`;
     const res = await fetch(`${authBase}/verify-email`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(cfg.apiKey ? { apikey: cfg.apiKey } : {}),
+      },
       body: JSON.stringify({ email, code }),
     });
     if (!res.ok) {
@@ -385,19 +533,27 @@ export class AmplifyGen3BackendAdapter implements OpsTraceBackendService {
   }
 
   async signOut(): Promise<void> {
-    const cfg = getGen3Config();
-    const { token } = this.loadStoredAuth();
     this.persistStoredAuth(null, null);
+    if (typeof window !== 'undefined') {
+      await fetch('/api/gen3/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ action: 'signOut' }),
+      }).catch(() => undefined);
+      return;
+    }
+    const cfg = getGen3Config();
     if (!cfg?.authUrl) return;
     await fetch(`${cfg.authUrl}/sign-out`, {
       method: 'POST',
       credentials: 'include',
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      headers: cfg.apiKey ? { apikey: cfg.apiKey } : undefined,
     }).catch(() => undefined);
   }
 
   async listWorkspaces(): Promise<Workspace[]> {
-    this.requireConfig();
+    await this.ensureConfig();
     const rows = await this.rest<Gen3WorkspaceRow[]>(
       '/workspaces?select=*&order=updated_at.desc'
     );
@@ -413,7 +569,7 @@ export class AmplifyGen3BackendAdapter implements OpsTraceBackendService {
   }
 
   async createWorkspace(input: CreateWorkspaceInput): Promise<Workspace> {
-    const cfg = this.requireConfig();
+    const cfg = await this.ensureConfig();
     const ownerId = await this.resolveOwnerId(cfg);
     const now = new Date().toISOString();
     const payload = {
@@ -444,7 +600,7 @@ export class AmplifyGen3BackendAdapter implements OpsTraceBackendService {
   }
 
   async listDocuments(workspaceId: string): Promise<KnowledgeDocument[]> {
-    this.requireConfig();
+    await this.ensureConfig();
     const rows = await this.rest<Gen3DocumentRow[]>(
       `/documents?workspace_id=eq.${encodeURIComponent(workspaceId)}&select=*&order=created_at.desc`
     );
@@ -465,7 +621,7 @@ export class AmplifyGen3BackendAdapter implements OpsTraceBackendService {
   }
 
   async uploadDocument(input: UploadDocumentInput): Promise<KnowledgeDocument> {
-    const cfg = this.requireConfig();
+    const cfg = await this.ensureConfig();
     const ownerId = await this.resolveOwnerId(cfg);
     const rowPayload = mapDocumentInputToGen3Row(input, ownerId);
 
@@ -492,7 +648,7 @@ export class AmplifyGen3BackendAdapter implements OpsTraceBackendService {
   }
 
   async deleteDocument(workspaceId: string, documentId: string): Promise<void> {
-    this.requireConfig();
+    await this.ensureConfig();
     await this.rest<void>(
       `/documents?id=eq.${encodeURIComponent(documentId)}&workspace_id=eq.${encodeURIComponent(workspaceId)}`,
       { method: 'DELETE' }
@@ -500,7 +656,7 @@ export class AmplifyGen3BackendAdapter implements OpsTraceBackendService {
   }
 
   async listSessions(workspaceId: string): Promise<IncidentSession[]> {
-    this.requireConfig();
+    await this.ensureConfig();
     const sessionRows = await this.rest<Gen3SessionRow[]>(
       `/incident_sessions?workspace_id=eq.${encodeURIComponent(workspaceId)}&select=*&order=updated_at.desc`
     );
@@ -551,7 +707,7 @@ export class AmplifyGen3BackendAdapter implements OpsTraceBackendService {
   }
 
   async saveSession(session: IncidentSession): Promise<IncidentSession> {
-    const cfg = this.requireConfig();
+    const cfg = await this.ensureConfig();
     const ownerId = await this.resolveOwnerId(cfg);
     const now = new Date().toISOString();
 
@@ -576,7 +732,7 @@ export class AmplifyGen3BackendAdapter implements OpsTraceBackendService {
       updated_at: now,
     };
 
-    await this.rest<Gen3SessionRow[]>('/incident_sessions', {
+    await this.rest<Gen3SessionRow[]>('/incident_sessions?on_conflict=id', {
       method: 'POST',
       headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
       body: JSON.stringify(sessionPayload),
@@ -602,7 +758,7 @@ export class AmplifyGen3BackendAdapter implements OpsTraceBackendService {
         created_at: now,
       }));
 
-      await this.rest<Gen3TraceStepRow[]>('/trace_steps', {
+      await this.rest<Gen3TraceStepRow[]>('/trace_steps?on_conflict=id', {
         method: 'POST',
         headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
         body: JSON.stringify(stepRows),
@@ -616,7 +772,7 @@ export class AmplifyGen3BackendAdapter implements OpsTraceBackendService {
   }
 
   async updateSessionStatus(sessionId: string, status: IncidentStatus): Promise<void> {
-    this.requireConfig();
+    await this.ensureConfig();
     await this.rest<void>(
       `/incident_sessions?id=eq.${encodeURIComponent(sessionId)}`,
       {
