@@ -97,7 +97,7 @@ We tested 5 hand-written synthetic logs (`scripts/synthetic-logs-eval.ts`) direc
 
 ### Pre-Registered 9-Case 3-Way Evaluation (`scripts/benchmark-3way.ts`, dataset commit `0c1d390`)
 
-> **Live Model Disclosure:** Executed live using `gemini-3.5-flash-lite` via the OpenAI-compatible provider switch (`LLM_PROVIDER=gemini`) while AWS Bedrock access on the test account remained pending.
+> **Live Model Disclosure:** Amazon Bedrock was **not authorized/invoked** on this AWS account (`NOT_AUTHORIZED` / account-level hold), so Bedrock produced **none** of the numbers below. To benchmark an un-gated vs. gated LLM honestly, the live LLM rows were run using `gemini-3.5-flash-lite` via the OpenAI-compatible provider switch (`LLM_PROVIDER=gemini`).
 
 | Setup | Diagnoses (expected `grounded`) | Refusals (expected `insufficient_evidence`) | Wrong Confident Answers | False Refusals | Cause Match | Citations |
 | --- | --- | --- | --- | --- | --- | --- |
