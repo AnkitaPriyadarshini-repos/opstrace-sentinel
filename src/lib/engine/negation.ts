@@ -4,6 +4,9 @@
  * "no upstream_reset observed") do not trigger false-positive SEV-1 diagnoses.
  */
 
+const POSITIVE_FAILURE_NO_NOT_PHRASE_RX =
+  /\b(?:no\s+(?:space(?:\s+left(?:\s+on\s+device)?)?|servers?(?:\s+(?:available|could\s+be\s+reached))?|route(?:\s+to\s+host)?|such\s+(?:file|host|object|key)|healthy\s+upstream)|not\s+(?:enough|available|found|ready|reachable|responding|authorized|allowed|valid))\b/gi;
+
 const PRECEDING_NEGATION_RX =
   /(?:^|[\s:(\[{"'])(?:no|not|never|none|zero|without|absent|cleared|resolved|fixed|prevented|free\s+of|did\s+not(?:\s+\w+)?)\b(?:\s+[a-z0-9_-]+){0,3}\s*$/i;
 
@@ -109,18 +112,22 @@ export function hasPositiveFailureEvidence(line: string, pattern: RegExp | strin
     const beforeWindow = line.slice(Math.max(cStart, start - 56), start);
     const afterWindow = line.slice(end, Math.min(cEnd, end + 56));
 
-    // 0. Internal negation inside multi-word match spans (e.g. "vpc flow check: no REJECT")
+    const normalizedMatched = matchedText.replace(POSITIVE_FAILURE_NO_NOT_PHRASE_RX, '__failure_phrase__');
+    const normalizedBefore = beforeWindow.replace(POSITIVE_FAILURE_NO_NOT_PHRASE_RX, '__failure_phrase__');
+
+    // 0. Internal negation inside multi-word match spans (e.g. "vpc flow check: no REJECT", "0 errors", "not observed")
     if (
-      /\b(?:no|not|never|none|zero|without|absent|cleared|resolved|did\s+not)\b(?:\s+[a-z0-9_-]+){1,3}\s*$/i.test(
-        matchedText
+      /\b(?:no|zero|without|absent|cleared|resolved)\s+[a-z0-9_-]+\s*$/i.test(normalizedMatched) ||
+      /\b(?:not\s+(?:observed|detected|found\s+ok)|did\s+not\s+occur|never\s+(?:occurred|observed)|none\s+observed)\b/i.test(
+        normalizedMatched
       ) ||
-      /\b(?:check(?:s)?\s+(?:ok|passed)|stats\s+ok|no\s+errors?)\b/i.test(matchedText)
+      /\b(?:check(?:s)?\s+(?:ok|passed)|stats\s+ok|no\s+errors?)\b/i.test(normalizedMatched)
     ) {
       continue;
     }
 
     // 1. Direct preceding negation ("no OOMKilled", "without deadlock", "0 occurrences of ...")
-    if (PRECEDING_NEGATION_RX.test(beforeWindow) || PRECEDING_ZERO_COUNT_RX.test(beforeWindow)) {
+    if (PRECEDING_NEGATION_RX.test(normalizedBefore) || PRECEDING_ZERO_COUNT_RX.test(normalizedBefore)) {
       continue;
     }
 

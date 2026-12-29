@@ -22,6 +22,13 @@ async function runAxeCriticalCheck(page: Page, label: string): Promise<AxeResult
 
   const critical = results.violations.filter((v) => v.impact === 'critical');
   const serious = results.violations.filter((v) => v.impact === 'serious');
+  if (serious.length > 0) {
+    for (const v of serious) {
+      console.log(
+        `[axe-serious] ${label} | ${v.id} | ${(v as unknown as { nodes?: Array<{ target: string[]; html: string }> }).nodes?.map((n) => `${n.target.join(' ')} :: ${n.html.slice(0, 120)}`).join(' || ')}`
+      );
+    }
+  }
   const summary: AxeResultSummary = {
     url: label,
     criticalCount: critical.length,
@@ -34,6 +41,7 @@ async function runAxeCriticalCheck(page: Page, label: string): Promise<AxeResult
     `[axe] ${summary.url} -> critical=${summary.criticalCount}, serious=${summary.seriousCount}, total=${summary.totalViolations}`
   );
   expect(summary.criticalCount, `Critical axe violations on ${label}: ${summary.criticalIds.join(', ')}`).toBe(0);
+  expect(summary.seriousCount, `Serious axe violations on ${label}`).toBe(0);
   return summary;
 }
 

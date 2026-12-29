@@ -96,7 +96,7 @@ export function TopBar({
               'whitespace-nowrap rounded-[4px] px-2 py-0.5 font-sans text-[11px] font-medium transition-colors duration-150',
               mode === 'local'
                 ? 'bg-white/[0.12] text-[#f4f4f5]'
-                : 'text-[#71717a] hover:text-[#a1a1aa]'
+                : 'text-[#a1a1aa] hover:text-[#d4d4d8]'
             )}
           >
             Local
@@ -109,7 +109,7 @@ export function TopBar({
               'whitespace-nowrap rounded-[4px] px-2 py-0.5 font-sans text-[11px] font-medium transition-colors duration-150',
               mode === 'aws'
                 ? 'bg-white/[0.12] text-[#f4f4f5]'
-                : 'text-[#71717a] hover:text-[#a1a1aa]'
+                : 'text-[#a1a1aa] hover:text-[#d4d4d8]'
             )}
           >
             AWS<span className="hidden md:inline text-[10px] text-[#a1a1aa]"> · Auth/DB</span>
@@ -148,7 +148,7 @@ export function TopBar({
               type="button"
               onClick={onSignOut}
               title="Sign out"
-              className="text-[#71717a] transition-colors hover:text-[#f4f4f5]"
+              className="text-[#a1a1aa] transition-colors hover:text-[#f4f4f5]"
             >
               <LogOut className="h-3 w-3" />
             </button>

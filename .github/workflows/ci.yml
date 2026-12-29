@@ -35,3 +35,9 @@ jobs:
 
       - name: Next.js production build
         run: npm run build
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Playwright E2E + Axe Accessibility (0 critical/serious)
+        run: npm run test:e2e

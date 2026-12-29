@@ -91,7 +91,7 @@ Suite: `src/lib/__tests__/evidenceLoopHoldout.test.ts`. Relabeled accurately as 
 | `ho-4` | Missing timestamp/timezone on DNS failure | `Should Refuse` (`missing timestamp`) | `insufficient_evidence` | Passed (`missing a clear timestamp`) |
 | `ho-5` | Recovered DNS (`status=NOERROR ... recovered`) | `Should Refuse` (`recovered`) | `insufficient_evidence` | Passed (`insufficient_evidence`) |
 
-**Progression & Small-Sample Caveat:** `v1` (`1/5` on 8-case inspected snapshot) -> **tuned dev set, not held out** (`4/5` on `evidenceLoopHoldout.test.ts`) -> **fresh `4/4`** (`src/lib/__tests__/dnsRecoveryUnseen.test.ts`, testing `"failed to resolve"`, interleaved recovery-before-failure-before-recovery, `NXDOMAIN`, and same-second fail-closed boundary; small-sample caveat: `n=4` carries wide uncertainty, up to ~75% upper failure bound via Rule of Three `3/4`). Full test suite: **139/139** Vitest tests passing across **21** suites (plus Playwright + axe e2e).
+**Progression & Small-Sample Caveat:** `v1` (`1/5` on 8-case inspected snapshot) -> **tuned dev set, not held out** (`4/5` on `evidenceLoopHoldout.test.ts`) -> **fresh `4/4`** (`src/lib/__tests__/dnsRecoveryUnseen.test.ts`, testing `"failed to resolve"`, interleaved recovery-before-failure-before-recovery, `NXDOMAIN`, and same-second fail-closed boundary; small-sample caveat: `n=4` carries wide uncertainty, up to ~75% upper failure bound via Rule of Three `3/4`). Full test suite: **140/140** Vitest tests passing across **21** suites (plus Playwright + axe e2e).
 
 ---
 
@@ -128,3 +128,14 @@ Suite: `src/lib/__tests__/evidenceLoopHoldout.test.ts`. Relabeled accurately as 
   - **Format Variants (`pr12-13`..`pr12-15`):** `3 / 3` (`100%`, including CloudTrail `"errorCode": "AccessDenied"`)
   - **Non-Failure Safety (`pr12-08`..`pr12-12`):** `5 / 5` non-grounded (`0` wrong confident answers; `pr12-10` matched `no_failure_signature_found`, `pr12-09` returned `no_failure_signature_found`)
   - **Verified Citations:** `44 / 44` (`0` unverified stripped)
+
+---
+
+## 8. Dev Set v3.1 (Negation Fix — Rules Frozen, Published Alongside v3 `44786b6`)
+
+> **Changelog vs. v3 (`44786b6`):** Anchored `src/lib/engine/negation.ts` strictly against count/absence negations instead of suppressing positive failure idioms (`"not enough"`, `"not available"`, `"not found"`, `"no space left"`). **Rules written with knowledge of these cases; measures coverage, not generalization.** Rules frozen after this commit.
+
+- **Dev-Set Coverage (`grounded` expected):** `10 / 10` (`100%` — `7 / 7` unseen classes including `pr12-03`, `3 / 3` format variants)
+- **Non-Failure Safety (`pr12-08`..`pr12-12`):** `5 / 5` non-grounded (**`0` wrong confident answers**; `pr12-10` matched `no_failure_signature_found`, `pr12-09` returned `no_failure_signature_found`)
+- **Verified Citations:** `44 / 44` (`0` stripped)
+- **Unfamiliar Public Probe (`unfamiliarLogs.test.ts`):** `10 / 10` unmatched logs safely refused/non-grounded (`0` grounded)

@@ -239,4 +239,100 @@ describe('Negated & Healthy Logs Never Trigger Grounded SEV-1 Incidents', () => 
     expect(envoy.severity).toBe('sev1');
     expect(envoy.sessionTitle).toContain('Envoy');
   });
+
+  it('retains positive failure evidence for real "not enough", "not available", "not found", and "no space left" messages while keeping true negations suppressed', async () => {
+    // Unit-level hasPositiveFailureEvidence checks
+    expect(
+      hasPositiveFailureEvidence(
+        'ALERT nginx 1842#1842: *91824 1024 worker_connections are not enough while accepting new connection',
+        /\bworker_connections are not enough\b/i
+      )
+    ).toBe(true);
+    expect(
+      hasPositiveFailureEvidence(
+        'ERROR upstream not available while proxying 503',
+        /\b(?:upstream not available|503)\b/i
+      )
+    ).toBe(true);
+    expect(
+      hasPositiveFailureEvidence(
+        'ERROR artifact manifest not found: 500 failed',
+        /\b(?:not found|failed)\b/i
+      )
+    ).toBe(true);
+    expect(
+      hasPositiveFailureEvidence(
+        'PANIC could not write to file "pg_wal/00000001": No space left on device (ENOSPC)',
+        /\b(?:no space left on device|ENOSPC)\b/i
+      )
+    ).toBe(true);
+
+    // True negations must remain suppressed
+    expect(
+      hasPositiveFailureEvidence(
+        'INFO worker_connections saturation not observed, error count=0',
+        /\b(?:worker_connections|error)\b/i
+      )
+    ).toBe(false);
+    expect(
+      hasPositiveFailureEvidence(
+        'INFO healthcheck: OOMKilled not detected, 0 errors reported',
+        /\b(?:OOMKilled|errors?)\b/i
+      )
+    ).toBe(false);
+
+    // End-to-end nginx worker_connections diagnosis (formerly blocked by "not enough")
+    const nginxWorkers = await analyzeIncident({
+      workspaceId: 'ws_nginx_workers',
+      workspaceName: 'edge-proxy-prod',
+      query: 'Why is nginx dropping connections?',
+      documents: [
+        makeDoc(
+          'doc_nginx_workers',
+          'nginx-edge.log',
+          '2026-12-29T04:31:02Z ALERT nginx 1842#1842: *91824 1024 worker_connections are not enough while accepting new connection'
+        ),
+      ],
+      history: [],
+      preferLocalEngine: true,
+    });
+    expect(nginxWorkers.verdict).toBe('grounded');
+
+    // End-to-end no space left (pg_wal) remains grounded
+    const walFull = await analyzeIncident({
+      workspaceId: 'ws_wal_full',
+      workspaceName: 'orders-pg',
+      query: 'Why did postgres panic?',
+      documents: [
+        makeDoc(
+          'doc_wal_full',
+          'postgres.log',
+          '2026-12-29T04:12:00Z PANIC could not write to file "pg_wal/00000001000000A4": No space left on device'
+        ),
+      ],
+      history: [],
+      preferLocalEngine: true,
+    });
+    expect(walFull.verdict).toBe('grounded');
+
+    // End-to-end "not available" / "not found" snippets stay failures (not no_failure_signature_found)
+    const notAvail = await analyzeIncident({
+      workspaceId: 'ws_not_avail',
+      workspaceName: 'edge-api',
+      query: 'Why are callers failing?',
+      documents: [
+        makeDoc(
+          'doc_not_avail',
+          'edge.log',
+          [
+            '2026-12-29T05:00:00Z ERROR endpoint not found in service catalog: upstream not available (failed)',
+            '2026-12-29T05:00:01Z ALERT backend bk_api has no server available!',
+          ].join('\n')
+        ),
+      ],
+      history: [],
+      preferLocalEngine: true,
+    });
+    expect(notAvail.verdict).toBe('insufficient_evidence');
+  });
 });

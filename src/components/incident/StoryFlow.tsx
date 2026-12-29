@@ -264,7 +264,7 @@ export function StoryFlow({
                       ? 'border-white/[0.28] bg-[#f4f4f5] text-black'
                       : isCompleted
                         ? 'border-emerald-500/30 bg-emerald-500/[0.08] text-emerald-300 hover:border-emerald-400/50'
-                        : 'border-white/[0.06] bg-[#111113] text-[#71717a]',
+                        : 'border-white/[0.06] bg-[#111113] text-[#a1a1aa]',
                     !clickable && !isActive && 'cursor-default opacity-65'
                   )}
                 >
@@ -336,7 +336,7 @@ export function StoryFlow({
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-white/[0.06] bg-black/80 px-3.5 py-3 font-mono text-[11.5px] leading-relaxed text-[#d4d4d8] overflow-x-auto">
+                <div tabIndex={0} className="rounded-xl border border-white/[0.06] bg-black/80 px-3.5 py-3 font-mono text-[11.5px] leading-relaxed text-[#d4d4d8] overflow-x-auto focus:outline-none focus:ring-1 focus:ring-white/25">
                   <div>
                     CRITICAL pagerduty-alert service=token-service sev=SEV-2 current_504_rate=19.2%
                   </div>
@@ -440,7 +440,7 @@ export function StoryFlow({
                     <ShieldAlert className="h-3.5 w-3.5" />
                     <span>Refused — Missing Evidence</span>
                   </span>
-                  <span className="font-mono text-xs text-[#71717a] tabular-nums">
+                  <span className="font-mono text-xs text-[#a1a1aa] tabular-nums">
                     {formatConfidence(step2Result.overallConfidence)} confidence ·{' '}
                     {step2Result.citations.length} verified citations
                   </span>
@@ -611,7 +611,7 @@ export function StoryFlow({
                 <pre className="whitespace-pre-wrap break-all font-mono text-xs leading-relaxed text-[#f4f4f5]">
                   <code>{dnsCommand.command}</code>
                 </pre>
-                <p className="font-sans text-[11px] text-[#71717a]">{dnsCommand.note}</p>
+                <p className="font-sans text-[11px] text-[#a1a1aa]">{dnsCommand.note}</p>
               </div>
 
               {/* Simulated sample data loader + custom paste textarea */}
@@ -640,7 +640,7 @@ export function StoryFlow({
                     setDraftSourceKind('custom-paste');
                   }}
                   placeholder="Paste dig / CoreDNS / kubectl logs here, or click a simulated sample below..."
-                  className="w-full min-w-0 resize-y rounded-xl border border-white/[0.1] bg-black px-3.5 py-2.5 font-mono text-xs leading-relaxed text-[#f4f4f5] placeholder:text-[#71717a] focus:border-white/[0.25] focus:outline-none disabled:opacity-60"
+                  className="w-full min-w-0 resize-y rounded-xl border border-white/[0.1] bg-black px-3.5 py-2.5 font-mono text-xs leading-relaxed text-[#f4f4f5] placeholder:text-[#a1a1aa] focus:border-white/[0.25] focus:outline-none disabled:opacity-60"
                 />
 
                 {evidenceTooLarge && (
@@ -752,7 +752,7 @@ export function StoryFlow({
                     )}
                   </div>
 
-                  <span className="font-mono text-xs text-[#71717a] tabular-nums">
+                  <span className="font-mono text-xs text-[#a1a1aa] tabular-nums">
                     {combinedDocs.length} artifacts analyzed · {step4Result.citations.length}{' '}
                     citations
                   </span>
@@ -765,7 +765,7 @@ export function StoryFlow({
                   </span>
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                     <div className="min-w-0 rounded-lg border border-white/[0.06] bg-[#111113] p-3">
-                      <span className="block font-sans text-[11px] text-[#71717a]">Verdict</span>
+                      <span className="block font-sans text-[11px] text-[#a1a1aa]">Verdict</span>
                       <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-mono text-[11.5px] leading-snug text-[#f4f4f5]">
                         <span className="text-amber-300">{step2Result.verdict}</span>
                         <span className="text-[#52525b]">→</span>
@@ -782,7 +782,7 @@ export function StoryFlow({
                     </div>
 
                     <div className="min-w-0 rounded-lg border border-white/[0.06] bg-[#111113] p-3">
-                      <span className="block font-sans text-[11px] text-[#71717a]">
+                      <span className="block font-sans text-[11px] text-[#a1a1aa]">
                         Evidence Score
                       </span>
                       <div className="mt-1 font-mono text-xs text-[#f4f4f5] tabular-nums">
@@ -792,7 +792,7 @@ export function StoryFlow({
                     </div>
 
                     <div className="min-w-0 rounded-lg border border-white/[0.06] bg-[#111113] p-3">
-                      <span className="block font-sans text-[11px] text-[#71717a]">
+                      <span className="block font-sans text-[11px] text-[#a1a1aa]">
                         New Citations
                       </span>
                       <div className="mt-1 font-mono text-xs text-[#f4f4f5] tabular-nums">
@@ -818,7 +818,7 @@ export function StoryFlow({
                 {/* Dependency chain */}
                 {dependencyChain.length > 0 && (
                   <div className="space-y-2">
-                    <span className="block font-sans text-xs font-medium uppercase tracking-[0.05em] text-[#71717a]">
+                    <span className="block font-sans text-xs font-medium uppercase tracking-[0.05em] text-[#a1a1aa]">
                       Dependency Path
                     </span>
                     <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/[0.06] bg-black/75 p-3">
@@ -838,7 +838,7 @@ export function StoryFlow({
                             <span className="text-[10px] opacity-80">({node.status})</span>
                           </span>
                           {idx < dependencyChain.length - 1 && (
-                            <span className="font-mono text-xs text-[#71717a]">→</span>
+                            <span className="font-mono text-xs text-[#a1a1aa]">→</span>
                           )}
                         </div>
                       ))}
@@ -849,7 +849,7 @@ export function StoryFlow({
                 {/* Clickable Citations */}
                 {step4Result.citations.length > 0 && (
                   <div className="space-y-2.5">
-                    <span className="block font-sans text-xs font-medium text-[#71717a]">
+                    <span className="block font-sans text-xs font-medium text-[#a1a1aa]">
                       Verified Citations (click to inspect exact lines)
                     </span>
                     <div className="flex flex-wrap gap-1.5">
@@ -871,7 +871,7 @@ export function StoryFlow({
                                   : 'border-white/[0.08] bg-black text-[#a1a1aa] hover:text-[#f4f4f5]'
                             )}
                           >
-                            <span className="font-mono text-[11px] opacity-70">[{idx + 1}]</span>
+                            <span className="font-mono text-[11px] text-[#d4d4d8]">[{idx + 1}]</span>
                             <span>
                               {cit.fileName} · {formatLineRange(cit.startLine, cit.endLine)}
                             </span>
@@ -895,11 +895,11 @@ export function StoryFlow({
                               inspectedCitation.endLine
                             )}
                           </span>
-                          <span className="font-sans text-[#71717a]">
+                          <span className="font-sans text-[#a1a1aa]">
                             {inspectedCitation.reason}
                           </span>
                         </div>
-                        <pre className="overflow-x-auto rounded-lg bg-[#0d0d0f] px-3 py-2 font-mono text-[11.5px] leading-relaxed text-[#f4f4f5]">
+                        <pre tabIndex={0} className="overflow-x-auto rounded-lg bg-[#0d0d0f] px-3 py-2 font-mono text-[11.5px] leading-relaxed text-[#f4f4f5] focus:outline-none focus:ring-1 focus:ring-white/25">
                           {inspectedCitation.excerpt}
                         </pre>
                       </div>
@@ -1001,7 +1001,11 @@ export function StoryFlow({
               </div>
 
               {reportPreviewVisible && (
-                <div className="max-h-[420px] overflow-y-auto rounded-xl border border-white/[0.08] bg-black p-4">
+                <div
+                  tabIndex={0}
+                  aria-label="Correction of Errors report markdown preview"
+                  className="max-h-[420px] overflow-y-auto rounded-xl border border-white/[0.08] bg-black p-4 focus:outline-none focus:ring-1 focus:ring-white/25"
+                >
                   <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-[#d4d4d8]">
                     {coeMarkdown}
                   </pre>

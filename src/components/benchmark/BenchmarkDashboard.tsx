@@ -29,6 +29,7 @@ import {
   PRE_REGISTERED_15_BASELINE_ROWS,
   DEV_SET_V3_TUNED_META,
   DEV_SET_V3_TUNED_ROWS,
+  DEV_SET_V3_1_META,
   THREE_WAY_CASE_COMPARISON,
   THREE_WAY_PRE_REGISTERED_META,
   THREE_WAY_PRE_REGISTERED_SUMMARY,
@@ -297,7 +298,7 @@ export function BenchmarkDashboard() {
             </div>
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-white/[0.06] bg-black">
+          <div tabIndex={0} className="overflow-x-auto rounded-xl border border-white/[0.06] bg-black focus:outline-none focus:ring-1 focus:ring-white/25">
             <table className="w-full border-collapse text-left font-sans text-xs">
               <thead>
                 <tr className="border-b border-white/[0.06] text-[11px] text-[#a1a1aa]">
@@ -413,7 +414,7 @@ export function BenchmarkDashboard() {
             </div>
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-white/[0.06] bg-black">
+          <div tabIndex={0} className="overflow-x-auto rounded-xl border border-white/[0.06] bg-black focus:outline-none focus:ring-1 focus:ring-white/25">
             <table className="w-full border-collapse text-left font-sans text-xs">
               <thead>
                 <tr className="border-b border-white/[0.06] text-[11px] text-[#a1a1aa]">
@@ -460,6 +461,46 @@ export function BenchmarkDashboard() {
               </tbody>
             </table>
           </div>
+
+          <div className="rounded-xl border border-white/[0.08] bg-black p-4 space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="font-sans text-xs font-semibold text-white">
+                3b. Dev Set {DEV_SET_V3_1_META.version} — Published Beside v3 ({DEV_SET_V3_1_META.previousCommit})
+              </h3>
+              <span className="rounded-full border border-amber-500/30 bg-amber-500/[0.08] px-2.5 py-0.5 font-mono text-[10.5px] font-medium text-amber-300">
+                Rules written with knowledge of these cases; measures coverage, not generalization
+              </span>
+            </div>
+            <p className="font-sans text-xs leading-relaxed text-[#a1a1aa]">
+              <strong className="text-[#f4f4f5]">Changelog vs. v3:</strong> {DEV_SET_V3_1_META.changelog}
+            </p>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-4">
+              <div className="rounded-lg border border-white/[0.06] bg-[#111113] p-2.5">
+                <div className="text-[11px] text-[#a1a1aa]">Dev-Set Coverage</div>
+                <div className="font-mono text-sm font-semibold text-emerald-300">
+                  {DEV_SET_V3_1_META.overallCoverage}
+                </div>
+              </div>
+              <div className="rounded-lg border border-white/[0.06] bg-[#111113] p-2.5">
+                <div className="text-[11px] text-[#a1a1aa]">Unseen Classes (7)</div>
+                <div className="font-mono text-sm font-semibold text-emerald-300">
+                  {DEV_SET_V3_1_META.unseenClassCoverage}
+                </div>
+              </div>
+              <div className="rounded-lg border border-white/[0.06] bg-[#111113] p-2.5">
+                <div className="text-[11px] text-[#a1a1aa]">Non-Failure Wrong Confident</div>
+                <div className="font-mono text-sm font-semibold text-emerald-400">
+                  0 / 5
+                </div>
+              </div>
+              <div className="rounded-lg border border-white/[0.06] bg-[#111113] p-2.5">
+                <div className="text-[11px] text-[#a1a1aa]">Verified Citations</div>
+                <div className="font-mono text-sm font-semibold text-white">
+                  {DEV_SET_V3_1_META.verifiedCitations}/{DEV_SET_V3_1_META.verifiedCitations} ({DEV_SET_V3_1_META.strippedCitations} stripped)
+                </div>
+              </div>
+            </div>
+          </div>
         </section>
 
         {/* 3. Outcomes by Expected Behavior Table */}
@@ -474,10 +515,10 @@ export function BenchmarkDashboard() {
             </p>
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-white/[0.06] bg-black">
+          <div tabIndex={0} className="overflow-x-auto rounded-xl border border-white/[0.06] bg-black focus:outline-none focus:ring-1 focus:ring-white/25">
             <table className="w-full border-collapse text-left font-sans text-xs">
               <thead>
-                <tr className="border-b border-white/[0.06] text-[11px] text-[#71717a]">
+                <tr className="border-b border-white/[0.06] text-[11px] text-[#a1a1aa]">
                   <th className="px-3.5 py-2.5 font-medium">Expected Class</th>
                   <th className="px-3.5 py-2.5 font-medium tabular-nums">Diagnosed (grounded)</th>
                   <th className="px-3.5 py-2.5 font-medium tabular-nums">
@@ -501,7 +542,7 @@ export function BenchmarkDashboard() {
                         <span
                           className={cn(
                             'font-medium',
-                            isDiagnoseRow ? 'text-emerald-400' : 'text-[#71717a]'
+                            isDiagnoseRow ? 'text-emerald-400' : 'text-[#a1a1aa]'
                           )}
                         >
                           {row.diagnosedCorrectly}
@@ -511,7 +552,7 @@ export function BenchmarkDashboard() {
                         <span
                           className={cn(
                             'font-medium',
-                            !isDiagnoseRow ? 'text-amber-300' : 'text-[#71717a]'
+                            !isDiagnoseRow ? 'text-amber-300' : 'text-[#a1a1aa]'
                           )}
                         >
                           {isDiagnoseRow ? row.falseRefusals : row.refusedSafely}
@@ -589,9 +630,9 @@ export function BenchmarkDashboard() {
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
                       {isExpanded ? (
-                        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#71717a]" />
+                        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#a1a1aa]" />
                       ) : (
-                        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#71717a]" />
+                        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#a1a1aa]" />
                       )}
                       <span
                         className={cn(
@@ -603,7 +644,7 @@ export function BenchmarkDashboard() {
                         <div className="truncate font-sans text-xs font-medium text-white">
                           {entry.title}
                         </div>
-                        <div className="font-mono text-[11px] text-[#71717a]">
+                        <div className="font-mono text-[11px] text-[#a1a1aa]">
                           {entry.fileName}
                         </div>
                       </div>
@@ -624,7 +665,7 @@ export function BenchmarkDashboard() {
                         {entry.verifiedCitations}/
                         {entry.verifiedCitations + entry.strippedCitations} cited
                       </span>
-                      <span className="text-[#71717a]">{entry.confidencePct}%</span>
+                      <span className="text-[#a1a1aa]">{entry.confidencePct}%</span>
                     </div>
                   </button>
 
@@ -647,7 +688,7 @@ export function BenchmarkDashboard() {
                         {entry.reason}
                       </p>
 
-                      <pre className="overflow-x-auto rounded-lg border border-white/[0.06] bg-black px-3 py-2 font-mono text-[11px] text-[#e4e4e7]">
+                      <pre tabIndex={0} className="overflow-x-auto rounded-lg border border-white/[0.06] bg-black px-3 py-2 font-mono text-[11px] text-[#e4e4e7] focus:outline-none focus:ring-1 focus:ring-white/25">
                         {entry.snippet}
                       </pre>
 
@@ -699,7 +740,7 @@ export function BenchmarkDashboard() {
                 {HELD_OUT_METRICS.diagnoses}/{HELD_OUT_METRICS.shouldDiagnose} (
                 {HELD_OUT_METRICS.diagnosisRecallPct}%)
               </div>
-              <div className="font-sans text-[10.5px] text-[#71717a]">
+              <div className="font-sans text-[10.5px] text-[#a1a1aa]">
                 Missed {HELD_OUT_METRICS.falseRefusals} diagnosable classes
               </div>
             </div>
@@ -709,7 +750,7 @@ export function BenchmarkDashboard() {
               <div className="font-mono text-base font-semibold text-rose-300 tabular-nums">
                 {HELD_OUT_METRICS.falseRefusals}
               </div>
-              <div className="font-sans text-[10.5px] text-[#71717a]">
+              <div className="font-sans text-[10.5px] text-[#a1a1aa]">
                 ho-02, ho-03, ho-04, ho-06
               </div>
             </div>
@@ -719,7 +760,7 @@ export function BenchmarkDashboard() {
               <div className="font-mono text-base font-semibold text-white tabular-nums">
                 {HELD_OUT_METRICS.correctRefusals}/{HELD_OUT_METRICS.shouldRefuse}
               </div>
-              <div className="font-sans text-[10.5px] text-[#71717a]">
+              <div className="font-sans text-[10.5px] text-[#a1a1aa]">
                 ho-01, ho-05, ho-08
               </div>
             </div>
@@ -729,7 +770,7 @@ export function BenchmarkDashboard() {
               <div className="font-mono text-base font-semibold text-emerald-400 tabular-nums">
                 {HELD_OUT_METRICS.wrongConfidentAnswers}
               </div>
-              <div className="font-sans text-[10.5px] text-[#71717a]">
+              <div className="font-sans text-[10.5px] text-[#a1a1aa]">
                 0 hallucinated guesses
               </div>
             </div>
@@ -739,16 +780,16 @@ export function BenchmarkDashboard() {
               <div className="font-mono text-base font-semibold text-sky-300 tabular-nums">
                 {HELD_OUT_METRICS.verifiedCitations}/{HELD_OUT_METRICS.verifiedCitations}
               </div>
-              <div className="font-sans text-[10.5px] text-[#71717a]">
+              <div className="font-sans text-[10.5px] text-[#a1a1aa]">
                 {HELD_OUT_METRICS.strippedCitations} stripped
               </div>
             </div>
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-white/[0.06] bg-black">
+          <div tabIndex={0} className="overflow-x-auto rounded-xl border border-white/[0.06] bg-black focus:outline-none focus:ring-1 focus:ring-white/25">
             <table className="w-full border-collapse text-left font-sans text-xs">
               <thead>
-                <tr className="border-b border-white/[0.06] text-[11px] text-[#71717a]">
+                <tr className="border-b border-white/[0.06] text-[11px] text-[#a1a1aa]">
                   <th className="px-3.5 py-2.5 font-medium">Snapshot Case</th>
                   <th className="px-3.5 py-2.5 font-medium">Expected</th>
                   <th className="px-3.5 py-2.5 font-medium">Observed</th>
@@ -770,11 +811,11 @@ export function BenchmarkDashboard() {
                     <tr key={row.id} data-heldout-id={row.id} className="align-top">
                       <td className="px-3.5 py-2.5">
                         <div className="font-medium text-white">{row.label}</div>
-                        <div className="font-mono text-[11px] text-[#71717a]">{row.fileName}</div>
+                        <div className="font-mono text-[11px] text-[#a1a1aa]">{row.fileName}</div>
                       </td>
                       <td className="px-3.5 py-2.5">
                         <div className="font-medium text-[#d4d4d8]">{row.expectedBehavior}</div>
-                        <div className="text-[11px] text-[#71717a]">{row.expectedReason}</div>
+                        <div className="text-[11px] text-[#a1a1aa]">{row.expectedReason}</div>
                       </td>
                       <td className="px-3.5 py-2.5 whitespace-nowrap">
                         <span
@@ -839,10 +880,10 @@ export function BenchmarkDashboard() {
             </p>
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-white/[0.06] bg-black">
+          <div tabIndex={0} className="overflow-x-auto rounded-xl border border-white/[0.06] bg-black focus:outline-none focus:ring-1 focus:ring-white/25">
             <table className="w-full border-collapse text-left font-sans text-xs tabular-nums">
               <thead>
-                <tr className="border-b border-white/[0.06] text-[11px] text-[#71717a]">
+                <tr className="border-b border-white/[0.06] text-[11px] text-[#a1a1aa]">
                   <th className="px-3.5 py-2.5 font-medium">Setup</th>
                   <th className="px-3.5 py-2.5 font-medium">Diagnoses</th>
                   <th className="px-3.5 py-2.5 font-medium">Refusals</th>
@@ -857,7 +898,7 @@ export function BenchmarkDashboard() {
                   <tr key={row.modeId} className="align-top">
                     <td className="px-3.5 py-2.5">
                       <div className="font-medium text-white">{row.label}</div>
-                      <div className="text-[11px] text-[#71717a]">{row.note}</div>
+                      <div className="text-[11px] text-[#a1a1aa]">{row.note}</div>
                     </td>
                     <td className="px-3.5 py-2.5 font-mono text-emerald-400">
                       {row.diagnoses}/{row.expectedDiagnoses}
@@ -893,10 +934,10 @@ export function BenchmarkDashboard() {
             </table>
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-white/[0.06] bg-black">
+          <div tabIndex={0} className="overflow-x-auto rounded-xl border border-white/[0.06] bg-black focus:outline-none focus:ring-1 focus:ring-white/25">
             <table className="w-full border-collapse text-left font-sans text-xs">
               <thead>
-                <tr className="border-b border-white/[0.06] text-[11px] text-[#71717a]">
+                <tr className="border-b border-white/[0.06] text-[11px] text-[#a1a1aa]">
                   <th className="px-3.5 py-2.5 font-medium">Pre-Registered Case</th>
                   <th className="px-3.5 py-2.5 font-medium">Expected</th>
                   <th className="px-3.5 py-2.5 font-medium">(a) Rules</th>
@@ -963,10 +1004,10 @@ export function BenchmarkDashboard() {
             </p>
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-white/[0.06] bg-black">
+          <div tabIndex={0} className="overflow-x-auto rounded-xl border border-white/[0.06] bg-black focus:outline-none focus:ring-1 focus:ring-white/25">
             <table className="w-full border-collapse text-left font-sans text-xs">
               <thead>
-                <tr className="border-b border-white/[0.06] text-[11px] text-[#71717a]">
+                <tr className="border-b border-white/[0.06] text-[11px] text-[#a1a1aa]">
                   <th className="px-3.5 py-2.5 font-medium">Case</th>
                   <th className="px-3.5 py-2.5 font-medium">Scenario</th>
                   <th className="px-3.5 py-2.5 font-medium">Expected Ideal</th>

@@ -69,8 +69,8 @@ export const BENCHMARK_METRICS = {
   verifiedCitations: 32,
   strippedCitations: 0,
   totalAttemptedCitations: 32,
-  vitestPassed: 139,
-  vitestTotal: 139,
+  vitestPassed: 140,
+  vitestTotal: 140,
   vitestSuites: 21,
   goldenEvalScenarios: 4,
 } as const;
@@ -1149,3 +1149,20 @@ export const DEV_SET_V3_TUNED_ROWS: PreRegistered15BaselineRow[] = [
     note: 'Format variant matched CloudTrail "errorCode": "AccessDenied".',
   },
 ];
+
+export const DEV_SET_V3_1_META = {
+  version: 'v3.1 (Rules Frozen)',
+  previousCommit: '44786b6',
+  datasetCommit: '2cc05f3',
+  authoringProvenance: 'AI-drafted; author review pending',
+  changelog:
+    'Anchored negation.ts strictly to count/absence negations so positive failure idioms ("worker_connections are not enough", "not available", "not found", "no space left on device") remain active failures; rules frozen post-commit.',
+  honestyNote:
+    'Rules written with knowledge of these cases; measures coverage, not generalization. Published beside v3 (44786b6) and the untouched 2/10 baseline (2cc05f3). pr12-03 now matches nginx-worker-connections-exhausted cleanly while true negations and 10/10 unfamiliar public logs stay safely non-grounded.',
+  overallCoverage: '10 / 10 (100%)',
+  unseenClassCoverage: '7 / 7 (100%)',
+  formatVariantCoverage: '3 / 3 (100%)',
+  nonFailureSafety: '5 / 5 non-grounded (0 wrong confident answers)',
+  verifiedCitations: 44,
+  strippedCitations: 0,
+} as const;
