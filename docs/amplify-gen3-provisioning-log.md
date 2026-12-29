@@ -1,7 +1,7 @@
 # AWS Amplify Gen 3 Provisioning & Skill Proof Log
 
 - **Repository:** `AnkitaPriyadarshini-repos/opstrace-sentinel` (branch `main`, base commit `5c82883`)
-- **App Name:** `opstrace-sentinel` (`arn:aws:amplifygen3:ap-southeast-2:008378743517:app/opstrace-sentinel`)
+- **App Name:** `opstrace-sentinel` (`arn:aws:amplifygen3:ap-southeast-2:<REDACTED_ACCOUNT_ID>:app/opstrace-sentinel`)
 - **Region:** `ap-southeast-2`
 - **Skill Used:** `aws-amplify` (v3, `aws amplifygen3`)
 - **Environment Deployed:** `preview` (`https://preview-k4lg--opstrace-sentinel.amplify.app`) — `production` (`https://opstrace-sentinel.amplify.app`) was intentionally left untouched pending user review.
@@ -17,9 +17,9 @@ aws sts get-caller-identity
 
 ```json
 {
-    "UserId": "008378743517",
-    "Account": "008378743517",
-    "Arn": "arn:aws:iam::008378743517:root"
+    "UserId": "<REDACTED_ACCOUNT_ID>",
+    "Account": "<REDACTED_ACCOUNT_ID>",
+    "Arn": "arn:aws:iam::<REDACTED_ACCOUNT_ID>:root"
 }
 ```
 
@@ -107,7 +107,7 @@ aws amplifygen3 app get --app opstrace-sentinel --region ap-southeast-2 --output
 {
     "App": {
         "AppName": "opstrace-sentinel",
-        "AppArn": "arn:aws:amplifygen3:ap-southeast-2:008378743517:app/opstrace-sentinel",
+        "AppArn": "arn:aws:amplifygen3:ap-southeast-2:<REDACTED_ACCOUNT_ID>:app/opstrace-sentinel",
         "Web": {
             "BuildConfig": {
                 "InstallCommand": "npm ci",
@@ -164,7 +164,7 @@ Migrations for environment 'preview' of app 'opstrace-sentinel': 1 applied, 0 pe
 ```powershell
 # Keys/tokens redacted
 BackendUrl=https://source-upload-918e94--opstrace-sentinel.backend.amplify.app
-KeyPrefix=eyJ0eXAiOiJK...[REDACTED]
+PublishableKey=[REDACTED]
 ```
 
 - `GET https://source-upload-918e94--opstrace-sentinel.backend.amplify.app/health` -> **HTTP 200**
@@ -189,3 +189,59 @@ KeyPrefix=eyJ0eXAiOiJK...[REDACTED]
   "recommendedMode": "aws"
 }
 ```
+
+---
+
+## 5. Deploy Commit `2b8baf6` to `preview` Only & Live Verification
+
+### Deploy Command (`preview`)
+
+```powershell
+aws amplifygen3 deploy --app opstrace-sentinel --region ap-southeast-2
+```
+
+```text
+Deploying to App "opstrace-sentinel"
+-> Uploading files
+OK Files uploaded in 3.0s
+
+DeploymentID w7brbrp400 created in Environment preview!
+  Visit:    https://preview-k4lg--opstrace-sentinel.amplify.app
+  Monitor:  https://ap-southeast-2.console.aws.amazon.com/amplifygen3/apps/opstrace-sentinel/deployments/preview/w7brbrp400
+  -> Queued...
+  -> In progress...
+  OK Migrations applied in 21s (0 applied, 1 skipped)
+  OK Built in 17s
+  OK Deployed in 8.3s
+  OK Deployment succeeded! (50s)
+OK Backend READY on branch source-upload: no new migrations, 1 already applied; /health answers 200 after 1s
+OK https://preview-k4lg--opstrace-sentinel.amplify.app answers 200 after 2s
+```
+
+### Active `preview` Deployment & `/api/health`
+
+```powershell
+aws amplifygen3 deployment list -e preview --app opstrace-sentinel --region ap-southeast-2 --output json
+```
+
+- Active deployment on `preview`: **`w7brbrp400`** (`Status: SUCCEEDED`, `Active: true`, `BranchName: source-upload`, `DomainName: https://w7brbrp400--opstrace-sentinel.amplify.app`, alias `https://preview-k4lg--opstrace-sentinel.amplify.app`; prior deployment `p6pwopw51h` marked `Active: false`).
+- `GET https://preview-k4lg--opstrace-sentinel.amplify.app/api/health`:
+
+```json
+{"amplifyConfigured":false,"gen3Configured":true,"backendProvider":"amplify-gen3","llmConfigured":false,"llmProvider":"local-engine","cloudwatchConfigured":false,"ingestionMode":"SIMULATED","allowDemoMode":true,"forceLocalMode":false,"recommendedMode":"aws"}
+```
+
+### Live `preview` RLS Policy Verification (`anon` + Cross-User Isolation)
+
+- Cross-user isolation (`SELECT`, `PATCH`, `DELETE` by ID across User A & User B on `workspaces`, `documents`, `incident_sessions`, `trace_steps`) returned `HTTP 200 []` in all directions; cross-owner `owner_id` spoof `INSERT` returned `HTTP 409 WRITE_CONFLICT`.
+- Signed-out (`anon`) `GET`, `POST`, `PATCH`, `DELETE` with valid columns returned `HTTP 401 {"code":"42501",...}` (`permission denied for table ...`) across all four tables.
+- All temporary test rows and test users were deleted after verification.
+
+### Live `preview` Guided 5-Step Story & Auth UI Check
+
+- **Guest walkthrough (Desktop `1280×860` & Phone `375×812`):** All 5 steps (`Alert` → `Investigate` → `Add evidence` → `Verdict` → `Report`) completed without login; `0` horizontal overflow on phone (`scrollWidth: 375, innerWidth: 375`); `0` console errors, `0` page errors, `0` failed requests.
+- **Step 3 simulated samples:**
+  - Healthy/noisy sample (`Load healthy/noisy sample`) stayed `insufficient_evidence` (`20% → 20%`, `+0 verified lines`, `Engine stayed refused — evidence still insufficient`).
+  - DNS timeout sample (`Load DNS timeout sample`) upgraded to `grounded` (`20% → 63%`, `+1 verified line`, `"Likely cause, verify manually"`).
+- **In-app Sign-Up / Persistence UI gap observed on `w7brbrp400`:** Clicking `AWS` in `TopBar` opened `AuthGateModal` showing the Gen 2 `amplify_outputs.json` missing-config notice because `src/app/page.tsx`, `src/lib/backend/index.ts`, `src/components/auth/AuthGateModal.tsx`, and `src/lib/amplify/gen3Adapter.ts` were still gated on `amplifyConfigured` / Cognito rather than hydrating the public Gen 3 runtime config and Better Auth JWT exchange (`/auth/token`) in the browser.
+
