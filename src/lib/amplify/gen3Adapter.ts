@@ -101,16 +101,29 @@ interface Gen3TraceStepRow {
 const SESSION_STORAGE_KEY = 'opstrace_gen3_session_v1';
 
 export function getGen3Config(): Gen3RuntimeConfig | null {
+  const amplifyBackendUrl = (
+    process.env.AMPLIFY_BACKEND_URL ||
+    process.env.NEXT_PUBLIC_AMPLIFY_BACKEND_URL ||
+    ''
+  )
+    .trim()
+    .replace(/\/+$/, '');
+  const publishableKey = (
+    process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY ||
+    process.env.NEXT_PUBLIC_AMPLIFY_BACKEND_PUBLISHABLE_KEY ||
+    ''
+  ).trim();
+
   const apiUrl = (
     process.env.AMPLIFY_GEN3_API_URL ||
     process.env.NEXT_PUBLIC_AMPLIFY_GEN3_API_URL ||
-    ''
+    (amplifyBackendUrl ? `${amplifyBackendUrl}/rest` : '')
   ).trim();
-  const apiKey = (process.env.AMPLIFY_GEN3_API_KEY || '').trim();
+  const apiKey = (process.env.AMPLIFY_GEN3_API_KEY || publishableKey).trim();
   const authUrl = (
     process.env.AMPLIFY_GEN3_AUTH_URL ||
     process.env.NEXT_PUBLIC_AMPLIFY_GEN3_AUTH_URL ||
-    ''
+    (amplifyBackendUrl ? `${amplifyBackendUrl}/auth` : '')
   ).trim();
 
   if (!apiUrl) return null;
@@ -217,17 +230,18 @@ export class AmplifyGen3BackendAdapter implements OpsTraceBackendService {
   private async rest<T>(path: string, init: RequestInit = {}): Promise<T> {
     const cfg = this.requireConfig();
     const { token } = this.loadStoredAuth();
-    const bearer = token || cfg.apiKey;
-    if (!bearer) {
+    const hasLegacyGen3Key = Boolean(process.env.AMPLIFY_GEN3_API_KEY?.trim());
+    const bearer = token || (hasLegacyGen3Key ? cfg.apiKey : undefined);
+    if (!bearer && !cfg.apiKey) {
       throw new Error(
-        'Amplify Gen 3 request blocked: missing AMPLIFY_GEN3_API_KEY or Better Auth bearer token.'
+        'Amplify Gen 3 request blocked: missing AMPLIFY_BACKEND_PUBLISHABLE_KEY / AMPLIFY_GEN3_API_KEY or Better Auth bearer token.'
       );
     }
 
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${bearer}`,
       Prefer: 'return=representation',
+      ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
       ...(cfg.apiKey ? { apikey: cfg.apiKey } : {}),
       ...(init.headers as Record<string, string> | undefined),
     };
@@ -294,7 +308,10 @@ export class AmplifyGen3BackendAdapter implements OpsTraceBackendService {
     const authBase = cfg.authUrl ?? `${cfg.apiUrl}/auth`;
     const res = await fetch(`${authBase}/sign-in/email`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(cfg.apiKey ? { apikey: cfg.apiKey } : {}),
+      },
       credentials: 'include',
       body: JSON.stringify({ email, password }),
     });
@@ -323,7 +340,10 @@ export class AmplifyGen3BackendAdapter implements OpsTraceBackendService {
     const authBase = cfg.authUrl ?? `${cfg.apiUrl}/auth`;
     const res = await fetch(`${authBase}/sign-up/email`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(cfg.apiKey ? { apikey: cfg.apiKey } : {}),
+      },
       credentials: 'include',
       body: JSON.stringify({
         email,

@@ -1,0 +1,32 @@
+{
+  "name": "opstrace-sentinel",
+  "env": {
+    "production": {
+      "backend": {
+        "auth": {
+          "appName": "opstrace-sentinel",
+          "emailAndPassword": {
+            "enabled": true
+          }
+        }
+      }
+    },
+    "preview": {}
+  },
+  "deploy": {
+    "install": "npm ci",
+    "build": "npx @aws-amplifygen3/adapter-nextjs",
+    "output_directory": ".amplify"
+  },
+  "backend": {
+    "auth": {
+      "appName": "opstrace-sentinel",
+      "emailAndPassword": {
+        "enabled": true
+      },
+      "trustedOrigins": [
+        "http://localhost:3000"
+      ]
+    }
+  }
+}

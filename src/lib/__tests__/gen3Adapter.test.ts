@@ -118,4 +118,23 @@ describe('Amplify Gen 3 Backend Adapter, Router & Health Checks', () => {
     expect(uploaded.fileName).toBe('followup-evidence-212400.log');
     expect(uploaded.lineCount).toBe(2);
   });
+
+  it('auto-detects official Amplify Gen 3 AMPLIFY_BACKEND_URL + AMPLIFY_BACKEND_PUBLISHABLE_KEY in /api/health', async () => {
+    delete process.env.NEXT_PUBLIC_BACKEND_PROVIDER;
+    delete process.env.AMPLIFY_GEN3_API_URL;
+    delete process.env.AMPLIFY_GEN3_API_KEY;
+    process.env.AMPLIFY_BACKEND_URL = 'https://abc123.backend.amplify.app';
+    process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY = 'hpk_v1.test_key';
+
+    const healthRes = await getHealth(new NextRequest('http://localhost/api/health'));
+    const healthJson = (await healthRes.json()) as {
+      backendProvider: string;
+      gen3Configured: boolean;
+      recommendedMode: string;
+    };
+
+    expect(healthJson.gen3Configured).toBe(true);
+    expect(healthJson.backendProvider).toBe('amplify-gen3');
+    expect(healthJson.recommendedMode).toBe('aws');
+  });
 });

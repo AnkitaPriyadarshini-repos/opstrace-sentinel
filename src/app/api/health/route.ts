@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
 
   const backendProvider: BackendProviderId = forceLocalMode
     ? 'local'
-    : configuredProvider === 'amplify-gen3'
+    : configuredProvider === 'amplify-gen3' || (gen3Configured && configuredProvider !== 'local')
       ? 'amplify-gen3'
       : amplifyConfigured
         ? 'amplify-gen2'

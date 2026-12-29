@@ -23,3 +23,6 @@ amplifyconfiguration.json
 *.tsbuildinfo
 *.log
 .npm/
+
+.secrets/
+/amplify.local.json
