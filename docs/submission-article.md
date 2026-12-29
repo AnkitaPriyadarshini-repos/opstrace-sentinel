@@ -79,7 +79,7 @@ Engineers run the complete loop at `https://opstrace-sentinel.amplify.app` witho
 
 ### What It Costs to Run
 
-Measured strictly via read-only AWS CLI commands across `2026-12-01` through `2026-12-30` ([`docs/COST-REPORT.md`](COST-REPORT.md)):
+Measured strictly via read-only AWS CLI commands across `2026-12-01` through `2026-12-30` (`aws ce get-cost-and-usage`, `aws budgets describe-budgets`, and `aws amplifygen3 app get` / `branch get`):
 
 | Component / Service | Measured MTD Usage / Cost | Basic Allowance / Controls |
 | --- | --- | --- |
