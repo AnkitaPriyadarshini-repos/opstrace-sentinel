@@ -54,7 +54,7 @@ export interface EvidenceLoopStage {
 }
 
 /**
- * Exact typed scorecard derived strictly from `npx vitest run` (18 suites, 113/113 passing)
+ * Exact typed scorecard derived strictly from `npx vitest run` (18 suites, 116/116 passing)
  * and `npx vitest run src/lib/__tests__/benchmark15.test.ts` (scripts/benchmark-15.ts).
  */
 export const BENCHMARK_METRICS = {
@@ -69,8 +69,8 @@ export const BENCHMARK_METRICS = {
   verifiedCitations: 32,
   strippedCitations: 0,
   totalAttemptedCitations: 32,
-  vitestPassed: 113,
-  vitestTotal: 113,
+  vitestPassed: 116,
+  vitestTotal: 116,
   vitestSuites: 18,
   goldenEvalScenarios: 4,
 } as const;

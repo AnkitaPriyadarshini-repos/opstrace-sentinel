@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getGen3PublicClientConfig } from '@/lib/amplify/gen3Adapter';
+import { isBackendWakingSignal } from '@/lib/amplify/keepAlive';
 import {
   checkGen3AuthRateLimit,
   extractClientKeys,
@@ -240,29 +241,57 @@ export async function POST(request: NextRequest) {
   if (body.action === 'signUp') {
     const email = (body.email ?? '').trim();
     const password = body.password ?? '';
-    const upstream = await fetch(`${backend.authBase}/sign-up/email`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: backend.apiKey,
-        Origin: originHeader,
-      },
-      body: JSON.stringify({
-        email,
-        password,
-        name: email.split('@')[0] || 'engineer',
-        callbackURL: originHeader,
-      }),
-    });
+    let upstream: Response;
+    try {
+      upstream = await fetch(`${backend.authBase}/sign-up/email`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: backend.apiKey,
+          Origin: originHeader,
+        },
+        body: JSON.stringify({
+          email,
+          password,
+          name: email.split('@')[0] || 'engineer',
+          callbackURL: originHeader,
+        }),
+      });
+    } catch {
+      return NextResponse.json(
+        {
+          error:
+            'AWS backend database is waking up from an idle pause (~15–60s). Retry shortly or use Guest / Local mode.',
+          code: 'BACKEND_WAKING',
+        },
+        { status: 503 }
+      );
+    }
 
-    const data = (await upstream.json().catch(() => ({}))) as {
+    const rawText = await upstream.text().catch(() => '');
+    let data: {
       token?: string | null;
       user?: { id?: string; email?: string; name?: string; emailVerified?: boolean } | null;
       message?: string;
       code?: string;
-    };
+    } = {};
+    try {
+      data = rawText ? (JSON.parse(rawText) as typeof data) : {};
+    } catch {
+      data = {};
+    }
 
     if (!upstream.ok) {
+      if (isBackendWakingSignal(upstream.status, rawText)) {
+        return NextResponse.json(
+          {
+            error:
+              'AWS backend database is waking up from an idle pause (~15–60s). Retry shortly or use Guest / Local mode.',
+            code: 'BACKEND_WAKING',
+          },
+          { status: 503 }
+        );
+      }
       return NextResponse.json(
         { error: data.message || `Sign-up failed (HTTP ${upstream.status}).`, code: data.code },
         { status: upstream.status }
@@ -336,24 +365,52 @@ export async function POST(request: NextRequest) {
   if (body.action === 'signIn') {
     const email = (body.email ?? '').trim();
     const password = body.password ?? '';
-    const upstream = await fetch(`${backend.authBase}/sign-in/email`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: backend.apiKey,
-        Origin: originHeader,
-      },
-      body: JSON.stringify({ email, password }),
-    });
+    let upstream: Response;
+    try {
+      upstream = await fetch(`${backend.authBase}/sign-in/email`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: backend.apiKey,
+          Origin: originHeader,
+        },
+        body: JSON.stringify({ email, password }),
+      });
+    } catch {
+      return NextResponse.json(
+        {
+          error:
+            'AWS backend database is waking up from an idle pause (~15–60s). Retry shortly or use Guest / Local mode.',
+          code: 'BACKEND_WAKING',
+        },
+        { status: 503 }
+      );
+    }
 
-    const data = (await upstream.json().catch(() => ({}))) as {
+    const rawText = await upstream.text().catch(() => '');
+    let data: {
       token?: string;
       user?: { id?: string; email?: string; name?: string; emailVerified?: boolean };
       message?: string;
       code?: string;
-    };
+    } = {};
+    try {
+      data = rawText ? (JSON.parse(rawText) as typeof data) : {};
+    } catch {
+      data = {};
+    }
 
     if (!upstream.ok) {
+      if (isBackendWakingSignal(upstream.status, rawText)) {
+        return NextResponse.json(
+          {
+            error:
+              'AWS backend database is waking up from an idle pause (~15–60s). Retry shortly or use Guest / Local mode.',
+            code: 'BACKEND_WAKING',
+          },
+          { status: 503 }
+        );
+      }
       const msg =
         data.code === 'EMAIL_NOT_VERIFIED' || upstream.status === 403
           ? `Email not verified yet. Open the verification link sent to ${email} before signing in.`

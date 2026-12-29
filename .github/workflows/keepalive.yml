@@ -1,0 +1,19 @@
+name: Daily Keep-Alive
+
+on:
+  schedule:
+    # Off-minute daily ping prevents 7-day Amplify Free-plan database auto-pause.
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+jobs:
+  ping-keepalive:
+    name: Wake / Keep-Alive Amplify Gen 3 Backend
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Ping keepalive endpoint on production
+        run: |
+          status_code=$(curl -sS -o /tmp/keepalive.json -w "%{http_code}" --max-time 25 "https://opstrace-sentinel.amplify.app/api/keepalive")
+          echo "Keepalive HTTP status: ${status_code}"
+          cat /tmp/keepalive.json || true

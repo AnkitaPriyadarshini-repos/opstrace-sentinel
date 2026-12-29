@@ -158,6 +158,7 @@ export interface RuntimeHealth {
   amplifyConfigured: boolean;
   gen3Configured?: boolean;
   backendProvider?: BackendProviderId;
+  backendStatus?: 'ready' | 'waking' | 'unconfigured';
   llmConfigured: boolean;
   llmProvider: 'bedrock' | 'gemini' | 'nebius' | 'openai' | 'anthropic' | 'local-engine';
   cloudwatchConfigured: boolean;

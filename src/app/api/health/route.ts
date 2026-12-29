@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getGen3PublicClientConfig, isGen3Configured } from '@/lib/amplify/gen3Adapter';
+import { probeGen3Backend } from '@/lib/amplify/keepAlive';
 import { resolveActiveLlmConfig } from '@/lib/engine/bedrock';
 import { getLogIngestionStatus } from '@/lib/ingestion/cloudwatch';
 import { isDemoModeAllowed, loadAmplifyOutputs } from '@/lib/security/authGuard';
@@ -9,9 +10,14 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
   const includeOutputs = request.nextUrl.searchParams.get('includeOutputs') === '1';
+  const shouldProbe =
+    request.nextUrl.searchParams.get('probe') === '1' ||
+    request.nextUrl.searchParams.get('keepalive') === '1';
+  const touchDatabase = request.nextUrl.searchParams.get('keepalive') === '1';
   const amplifyOutputs = loadAmplifyOutputs();
   const amplifyConfigured = Boolean(amplifyOutputs);
   const gen3Configured = isGen3Configured();
+  const gen3Config = gen3Configured ? getGen3PublicClientConfig() : null;
 
   const activeLlm = resolveActiveLlmConfig();
   const hasOpenAi = Boolean(process.env.OPENAI_API_KEY);
@@ -40,6 +46,12 @@ export async function GET(request: NextRequest) {
   const recommendedMode: RuntimeHealth['recommendedMode'] =
     forceLocalMode || (!amplifyConfigured && !gen3Configured) ? 'local' : 'aws';
 
+  const backendStatus = shouldProbe
+    ? (await probeGen3Backend(gen3Config, { touchDatabase })).backendStatus
+    : gen3Configured
+      ? 'ready'
+      : 'unconfigured';
+
   const body: RuntimeHealth & {
     amplifyOutputs?: Record<string, unknown> | null;
     gen3Config?: { url: string; publishableKey: string } | null;
@@ -47,6 +59,7 @@ export async function GET(request: NextRequest) {
     amplifyConfigured,
     gen3Configured,
     backendProvider,
+    backendStatus,
     llmConfigured: Boolean(activeLlm) || hasOpenAi || hasAnthropic,
     llmProvider,
     cloudwatchConfigured,
@@ -58,7 +71,7 @@ export async function GET(request: NextRequest) {
 
   if (includeOutputs) {
     body.amplifyOutputs = amplifyOutputs;
-    body.gen3Config = gen3Configured ? getGen3PublicClientConfig() : null;
+    body.gen3Config = gen3Config;
   }
 
   return NextResponse.json(body);

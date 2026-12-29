@@ -1,4 +1,8 @@
 import {
+  BackendWakingError,
+  isBackendWakingSignal,
+} from '@/lib/amplify/keepAlive';
+import {
   CreateWorkspaceInput,
   OpsTraceBackendService,
   SignUpResult,
@@ -285,10 +289,15 @@ export class AmplifyGen3BackendAdapter implements OpsTraceBackendService {
       ...(init.headers as Record<string, string> | undefined),
     };
 
-    const res = await fetch(`${cfg.apiUrl}${path}`, {
-      ...init,
-      headers,
-    });
+    let res: Response;
+    try {
+      res = await fetch(`${cfg.apiUrl}${path}`, {
+        ...init,
+        headers,
+      });
+    } catch {
+      throw new BackendWakingError();
+    }
 
     if (res.status === 401 && retryOn401 && typeof window !== 'undefined') {
       const refreshed = await this.refreshSessionFromProxy();
@@ -299,6 +308,9 @@ export class AmplifyGen3BackendAdapter implements OpsTraceBackendService {
 
     if (!res.ok) {
       const detail = await res.text().catch(() => '');
+      if (isBackendWakingSignal(res.status, detail)) {
+        throw new BackendWakingError();
+      }
       const quotaMatch = detail.match(/Quota exceeded:[^"}\n]+/);
       if (quotaMatch) {
         throw new Error(quotaMatch[0]);

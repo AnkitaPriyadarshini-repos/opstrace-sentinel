@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Cloud, Cpu, MailCheck, ShieldCheck, X } from 'lucide-react';
+import { Cloud, Cpu, Loader2, MailCheck, ShieldCheck, X } from 'lucide-react';
+import { isBackendWakingError } from '@/lib/amplify/keepAlive';
 import { OpsTraceBackendService } from '@/lib/backend/interface';
 import { AuthUser } from '@/types/opstrace';
 
@@ -10,6 +11,7 @@ interface AuthGateModalProps {
   amplifyConfigured: boolean;
   gen3Configured: boolean;
   llmConfigured: boolean;
+  awsBackendState?: 'ready' | 'waking' | 'unknown';
   awsService: OpsTraceBackendService;
   onClose: () => void;
   onAuthenticated: (user: AuthUser) => void;
@@ -21,6 +23,7 @@ export function AuthGateModal({
   amplifyConfigured,
   gen3Configured,
   llmConfigured,
+  awsBackendState = 'unknown',
   awsService,
   onClose,
   onAuthenticated,
@@ -179,6 +182,16 @@ export function AuthGateModal({
                 Per-user PostgreSQL row-level security (JWT kept in memory; never in localStorage).
               </span>
             </div>
+
+            {(awsBackendState === 'waking' || isBackendWakingError(error ? new Error(error) : null)) && (
+              <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/[0.08] px-3 py-2 text-[11px] text-amber-200">
+                <Loader2 className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin text-amber-300" />
+                <span>
+                  AWS backend is waking up from an idle pause (~15–60s). You can retry shortly or
+                  continue in Guest / Local Mode immediately.
+                </span>
+              </div>
+            )}
 
             {tab !== 'confirm' ? (
               <>

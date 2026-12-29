@@ -21,6 +21,7 @@ import {
 } from '@/data/demoIncident';
 import { CustomLogSample } from '@/data/sampleLogs';
 import { getClientAuthHeaders } from '@/lib/amplify/client';
+import { isBackendWakingError } from '@/lib/amplify/keepAlive';
 import { getBackendService } from '@/lib/backend';
 import {
   inferDocumentCategory,
@@ -91,6 +92,7 @@ function OpsTraceDashboardInner() {
   const [isBootstrapping, setIsBootstrapping] = useState(true);
   const [mode, setMode] = useState<ExecutionMode>('local');
   const [health, setHealth] = useState<RuntimeHealth | null>(null);
+  const [awsBackendState, setAwsBackendState] = useState<'ready' | 'waking' | 'unknown'>('unknown');
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
@@ -295,6 +297,19 @@ function OpsTraceDashboardInner() {
           setIsTraceOpen(false);
           return false;
         }
+      } catch (err) {
+        if (targetMode === 'aws' && isBackendWakingError(err)) {
+          setAwsBackendState('waking');
+          setMode('local');
+          setWorkspaces([DEMO_WORKSPACE]);
+          setActiveWorkspaceId(DEMO_WORKSPACE_ID);
+          setDocuments(DEMO_DOCUMENTS);
+          setSelectedDocumentId(DEMO_DOCUMENTS[0]?.id ?? null);
+          setSessions([]);
+          setActiveSessionId(null);
+          return false;
+        }
+        throw err;
       } finally {
         if (targetMode === 'aws') {
           setIsHydratingWorkspace(false);
@@ -315,8 +330,11 @@ function OpsTraceDashboardInner() {
           const data = (await res.json()) as RuntimeHealth;
           if (!cancelled) {
             setHealth(data);
+            if (data.backendStatus === 'waking' || data.backendStatus === 'ready') {
+              setAwsBackendState(data.backendStatus);
+            }
             detectedProvider = data.backendProvider;
-            if (data.recommendedMode === 'aws') {
+            if (data.recommendedMode === 'aws' && data.backendStatus !== 'waking') {
               const existingAwsUser = await getBackendService(
                 'aws',
                 data.backendProvider
@@ -380,12 +398,51 @@ function OpsTraceDashboardInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isBootstrapping]);
 
+  useEffect(() => {
+    if (awsBackendState !== 'waking') return;
+    let cancelled = false;
+    const timer = window.setInterval(async () => {
+      try {
+        const res = await fetch('/api/health?probe=1', { cache: 'no-store' });
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as RuntimeHealth;
+        setHealth(data);
+        if (data.backendStatus === 'ready') {
+          setAwsBackendState('ready');
+        }
+      } catch {
+        // Keep polling while waking
+      }
+    }, 8000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [awsBackendState]);
+
   async function handleToggleMode(nextMode: ExecutionMode) {
     if (nextMode === mode) return;
     if (nextMode === 'aws') {
       if (!health?.amplifyConfigured && !health?.gen3Configured) {
         setAuthModalOpen(true);
         return;
+      }
+      try {
+        const probeRes = await fetch('/api/health?probe=1', { cache: 'no-store' });
+        if (probeRes.ok) {
+          const probeData = (await probeRes.json()) as RuntimeHealth;
+          setHealth(probeData);
+          if (probeData.backendStatus === 'waking') {
+            setAwsBackendState('waking');
+            setAuthModalOpen(true);
+            return;
+          }
+          if (probeData.backendStatus === 'ready') {
+            setAwsBackendState('ready');
+          }
+        }
+      } catch {
+        // Fall through cleanly to session check
       }
       const existingAwsUser = await getBackendService(
         'aws',
@@ -1298,7 +1355,17 @@ function OpsTraceDashboardInner() {
         if (!ext) {
           throw new Error(`Unsupported file "${file.name}". Allowed: .md, .txt, .json, .log`);
         }
+        if (file.size > MAX_UPLOADED_DOC_BYTES) {
+          throw new Error(
+            `File "${file.name}" exceeds the ${Math.round(MAX_UPLOADED_DOC_BYTES / 1024)} KB per-artifact limit.`
+          );
+        }
         const content = await file.text();
+        if (new Blob([content]).size > MAX_UPLOADED_DOC_BYTES) {
+          throw new Error(
+            `File "${file.name}" exceeds the ${Math.round(MAX_UPLOADED_DOC_BYTES / 1024)} KB per-artifact limit.`
+          );
+        }
         const category = inferDocumentCategory(file.name, ext, content);
         const summary = summarizeDocument(file.name, category, content);
         const saved = await backend.uploadDocument({
@@ -1373,6 +1440,7 @@ function OpsTraceDashboardInner() {
           workspace={isStoryActive ? AUTH_TIMEOUT_WORKSPACE : activeWorkspace}
           mode={mode}
           health={health}
+          awsBackendState={awsBackendState}
           user={user}
           isSidebarOpen={isSidebarOpen}
           hideSidebarToggle={isStoryActive}
@@ -1508,6 +1576,7 @@ function OpsTraceDashboardInner() {
         amplifyConfigured={Boolean(health?.amplifyConfigured)}
         gen3Configured={Boolean(health?.gen3Configured)}
         llmConfigured={Boolean(health?.llmConfigured)}
+        awsBackendState={awsBackendState}
         awsService={getBackendService('aws', health?.backendProvider)}
         onClose={() => setAuthModalOpen(false)}
         onAuthenticated={(signedInUser) => {

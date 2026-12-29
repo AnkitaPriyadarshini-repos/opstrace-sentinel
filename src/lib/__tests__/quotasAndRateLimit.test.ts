@@ -3,10 +3,12 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { POST as postGen3Auth } from '@/app/api/gen3/auth/route';
+import { GET as getKeepalive } from '@/app/api/keepalive/route';
 import {
   AmplifyGen3BackendAdapter,
   GEN3_USER_QUOTAS,
 } from '@/lib/amplify/gen3Adapter';
+import { BackendWakingError, probeGen3Backend } from '@/lib/amplify/keepAlive';
 import { MAX_PASTED_LOG_BYTES, MAX_UPLOADED_DOC_BYTES } from '@/lib/security/limits';
 import { resetRateLimitStores } from '@/lib/security/rateLimit';
 import { validateAnalyzePayload } from '@/lib/security/validation';
@@ -207,5 +209,88 @@ describe('Per-User Quotas, Max Log Size & Gen 3 Auth Rate Limits', () => {
     expect(sql).toContain('SECURITY INVOKER');
     expect(sql).toContain("SET search_path = ''");
     expect(sql).not.toMatch(/SECURITY DEFINER|DISABLE ROW LEVEL SECURITY|USING\s*\(\s*true\s*\)/i);
+  });
+
+  it('serializes quota triggers with pg_advisory_xact_lock in the follow-up migration', () => {
+    const sql = fs.readFileSync(
+      path.join(process.cwd(), 'migrations/20261229071213_serialize_quota_triggers.sql'),
+      'utf8'
+    );
+    expect(sql).toContain('pg_catalog.pg_advisory_xact_lock');
+    expect(sql).toContain('opstrace_ws_quota:');
+    expect(sql).toContain('opstrace_doc_quota:');
+    expect(sql).toContain('opstrace_sess_quota:');
+    expect(sql).not.toMatch(/SECURITY DEFINER|DISABLE ROW LEVEL SECURITY/i);
+  });
+
+  it('detects cold/paused Gen 3 backends as "waking" in probeGen3Backend and /api/keepalive', async () => {
+    const sleepingProbe = await probeGen3Backend(
+      { url: 'https://abc123.backend.amplify.app', publishableKey: 'hpk_v1.test' },
+      {
+        touchDatabase: true,
+        fetchImpl: vi.fn(async () => new Response('PAUSED', { status: 503 })) as unknown as typeof fetch,
+      }
+    );
+    expect(sleepingProbe.backendStatus).toBe('waking');
+
+    const readyProbe = await probeGen3Backend(
+      { url: 'https://abc123.backend.amplify.app', publishableKey: 'hpk_v1.test' },
+      {
+        touchDatabase: true,
+        fetchImpl: vi.fn(async (url) => {
+          if (String(url).endsWith('/health')) return new Response('ok', { status: 200 });
+          return new Response(JSON.stringify({ code: '42501' }), { status: 401 });
+        }) as unknown as typeof fetch,
+      }
+    );
+    expect(readyProbe.backendStatus).toBe('ready');
+
+    process.env.AMPLIFY_BACKEND_URL = 'https://abc123.backend.amplify.app';
+    process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY = 'hpk_v1.test';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('pausing', { status: 503 }))
+    );
+
+    const keepaliveRes = await getKeepalive(new NextRequest('http://localhost/api/keepalive'));
+    expect(keepaliveRes.status).toBe(200);
+    const keepaliveJson = (await keepaliveRes.json()) as { ok: boolean; backendStatus: string };
+    expect(keepaliveJson.ok).toBe(false);
+    expect(keepaliveJson.backendStatus).toBe('waking');
+  });
+
+  it('surfaces BackendWakingError in adapter and HTTP 503 BACKEND_WAKING from /api/gen3/auth when backend is paused', async () => {
+    process.env.AMPLIFY_GEN3_API_URL = 'https://gen3-data.example.com/rest/v1';
+    process.env.AMPLIFY_GEN3_API_KEY = 'test-gen3-key';
+    process.env.AMPLIFY_BACKEND_URL = 'https://abc123.backend.amplify.app';
+    process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY = 'hpk_v1.test';
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('Backend database is paused', { status: 503 }))
+    );
+
+    const adapter = new AmplifyGen3BackendAdapter();
+    await expect(adapter.listWorkspaces()).rejects.toBeInstanceOf(BackendWakingError);
+
+    const authRes = await postGen3Auth(
+      new NextRequest('https://preview-k4lg--opstrace-sentinel.amplify.app/api/gen3/auth', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-forwarded-for': '203.0.113.77',
+          origin: 'https://preview-k4lg--opstrace-sentinel.amplify.app',
+          host: 'preview-k4lg--opstrace-sentinel.amplify.app',
+        },
+        body: JSON.stringify({
+          action: 'signIn',
+          email: 'user@example.org',
+          password: 'StrongPassword123!',
+        }),
+      })
+    );
+    expect(authRes.status).toBe(503);
+    const authJson = (await authRes.json()) as { code?: string };
+    expect(authJson.code).toBe('BACKEND_WAKING');
   });
 });
