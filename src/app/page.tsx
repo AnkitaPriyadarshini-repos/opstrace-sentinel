@@ -4,10 +4,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AuthGateModal } from '@/components/auth/AuthGateModal';
 import { IncidentChat, RecheckDeltaSummary } from '@/components/incident/IncidentChat';
 import { ReasoningTrace } from '@/components/incident/ReasoningTrace';
+import { StoryFlow, StoryStepId } from '@/components/incident/StoryFlow';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { TopBar } from '@/components/layout/TopBar';
 import { DashboardErrorBoundary } from '@/components/ui/ErrorBoundary';
 import {
+  AUTH_DEFAULT_QUERY,
+  AUTH_TIMEOUT_DOCUMENTS,
+  AUTH_TIMEOUT_WORKSPACE,
   AUTH_WORKSPACE_ID,
   DEMO_DOCUMENTS,
   DEMO_SCENARIOS,
@@ -91,6 +95,17 @@ function OpsTraceDashboardInner() {
 
   const [selectedScenarioId, setSelectedScenarioId] = useState<DemoScenarioId>('checkout-502');
   const pendingScenarioRef = useRef<DemoScenarioId | null>(null);
+  const [storyStep, setStoryStep] = useState<StoryStepId | null>('alert');
+  const [isStoryRunning, setIsStoryRunning] = useState(false);
+  const [storyError, setStoryError] = useState<string | null>(null);
+  const [storyStep2Result, setStoryStep2Result] = useState<AnalyzeIncidentResponse | null>(null);
+  const [storyStep4Result, setStoryStep4Result] = useState<AnalyzeIncidentResponse | null>(null);
+  const [storyCombinedDocs, setStoryCombinedDocs] = useState<KnowledgeDocument[]>(
+    AUTH_TIMEOUT_DOCUMENTS
+  );
+  const [storyEvidenceKind, setStoryEvidenceKind] = useState<
+    'simulated-dns' | 'simulated-noisy' | 'custom-paste' | null
+  >(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isTraceOpen, setIsTraceOpen] = useState(false);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([DEMO_WORKSPACE]);
@@ -280,9 +295,13 @@ function OpsTraceDashboardInner() {
         if (scenarioParam) {
           setSelectedScenarioId(scenarioParam);
           pendingScenarioRef.current = scenarioParam;
+          setStoryStep(null);
+          setIsSidebarOpen(typeof window !== 'undefined' && window.innerWidth >= 1280);
+        } else {
+          setStoryStep('alert');
+          setIsSidebarOpen(false);
         }
 
-        setIsSidebarOpen(typeof window !== 'undefined' && window.innerWidth >= 1280);
         setMode(detectedMode);
         await hydrateWorkspaceData(detectedMode, initialWorkspaceId, true);
         if (!cancelled) setIsBootstrapping(false);
@@ -909,13 +928,240 @@ function OpsTraceDashboardInner() {
     setAuditProofResult(proof);
   }
 
+  function restoreSidebarAfterStory() {
+    setIsSidebarOpen(typeof window !== 'undefined' ? window.innerWidth >= 768 : true);
+  }
+
+  async function executeStoryAnalyze(
+    query: string,
+    targetDocs: KnowledgeDocument[]
+  ): Promise<AnalyzeIncidentResponse> {
+    const payloadDocs = targetDocs.map((d) => ({
+      id: d.id,
+      title: d.title,
+      fileName: d.fileName,
+      fileType: d.fileType,
+      category: d.category,
+      content: d.content,
+    }));
+
+    const authHeaders = await getClientAuthHeaders();
+    const response = await fetch('/api/analyze', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...authHeaders,
+      },
+      body: JSON.stringify({
+        workspaceId: AUTH_TIMEOUT_WORKSPACE.id,
+        workspaceName: AUTH_TIMEOUT_WORKSPACE.name,
+        query,
+        documents: payloadDocs,
+        history: [],
+        preferLocalEngine: mode === 'local' && !health?.llmConfigured,
+        useLiveCloudWatch: mode === 'aws' && health?.ingestionMode === 'LIVE',
+      }),
+    });
+
+    if (!response.ok) {
+      const errPayload = (await response.json().catch(() => ({}))) as { error?: string };
+      throw new Error(errPayload.error || `Analysis endpoint failed (HTTP ${response.status})`);
+    }
+
+    const rawResult = (await response.json()) as AnalyzeIncidentResponse;
+    const gated = enforceGroundedOutput(rawResult, payloadDocs);
+    return gated.safeResponse;
+  }
+
+  async function handleStartStoryIncident() {
+    if (isStoryRunning) return;
+    setIsStoryRunning(true);
+    setStoryError(null);
+    setStoryStep4Result(null);
+    setStoryEvidenceKind(null);
+    setStoryCombinedDocs(AUTH_TIMEOUT_DOCUMENTS);
+    try {
+      const result = await executeStoryAnalyze(AUTH_DEFAULT_QUERY, AUTH_TIMEOUT_DOCUMENTS);
+      setStoryStep2Result(result);
+      setStoryStep('investigate');
+    } catch (err) {
+      setStoryError(err instanceof Error ? err.message : 'Failed to analyze auth incident.');
+    } finally {
+      setIsStoryRunning(false);
+    }
+  }
+
+  async function handleStoryRunCombinedEvidence(
+    rawOutput: string,
+    sourceKind: 'simulated-dns' | 'simulated-noisy' | 'custom-paste'
+  ) {
+    if (isStoryRunning) return;
+    setIsStoryRunning(true);
+    setStoryError(null);
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(11, 19);
+    const fileName = `followup-evidence-${stamp}.log`;
+    const category = inferDocumentCategory(fileName, 'log', rawOutput);
+    const summary = summarizeDocument(fileName, category, rawOutput);
+    const followupDoc: KnowledgeDocument = {
+      id: createId('doc_story'),
+      workspaceId: AUTH_WORKSPACE_ID,
+      title: `Follow-up Diagnostic Output (${stamp})`,
+      fileName,
+      fileType: 'log',
+      category,
+      storageKey: `story/${fileName}`,
+      sizeBytes: new Blob([rawOutput]).size,
+      lineCount: rawOutput.split(/\r?\n/).length,
+      content: rawOutput,
+      summary,
+      createdAt: new Date().toISOString(),
+    };
+
+    const nextDocs = [followupDoc, ...AUTH_TIMEOUT_DOCUMENTS];
+    try {
+      const result = await executeStoryAnalyze(
+        `Re-evaluate root cause with newly supplied diagnostic output (${fileName}).`,
+        nextDocs
+      );
+      setStoryCombinedDocs(nextDocs);
+      setStoryStep4Result(result);
+      setStoryEvidenceKind(sourceKind);
+      setStoryStep('verdict');
+    } catch (err) {
+      setStoryError(
+        err instanceof Error ? err.message : 'Failed to re-evaluate combined evidence.'
+      );
+    } finally {
+      setIsStoryRunning(false);
+    }
+  }
+
+  function handleSkipStory() {
+    setStoryStep(null);
+    setStoryError(null);
+    restoreSidebarAfterStory();
+  }
+
+  async function handleFinishStory() {
+    const finalResult = storyStep4Result ?? storyStep2Result;
+    setStoryStep(null);
+    setStoryError(null);
+    restoreSidebarAfterStory();
+
+    if (!finalResult) return;
+
+    setActiveWorkspaceId(AUTH_WORKSPACE_ID);
+    setSelectedScenarioId('auth-timeout-ambiguous');
+    setDocuments(storyCombinedDocs);
+    setSelectedDocumentId(storyCombinedDocs[0]?.id ?? null);
+
+    const now = new Date().toISOString();
+    const sid = createId('sess');
+    const userMsg: IncidentMessage = {
+      id: createId('msg'),
+      role: 'user',
+      content: AUTH_DEFAULT_QUERY,
+      timestamp: now,
+      citations: [],
+      sessionId: sid,
+    };
+    const assistantMsg: IncidentMessage = {
+      id: createId('msg'),
+      role: 'assistant',
+      content: finalResult.answer,
+      timestamp: now,
+      citations: finalResult.citations,
+      sessionId: sid,
+    };
+    const completed: IncidentSession = {
+      id: sid,
+      workspaceId: AUTH_WORKSPACE_ID,
+      title: finalResult.sessionTitle,
+      severity: finalResult.severity,
+      status: 'investigating',
+      verdict: finalResult.verdict,
+      query: AUTH_DEFAULT_QUERY,
+      summary: finalResult.summary,
+      totalLatencyMs: finalResult.totalLatencyMs,
+      overallConfidence: finalResult.overallConfidence,
+      confidenceBreakdown: finalResult.confidenceBreakdown,
+      refutedHypotheses: finalResult.refutedHypotheses,
+      missingEvidence: finalResult.missingEvidence,
+      rejectedCitations: finalResult.rejectedCitations,
+      traceSteps: finalResult.traceSteps.map((s) => ({
+        ...s,
+        id: createId('step'),
+        sessionId: sid,
+      })),
+      messages: [userMsg, assistantMsg],
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    try {
+      const persisted = await backend.saveSession(completed);
+      setSessions((prev) => [persisted, ...prev]);
+      setActiveSessionId(persisted.id);
+    } catch {
+      setSessions((prev) => [completed, ...prev]);
+      setActiveSessionId(completed.id);
+    }
+  }
+
+  async function handleStoryUploadCustomLog(fileList: FileList) {
+    if (!activeWorkspace) return;
+    setStoryError(null);
+    const files = Array.from(fileList);
+    const uploadedDocs: KnowledgeDocument[] = [];
+    try {
+      for (const file of files) {
+        const ext = parseFileExtension(file.name);
+        if (!ext) {
+          throw new Error(`Unsupported file "${file.name}". Allowed: .md, .txt, .json, .log`);
+        }
+        const content = await file.text();
+        const category = inferDocumentCategory(file.name, ext, content);
+        const summary = summarizeDocument(file.name, category, content);
+        const saved = await backend.uploadDocument({
+          workspaceId: activeWorkspace.id,
+          title: file.name.replace(/\.[^.]+$/, ''),
+          fileName: file.name,
+          fileType: ext,
+          category,
+          content,
+          summary,
+        });
+        uploadedDocs.push(saved);
+      }
+    } catch (err) {
+      setStoryError(err instanceof Error ? err.message : 'Failed to upload custom log.');
+      return;
+    }
+
+    setStoryStep(null);
+    restoreSidebarAfterStory();
+    const nextDocs = [...uploadedDocs, ...documents];
+    setDocuments(nextDocs);
+    if (uploadedDocs[0]) {
+      setSelectedDocumentId(uploadedDocs[0].id);
+    }
+    await runIncidentAnalysis(
+      `Analyze uploaded log (${uploadedDocs.map((d) => d.fileName).join(', ')}) and identify any supported root cause or missing evidence.`,
+      nextDocs,
+      activeWorkspace,
+      true
+    );
+  }
+
   if (isBootstrapping) {
     return <DashboardSkeleton />;
   }
 
+  const isStoryActive = storyStep !== null;
+
   return (
     <div className="flex h-dvh w-full overflow-hidden overflow-x-hidden bg-black text-[#f4f4f5]">
-      {isSidebarOpen && (
+      {!isStoryActive && isSidebarOpen && (
         <Sidebar
           workspaces={workspaces}
           activeWorkspaceId={activeWorkspaceId}
@@ -945,11 +1191,12 @@ function OpsTraceDashboardInner() {
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <TopBar
-          workspace={activeWorkspace}
+          workspace={isStoryActive ? AUTH_TIMEOUT_WORKSPACE : activeWorkspace}
           mode={mode}
           health={health}
           user={user}
           isSidebarOpen={isSidebarOpen}
+          hideSidebarToggle={isStoryActive}
           onToggleSidebar={() => setIsSidebarOpen((v) => !v)}
           onToggleMode={(next) => void handleToggleMode(next)}
           onOpenAuthModal={() => setAuthModalOpen(true)}
@@ -959,6 +1206,30 @@ function OpsTraceDashboardInner() {
         />
 
         <main className="flex min-h-0 min-w-0 flex-1 overflow-hidden overflow-x-hidden">
+          {isStoryActive && storyStep ? (
+            <StoryFlow
+              currentStep={storyStep}
+              isRunning={isStoryRunning}
+              errorMessage={storyError}
+              step2Result={storyStep2Result}
+              step4Result={storyStep4Result}
+              combinedDocs={storyCombinedDocs}
+              evidenceSourceKind={storyEvidenceKind}
+              onStartIncident={handleStartStoryIncident}
+              onSelectStep={(step) => setStoryStep(step)}
+              onRunCombinedEvidence={handleStoryRunCombinedEvidence}
+              onSkipStory={handleSkipStory}
+              onFinishStory={() => void handleFinishStory()}
+              onTryCheckout502={() => {
+                setStoryStep(null);
+                setStoryError(null);
+                restoreSidebarAfterStory();
+                void handleRunDemoIncident('checkout-502');
+              }}
+              onUploadCustomLog={handleStoryUploadCustomLog}
+            />
+          ) : (
+          <>
           <IncidentChat
             workspace={activeWorkspace}
             session={activeSession}
@@ -1039,6 +1310,8 @@ function OpsTraceDashboardInner() {
               onToggleAuditProof={handleToggleAuditProof}
               onOpenCitation={handleOpenCitation}
             />
+          )}
+          </>
           )}
         </main>
       </div>

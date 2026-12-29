@@ -11,6 +11,7 @@ interface TopBarProps {
   health: RuntimeHealth | null;
   user: AuthUser | null;
   isSidebarOpen: boolean;
+  hideSidebarToggle?: boolean;
   onToggleSidebar: () => void;
   onToggleMode: (nextMode: ExecutionMode) => void;
   onOpenAuthModal: () => void;
@@ -23,6 +24,7 @@ export function TopBar({
   health,
   user,
   isSidebarOpen,
+  hideSidebarToggle = false,
   onToggleSidebar,
   onToggleMode,
   onOpenAuthModal,
@@ -36,15 +38,17 @@ export function TopBar({
   return (
     <header className="flex h-11 w-full min-w-0 shrink-0 items-center justify-between gap-2 border-b border-white/[0.06] bg-black px-3 overflow-hidden">
       <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden text-xs">
-        <button
-          type="button"
-          onClick={onToggleSidebar}
-          aria-label={isSidebarOpen ? 'Collapse workspace sidebar' : 'Expand workspace sidebar'}
-          title={isSidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
-          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[#a1a1aa] transition-colors hover:bg-white/[0.06] hover:text-[#f4f4f5]"
-        >
-          <PanelLeft className="h-3.5 w-3.5" />
-        </button>
+        {!hideSidebarToggle && (
+          <button
+            type="button"
+            onClick={onToggleSidebar}
+            aria-label={isSidebarOpen ? 'Collapse workspace sidebar' : 'Expand workspace sidebar'}
+            title={isSidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[#a1a1aa] transition-colors hover:bg-white/[0.06] hover:text-[#f4f4f5]"
+          >
+            <PanelLeft className="h-3.5 w-3.5" />
+          </button>
+        )}
         <span className="shrink-0 font-sans text-[13px] font-medium tracking-[-0.01em] text-[#f4f4f5]">
           OpsTrace
         </span>
