@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getGen3PublicClientConfig } from '@/lib/amplify/gen3Adapter';
 import { isBackendWakingSignal } from '@/lib/amplify/keepAlive';
 import {
-  checkGen3AuthRateLimit,
+  checkGen3AuthRateLimitAsync,
   extractClientKeys,
   type Gen3AuthRateAction,
 } from '@/lib/security/rateLimit';
@@ -195,7 +195,7 @@ export async function POST(request: NextRequest) {
     body.action === 'signIn'
   ) {
     const rateKeys = extractClientKeys(request);
-    const rateLimit = checkGen3AuthRateLimit(rateKeys, body.action as Gen3AuthRateAction);
+    const rateLimit = await checkGen3AuthRateLimitAsync(rateKeys, body.action as Gen3AuthRateAction);
     if (!rateLimit.allowed) {
       return NextResponse.json(
         {

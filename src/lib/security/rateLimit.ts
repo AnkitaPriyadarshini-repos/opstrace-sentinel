@@ -1,3 +1,5 @@
+import { createClient } from '@aws-amplifygen3/backend-client-js';
+import { fromNodeProviderChain } from '@aws-sdk/credential-providers';
 import { NextRequest } from 'next/server';
 
 export interface RateLimitBucketConfig {
@@ -21,6 +23,19 @@ export type RateLimitDecision =
       scope: 'ip' | 'session' | 'global';
     };
 
+export interface SharedBucketConsumeResult {
+  allowed: boolean;
+  remaining: number;
+  resetAtMs: number;
+  retryAfterSec: number;
+}
+
+export type SharedRateLimitExecutor = (
+  bucketKey: string,
+  windowMs: number,
+  maxRequests: number
+) => Promise<SharedBucketConsumeResult | null>;
+
 interface CounterWindow {
   count: number;
   resetAt: number;
@@ -35,7 +50,102 @@ const gen3SignUpStore = new Map<string, CounterWindow>();
 const gen3ResendStore = new Map<string, CounterWindow>();
 const gen3SignInStore = new Map<string, CounterWindow>();
 
+let sharedExecutorOverride: SharedRateLimitExecutor | null = null;
+let cachedBackendUrl = '';
+let cachedAdminClient: ReturnType<typeof createClient> | null = null;
+
 export type Gen3AuthRateAction = 'signUp' | 'resendVerification' | 'signIn';
+
+export function setSharedRateLimitExecutor(executor: SharedRateLimitExecutor | null): void {
+  sharedExecutorOverride = executor;
+}
+
+function getSharedBackendUrl(): string | null {
+  if (process.env.OPSTRACE_DISABLE_SHARED_RATELIMIT === 'true') return null;
+  const raw = (
+    process.env.AMPLIFY_BACKEND_URL ||
+    process.env.NEXT_PUBLIC_AMPLIFY_BACKEND_URL ||
+    ''
+  )
+    .trim()
+    .replace(/\/+$/, '');
+  return raw || null;
+}
+
+function hasAmbientAwsCredentials(): boolean {
+  return Boolean(
+    process.env.AWS_ACCESS_KEY_ID ||
+      process.env.AWS_CONTAINER_CREDENTIALS_RELATIVE_URI ||
+      process.env.AWS_CONTAINER_CREDENTIALS_FULL_URI ||
+      process.env.AWS_WEB_IDENTITY_TOKEN_FILE ||
+      process.env.AWS_LAMBDA_FUNCTION_NAME ||
+      process.env.AMPLIFY_BACKEND_BRANCH_ARN
+  );
+}
+
+export function isRateLimitSharedStoreConfigured(): boolean {
+  if (sharedExecutorOverride) return true;
+  return Boolean(getSharedBackendUrl() && hasAmbientAwsCredentials());
+}
+
+export function getRateLimitBackendMode(): 'shared-postgres' | 'in-memory' {
+  return isRateLimitSharedStoreConfigured() ? 'shared-postgres' : 'in-memory';
+}
+
+function getSharedAdminClient(backendUrl: string): ReturnType<typeof createClient> {
+  if (cachedAdminClient && cachedBackendUrl === backendUrl) {
+    return cachedAdminClient;
+  }
+  cachedBackendUrl = backendUrl;
+  cachedAdminClient = createClient(backendUrl, {
+    awsCredentialsProvider: fromNodeProviderChain(),
+  });
+  return cachedAdminClient;
+}
+
+async function tryConsumeSharedBucket(
+  namespacedKey: string,
+  config: RateLimitBucketConfig
+): Promise<SharedBucketConsumeResult | null> {
+  if (sharedExecutorOverride) {
+    return sharedExecutorOverride(namespacedKey, config.windowMs, config.maxRequests);
+  }
+
+  const backendUrl = getSharedBackendUrl();
+  if (!backendUrl || !hasAmbientAwsCredentials()) {
+    return null;
+  }
+
+  const client = getSharedAdminClient(backendUrl);
+  const { data, error } = await client.rpc('consume_rate_limit', {
+    p_bucket_key: namespacedKey,
+    p_window_ms: config.windowMs,
+    p_max_requests: config.maxRequests,
+  });
+
+  if (error || !data) {
+    throw new Error(error?.message || 'Shared PostgreSQL rate-limit RPC failed.');
+  }
+
+  const row = (Array.isArray(data) ? data[0] : data) as {
+    allowed?: boolean;
+    remaining?: number;
+    reset_at_ms?: number | string;
+    retry_after_sec?: number;
+  } | null;
+
+  if (!row || typeof row.allowed !== 'boolean') {
+    throw new Error('Shared PostgreSQL rate-limit RPC returned invalid shape.');
+  }
+
+  const resetAtMs = Number(row.reset_at_ms);
+  return {
+    allowed: row.allowed,
+    remaining: Math.max(0, Number(row.remaining ?? 0)),
+    resetAtMs: Number.isFinite(resetAtMs) ? resetAtMs : Date.now() + config.windowMs,
+    retryAfterSec: Math.max(1, Number(row.retry_after_sec ?? 1)),
+  };
+}
 
 function parsePositiveIntEnv(name: string, fallback: number): number {
   const raw = process.env[name];
@@ -223,6 +333,68 @@ function evaluateDualKeys(
   };
 }
 
+async function evaluateDualKeysAsync(
+  namespace: string,
+  store: Map<string, CounterWindow>,
+  keys: ClientRateKeys,
+  config: RateLimitBucketConfig,
+  now = Date.now()
+): Promise<RateLimitDecision> {
+  if (isRateLimitSharedStoreConfigured()) {
+    try {
+      const ipShared = await tryConsumeSharedBucket(`${namespace}:${keys.ipKey}`, config);
+      if (ipShared) {
+        if (!ipShared.allowed) {
+          return {
+            allowed: false,
+            limit: config.maxRequests,
+            remaining: 0,
+            resetAt: ipShared.resetAtMs,
+            retryAfterSec: ipShared.retryAfterSec,
+            scope: 'ip',
+          };
+        }
+
+        if (keys.sessionKey) {
+          const sessionShared = await tryConsumeSharedBucket(
+            `${namespace}:${keys.sessionKey}`,
+            config
+          );
+          if (sessionShared) {
+            if (!sessionShared.allowed) {
+              return {
+                allowed: false,
+                limit: config.maxRequests,
+                remaining: 0,
+                resetAt: sessionShared.resetAtMs,
+                retryAfterSec: sessionShared.retryAfterSec,
+                scope: 'session',
+              };
+            }
+            return {
+              allowed: true,
+              limit: config.maxRequests,
+              remaining: Math.min(ipShared.remaining, sessionShared.remaining),
+              resetAt: Math.min(ipShared.resetAtMs, sessionShared.resetAtMs),
+            };
+          }
+        }
+
+        return {
+          allowed: true,
+          limit: config.maxRequests,
+          remaining: ipShared.remaining,
+          resetAt: ipShared.resetAtMs,
+        };
+      }
+    } catch {
+      // Transient backend wake/connectivity fallback for non-billing endpoints: keep in-memory limit active
+    }
+  }
+
+  return evaluateDualKeys(store, keys, config, now);
+}
+
 /**
  * Per-IP / per-session rate limit protecting the public /api/analyze endpoint.
  */
@@ -232,6 +404,14 @@ export function checkPublicAnalyzeRateLimit(
   now = Date.now()
 ): RateLimitDecision {
   return evaluateDualKeys(publicApiStore, keys, config, now);
+}
+
+export async function checkPublicAnalyzeRateLimitAsync(
+  keys: ClientRateKeys,
+  config = getPublicAnalyzeLimitConfig(),
+  now = Date.now()
+): Promise<RateLimitDecision> {
+  return evaluateDualKeysAsync('public-analyze', publicApiStore, keys, config, now);
 }
 
 /**
@@ -296,6 +476,90 @@ export function checkBedrockQuota(
 }
 
 /**
+ * Durable shared Bedrock quota check.
+ * When a shared store IS configured and errors, fails closed so Bedrock budget cannot be breached across cold starts.
+ */
+export async function checkBedrockQuotaAsync(
+  keys: ClientRateKeys,
+  configs = getBedrockQuotaConfigs(),
+  now = Date.now()
+): Promise<RateLimitDecision> {
+  if (!isRateLimitSharedStoreConfigured()) {
+    return checkBedrockQuota(keys, configs, now);
+  }
+
+  try {
+    const globalResult = await tryConsumeSharedBucket(
+      'bedrock-global:daily',
+      configs.globalDaily
+    );
+    const ipResult = await tryConsumeSharedBucket(
+      `bedrock-ip:${keys.ipKey}`,
+      configs.perIpHourly
+    );
+    const userBucketKey = keys.sessionKey || `anon:${keys.ipKey}`;
+    const userResult = await tryConsumeSharedBucket(
+      `bedrock-user:${userBucketKey}`,
+      configs.perUserDaily
+    );
+
+    if (!globalResult || !ipResult || !userResult) {
+      return checkBedrockQuota(keys, configs, now);
+    }
+
+    if (!globalResult.allowed) {
+      return {
+        allowed: false,
+        limit: configs.globalDaily.maxRequests,
+        remaining: 0,
+        resetAt: globalResult.resetAtMs,
+        retryAfterSec: globalResult.retryAfterSec,
+        scope: 'global',
+      };
+    }
+
+    if (!ipResult.allowed) {
+      return {
+        allowed: false,
+        limit: configs.perIpHourly.maxRequests,
+        remaining: 0,
+        resetAt: ipResult.resetAtMs,
+        retryAfterSec: ipResult.retryAfterSec,
+        scope: 'ip',
+      };
+    }
+
+    if (!userResult.allowed) {
+      return {
+        allowed: false,
+        limit: configs.perUserDaily.maxRequests,
+        remaining: 0,
+        resetAt: userResult.resetAtMs,
+        retryAfterSec: userResult.retryAfterSec,
+        scope: 'session',
+      };
+    }
+
+    return {
+      allowed: true,
+      limit: configs.perIpHourly.maxRequests,
+      remaining: Math.min(ipResult.remaining, userResult.remaining, globalResult.remaining),
+      resetAt: Math.min(ipResult.resetAtMs, userResult.resetAtMs, globalResult.resetAtMs),
+    };
+  } catch {
+    // Fail closed for paid LLM quota when shared store is configured but unavailable -> caller falls back to local engine
+    return {
+      allowed: false,
+      limit: configs.globalDaily.maxRequests,
+      remaining: 0,
+      resetAt: now + 60_000,
+      retryAfterSec: 60,
+      scope: 'global',
+    };
+  }
+}
+
+/**
  * Per-IP rate limits protecting Amplify Gen 3 sign-up, resend verification, and sign-in routes.
  */
 export function checkGen3AuthRateLimit(
@@ -315,6 +579,22 @@ export function checkGen3AuthRateLimit(
   return evaluateDualKeys(store, ipOnlyKeys, config, now);
 }
 
+export async function checkGen3AuthRateLimitAsync(
+  keys: ClientRateKeys,
+  action: Gen3AuthRateAction,
+  config = getGen3AuthRateLimitConfig(action),
+  now = Date.now()
+): Promise<RateLimitDecision> {
+  const store =
+    action === 'signUp'
+      ? gen3SignUpStore
+      : action === 'resendVerification'
+        ? gen3ResendStore
+        : gen3SignInStore;
+  const ipOnlyKeys: ClientRateKeys = { ipKey: keys.ipKey, sessionKey: null };
+  return evaluateDualKeysAsync(`gen3-auth:${action}`, store, ipOnlyKeys, config, now);
+}
+
 export function resetRateLimitStores(): void {
   publicApiStore.clear();
   bedrockIpStore.clear();
@@ -323,4 +603,5 @@ export function resetRateLimitStores(): void {
   gen3SignUpStore.clear();
   gen3ResendStore.clear();
   gen3SignInStore.clear();
+  sharedExecutorOverride = null;
 }

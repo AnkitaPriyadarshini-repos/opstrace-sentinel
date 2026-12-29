@@ -1,5 +1,5 @@
 import { CAUSALITY_WARNING_TEXT } from '@/lib/incident/guardrail';
-import { checkBedrockQuota, ClientRateKeys } from '@/lib/security/rateLimit';
+import { checkBedrockQuotaAsync, ClientRateKeys } from '@/lib/security/rateLimit';
 import { redactSecrets } from '@/lib/security/redaction';
 import {
   AnalysisVerdict,
@@ -2417,7 +2417,9 @@ export async function analyzeIncident(
   if (activeLlm) {
     const quotaDecision = options?.skipRateLimit
       ? { allowed: true as const }
-      : checkBedrockQuota(options?.clientKeys ?? { ipKey: 'ip:local', sessionKey: null });
+      : await checkBedrockQuotaAsync(
+          options?.clientKeys ?? { ipKey: 'ip:local', sessionKey: null }
+        );
 
     if (!quotaDecision.allowed) {
       return {

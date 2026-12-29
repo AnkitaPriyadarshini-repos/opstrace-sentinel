@@ -46,7 +46,7 @@ import {
   DependencyNodeStatus,
   EpisodicRecallItem,
 } from '@/lib/incident/verification';
-import { cn, formatTimeShort, getVerdictDisplayLabel } from '@/lib/utils';
+import { cn, formatTimeShort, resolveUiVerdictLabel } from '@/lib/utils';
 import {
   AnalysisVerdict,
   CitationExcerpt,
@@ -73,6 +73,7 @@ interface IncidentChatProps {
   workspace: Workspace | null;
   session: IncidentSession | null;
   engineUsed?: string;
+  fallbackReason?: string;
   messages: IncidentMessage[];
   allCitations: CitationExcerpt[];
   selectedCitationId: string | null;
@@ -386,6 +387,7 @@ export function IncidentChat({
   workspace,
   session,
   engineUsed = 'local-engine',
+  fallbackReason,
   messages,
   allCitations,
   selectedCitationId,
@@ -1178,18 +1180,14 @@ export function IncidentChat({
                 : engineUsed === 'bedrock' || (engineUsed !== 'local-engine' && !isHoldSingleSource)
                   ? 'bg-emerald-400'
                   : 'bg-sky-400';
-              const verdictPillLabel =
-                isLastAssistant && recheckOutcome === 'stayed_refused' && isInsufficient
-                  ? 'Still Insufficient Evidence'
-                  : isLastAssistant && recheckOutcome === 'upgraded' && !isInsufficient
-                    ? 'Grounded with New Evidence'
-                    : isInsufficient
-                      ? 'Refused — Missing Evidence'
-                      : engineUsed === 'bedrock'
-                        ? getVerdictDisplayLabel('grounded', 'bedrock')
-                        : engineUsed === 'local-engine' || isHoldSingleSource
-                          ? getVerdictDisplayLabel('grounded', 'local-engine')
-                          : getVerdictDisplayLabel('grounded', engineUsed);
+              const verdictPillLabel = resolveUiVerdictLabel({
+                verdict: session?.verdict ?? 'grounded',
+                engineUsed,
+                fallbackReason,
+                recheckOutcome,
+                isLastAssistant,
+                isHoldSingleSource,
+              });
               const verdictPillClasses = isInsufficient
                 ? 'border-amber-500/20 bg-amber-500/[0.08] text-amber-300'
                 : engineUsed === 'bedrock' || (engineUsed !== 'local-engine' && !isHoldSingleSource)

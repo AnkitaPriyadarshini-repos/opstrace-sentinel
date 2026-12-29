@@ -1,6 +1,8 @@
+import crypto from 'node:crypto';
 import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { POST as analyzePost } from '@/app/api/analyze/route';
+import { POST as dispatchPost } from '@/app/api/dispatch/route';
 import { GET as healthGet } from '@/app/api/health/route';
 import { DEMO_SCENARIOS } from '@/data/demoIncident';
 import { CUSTOM_LOG_SAMPLES } from '@/data/sampleLogs';
@@ -21,10 +23,11 @@ import {
 } from '@/lib/engine/bedrock';
 import { computeLineId, computeSnippetHash, normalizeSnippetText } from '@/lib/engine/hash';
 import { enforceGroundedOutput } from '@/lib/incident/guardrail';
+import { getCognitoJwtVerifier } from '@/lib/security/authGuard';
 import { resetRateLimitStores } from '@/lib/security/rateLimit';
 import { redactSecrets } from '@/lib/security/redaction';
 import { isBundledSampleDocuments } from '@/lib/security/sampleAllowlist';
-import { getVerdictDisplayLabel } from '@/lib/utils';
+import { getVerdictDisplayLabel, resolveUiVerdictLabel } from '@/lib/utils';
 
 const ORIGINAL_ENV = { ...process.env };
 
@@ -1061,5 +1064,212 @@ describe('Phase 2: Bedrock Rate Caps (5/hr IP, 20/day User, 200/day Global) & Gu
     expect(raw.engineUsed).toBe('gemini');
     expect(raw.verdict).toBe('grounded');
     expect(raw.citations).toHaveLength(1);
+  });
+
+  it('keeps a one-character edit of a bundled sample on local-engine for guests (content hash, not filename)', async () => {
+    setBearerBedrockEnv();
+    process.env.NEXT_PUBLIC_ALLOW_DEMO_MODE = 'true';
+
+    const k8sSample = CUSTOM_LOG_SAMPLES.find((s) => s.id === 'k8s-oomkilled')!;
+    const editedByOneChar = k8sSample.content.replace('billing-worker-7d9c', 'billing-worker-7d9d');
+    expect(editedByOneChar).not.toBe(k8sSample.content);
+    expect(editedByOneChar.length).toBe(k8sSample.content.length);
+
+    const editedDoc = {
+      id: 'sample_k8s_1',
+      title: k8sSample.label,
+      fileName: k8sSample.fileName, // exact same filename — must NOT bypass hash allowlist
+      fileType: k8sSample.fileType,
+      category: k8sSample.category,
+      content: editedByOneChar,
+    };
+    expect(isBundledSampleDocuments([editedDoc])).toBe(false);
+
+    const fetchStub = vi.fn(async () => new Response('should not reach bedrock', { status: 500 }));
+    vi.stubGlobal('fetch', fetchStub);
+
+    const res = await analyzePost(
+      new NextRequest('http://localhost/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '203.0.113.81' },
+        body: JSON.stringify({ query: k8sSample.query, documents: [editedDoc] }),
+      })
+    );
+    const body = (await res.json()) as { engineUsed: string };
+    expect(res.status).toBe(200);
+    expect(body.engineUsed).toBe('local-engine');
+    expect(fetchStub).not.toHaveBeenCalled();
+  });
+
+  it('falls back to local-engine for forged and expired JWTs on /api/analyze while /api/dispatch rejects them with 401', async () => {
+    setBearerBedrockEnv();
+    process.env.NEXT_PUBLIC_ALLOW_DEMO_MODE = 'true';
+    const poolId = 'ap-southeast-2_TESTJWT';
+    const clientId = 'client_jwt_test';
+    const issuer = `https://cognito-idp.ap-southeast-2.amazonaws.com/${poolId}`;
+    const kid = 'kid-jwt-test';
+    const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const jwk = publicKey.export({ format: 'jwk' });
+
+    process.env.AMPLIFY_OUTPUTS_JSON = JSON.stringify({
+      auth: { user_pool_id: poolId, user_pool_client_id: clientId },
+    });
+    const verifier = getCognitoJwtVerifier(poolId, clientId);
+    verifier.cacheJwks({
+      keys: [
+        {
+          ...jwk,
+          kty: 'RSA',
+          kid,
+          use: 'sig',
+          alg: 'RS256',
+        } as Parameters<typeof verifier.cacheJwks>[0]['keys'][number],
+      ],
+    });
+
+    const signJwt = (expOffsetSec: number, tamperSig = false) => {
+      const h = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid })).toString('base64url');
+      const p = Buffer.from(
+        JSON.stringify({
+          sub: 'usr_jwt_1',
+          iss: issuer,
+          aud: clientId,
+          token_use: 'id',
+          exp: Math.floor(Date.now() / 1000) + expOffsetSec,
+        })
+      ).toString('base64url');
+      const sig = crypto.sign('RSA-SHA256', Buffer.from(`${h}.${p}`), privateKey).toString('base64url');
+      return tamperSig ? `${h}.${p}.tamperedsig1234` : `${h}.${p}.${sig}`;
+    };
+
+    const algNoneForgedJwt = `${Buffer.from('{"alg":"none","typ":"JWT"}').toString('base64url')}.${Buffer.from('{"sub":"admin","token_use":"id"}').toString('base64url')}.sig`;
+    const tamperedSigJwt = signJwt(3600, true);
+    const expiredJwt = signJwt(-300, false);
+
+    const customFreeDoc = {
+      id: 'doc_jwt_free',
+      title: 'Custom Free Log',
+      fileName: 'custom-jwt.log',
+      fileType: 'log' as const,
+      category: 'log' as const,
+      content: '2026-12-28T03:00:00Z CRITICAL kubelet OOMKilled (Exit Code 137) pod=auth-1',
+    };
+
+    let bedrockCalls = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url) => {
+        if (String(url).includes('bedrock-runtime')) bedrockCalls += 1;
+        return new Response('unexpected', { status: 500 });
+      })
+    );
+
+    for (const [idx, token] of [algNoneForgedJwt, tamperedSigJwt, expiredJwt].entries()) {
+      const analyzeRes = await analyzePost(
+        new NextRequest('http://localhost/api/analyze', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-forwarded-for': `203.0.113.${90 + idx}`,
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ query: 'Check OOM', documents: [customFreeDoc] }),
+        })
+      );
+      const analyzeBody = (await analyzeRes.json()) as { engineUsed: string };
+      expect(analyzeRes.status).toBe(200);
+      expect(analyzeBody.engineUsed).toBe('local-engine');
+
+      const dispatchRes = await dispatchPost(
+        new NextRequest('http://localhost/api/dispatch', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            webhookUrl: 'https://hooks.slack.com/services/T00/B00/XXX',
+            title: 'Blocked',
+            markdown: '# Blocked',
+          }),
+        })
+      );
+      expect(dispatchRes.status).toBe(401);
+    }
+
+    expect(bedrockCalls).toBe(0);
+  });
+
+  it('shows the Bedrock UI label ONLY when an actual Bedrock call succeeded (never when OFF or on fallback)', async () => {
+    const scenario = DEMO_SCENARIOS['checkout-502'];
+
+    // 1. Bedrock kill switch OFF -> local-engine label, never Bedrock label
+    delete process.env.OPSTRACE_ENABLE_BEDROCK;
+    const offRes = await analyzeIncident(
+      {
+        workspaceId: scenario.workspace.id,
+        workspaceName: scenario.workspace.name,
+        query: scenario.defaultQuery,
+        documents: scenario.documents,
+        history: [],
+      },
+      { skipRateLimit: true }
+    );
+    const offLabel = resolveUiVerdictLabel({
+      verdict: offRes.verdict,
+      engineUsed: offRes.engineUsed,
+      fallbackReason: offRes.fallbackReason,
+    });
+    expect(offRes.engineUsed).toBe('local-engine');
+    expect(offLabel).toBe('Likely cause (pattern match) — verify manually');
+    expect(offLabel).not.toContain('Bedrock');
+
+    // 2. Bedrock kill switch ON but HTTP 429 fallback -> local-engine label, never Bedrock label
+    setBearerBedrockEnv();
+    const fallbackRes = await analyzeIncident(
+      {
+        workspaceId: scenario.workspace.id,
+        workspaceName: scenario.workspace.name,
+        query: scenario.defaultQuery,
+        documents: scenario.documents,
+        history: [],
+      },
+      {
+        skipRateLimit: true,
+        fetchImpl: vi.fn(async () => new Response('Throttled', { status: 429 })) as unknown as typeof fetch,
+      }
+    );
+    const fallbackLabel = resolveUiVerdictLabel({
+      verdict: fallbackRes.verdict,
+      engineUsed: fallbackRes.engineUsed,
+      fallbackReason: fallbackRes.fallbackReason,
+    });
+    expect(fallbackRes.engineUsed).toBe('local-engine');
+    expect(fallbackRes.fallbackReason).toBe('bedrock_throttled');
+    expect(fallbackLabel).toBe('Likely cause (pattern match) — verify manually');
+    expect(fallbackLabel).not.toContain('Bedrock');
+
+    // 3. Even if fallbackReason is somehow present alongside engineUsed='bedrock' or verdict='insufficient_evidence', never show Bedrock badge
+    expect(
+      resolveUiVerdictLabel({
+        verdict: 'grounded',
+        engineUsed: 'bedrock',
+        fallbackReason: 'bedrock_unavailable',
+      })
+    ).not.toContain('Bedrock');
+    expect(
+      resolveUiVerdictLabel({
+        verdict: 'insufficient_evidence',
+        engineUsed: 'bedrock',
+      })
+    ).toBe('Refused — Missing Evidence');
+
+    // 4. Only when Bedrock call actually succeeded with grounded verdict does the Bedrock UI label appear
+    expect(
+      resolveUiVerdictLabel({
+        verdict: 'grounded',
+        engineUsed: 'bedrock',
+      })
+    ).toBe('Model-assisted (Bedrock) + verified by deterministic gate');
   });
 });

@@ -10,7 +10,13 @@ import {
 } from '@/lib/amplify/gen3Adapter';
 import { BackendWakingError, probeGen3Backend } from '@/lib/amplify/keepAlive';
 import { MAX_PASTED_LOG_BYTES, MAX_UPLOADED_DOC_BYTES } from '@/lib/security/limits';
-import { resetRateLimitStores } from '@/lib/security/rateLimit';
+import {
+  checkBedrockQuotaAsync,
+  checkGen3AuthRateLimitAsync,
+  getRateLimitBackendMode,
+  resetRateLimitStores,
+  setSharedRateLimitExecutor,
+} from '@/lib/security/rateLimit';
 import { validateAnalyzePayload } from '@/lib/security/validation';
 
 const ORIGINAL_ENV = { ...process.env };
@@ -292,5 +298,109 @@ describe('Per-User Quotas, Max Log Size & Gen 3 Auth Rate Limits', () => {
     expect(authRes.status).toBe(503);
     const authJson = (await authRes.json()) as { code?: string };
     expect(authJson.code).toBe('BACKEND_WAKING');
+  });
+
+  it('persists rate-limit and Bedrock budget counters across serverless instances via shared PostgreSQL RPC and fails closed on Bedrock quota DB errors', async () => {
+    expect(getRateLimitBackendMode()).toBe('in-memory');
+
+    // Simulate a single shared Postgres rate_limit_counters table across two isolated cold-started serverless instances
+    const pgTable = new Map<string, { count: number; resetAtMs: number }>();
+    const makeExecutor =
+      () => async (bucketKey: string, windowMs: number, maxRequests: number) => {
+        const now = Date.now();
+        const prev = pgTable.get(bucketKey);
+        if (!prev || prev.resetAtMs <= now) {
+          const resetAtMs = now + windowMs;
+          pgTable.set(bucketKey, { count: 1, resetAtMs });
+          return { allowed: true, remaining: maxRequests - 1, resetAtMs, retryAfterSec: Math.ceil(windowMs / 1000) };
+        }
+        const nextCount = Math.min(prev.count + 1, maxRequests + 1);
+        prev.count = nextCount;
+        return {
+          allowed: nextCount <= maxRequests,
+          remaining: Math.max(0, maxRequests - nextCount),
+          resetAtMs: prev.resetAtMs,
+          retryAfterSec: Math.max(1, Math.ceil((prev.resetAtMs - now) / 1000)),
+        };
+      };
+
+    const sharedExecutor = makeExecutor();
+    setSharedRateLimitExecutor(sharedExecutor);
+    expect(getRateLimitBackendMode()).toBe('shared-postgres');
+
+    // Instance A consumes 4 of 5 signUp slots and 1 Bedrock call
+    for (let i = 0; i < 4; i++) {
+      const d = await checkGen3AuthRateLimitAsync(
+        { ipKey: 'ip:198.51.100.55', sessionKey: null },
+        'signUp'
+      );
+      expect(d.allowed).toBe(true);
+    }
+    const br1 = await checkBedrockQuotaAsync(
+      { ipKey: 'ip:198.51.100.55', sessionKey: 'session:user_a' },
+      {
+        perIpHourly: { windowMs: 3_600_000, maxRequests: 2 },
+        perUserDaily: { windowMs: 86_400_000, maxRequests: 20 },
+        globalDaily: { windowMs: 86_400_000, maxRequests: 200 },
+      }
+    );
+    expect(br1.allowed).toBe(true);
+
+    // Cold start / route hits Instance B: clear all per-instance in-memory Maps, re-bind shared PG table
+    resetRateLimitStores();
+    setSharedRateLimitExecutor(sharedExecutor);
+
+    const fifthSignUp = await checkGen3AuthRateLimitAsync(
+      { ipKey: 'ip:198.51.100.55', sessionKey: null },
+      'signUp'
+    );
+    expect(fifthSignUp.allowed).toBe(true);
+    const sixthSignUp = await checkGen3AuthRateLimitAsync(
+      { ipKey: 'ip:198.51.100.55', sessionKey: null },
+      'signUp'
+    );
+    expect(sixthSignUp.allowed).toBe(false);
+
+    const br2 = await checkBedrockQuotaAsync(
+      { ipKey: 'ip:198.51.100.55', sessionKey: 'session:user_a' },
+      {
+        perIpHourly: { windowMs: 3_600_000, maxRequests: 2 },
+        perUserDaily: { windowMs: 86_400_000, maxRequests: 20 },
+        globalDaily: { windowMs: 86_400_000, maxRequests: 200 },
+      }
+    );
+    expect(br2.allowed).toBe(true);
+    const br3BlockedAcrossInstances = await checkBedrockQuotaAsync(
+      { ipKey: 'ip:198.51.100.55', sessionKey: 'session:user_a' },
+      {
+        perIpHourly: { windowMs: 3_600_000, maxRequests: 2 },
+        perUserDaily: { windowMs: 86_400_000, maxRequests: 20 },
+        globalDaily: { windowMs: 86_400_000, maxRequests: 200 },
+      }
+    );
+    expect(br3BlockedAcrossInstances.allowed).toBe(false);
+
+    // Shared DB failure must FAIL CLOSED for Bedrock quota so budget cannot be exceeded
+    setSharedRateLimitExecutor(async () => {
+      throw new Error('PG connection timeout');
+    });
+    const failedClosed = await checkBedrockQuotaAsync({
+      ipKey: 'ip:198.51.100.99',
+      sessionKey: null,
+    });
+    expect(failedClosed.allowed).toBe(false);
+    if (!failedClosed.allowed) {
+      expect(failedClosed.scope).toBe('global');
+    }
+
+    const sql = fs.readFileSync(
+      path.join(process.cwd(), 'migrations/20261229091000_create_rate_limits_table.sql'),
+      'utf8'
+    );
+    expect(sql).toContain('CREATE TABLE public.rate_limit_counters');
+    expect(sql).toContain('ENABLE ROW LEVEL SECURITY');
+    expect(sql).toContain('REVOKE ALL ON TABLE public.rate_limit_counters FROM PUBLIC, anon, authenticated');
+    expect(sql).toContain('CREATE OR REPLACE FUNCTION public.consume_rate_limit');
+    expect(sql).toContain('REVOKE ALL ON FUNCTION public.consume_rate_limit(TEXT, BIGINT, INTEGER) FROM PUBLIC, anon, authenticated');
   });
 });

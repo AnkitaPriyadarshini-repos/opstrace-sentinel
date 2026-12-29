@@ -129,6 +129,9 @@ function OpsTraceDashboardInner() {
   const [liveRefuted, setLiveRefuted] = useState<RefutedHypothesis[] | undefined>(undefined);
   const [liveMissing, setLiveMissing] = useState<string[] | undefined>(undefined);
   const [engineUsed, setEngineUsed] = useState<string>('local-engine');
+  const [sessionEngines, setSessionEngines] = useState<
+    Record<string, { engineUsed: string; fallbackReason?: string }>
+  >({});
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
   const [isHydratingWorkspace, setIsHydratingWorkspace] = useState<boolean>(false);
   const [auditProofResult, setAuditProofResult] = useState<CitationAuditProofResult | null>(null);
@@ -591,6 +594,7 @@ function OpsTraceDashboardInner() {
     }
   ) {
     setIsAnalyzing(true);
+    setEngineUsed('local-engine');
     setInspectedDocId(null);
     setLiveElapsedMs(0);
     setLiveBreakdown(undefined);
@@ -797,6 +801,13 @@ function OpsTraceDashboardInner() {
       setLiveRefuted(result.refutedHypotheses);
       setLiveMissing(result.missingEvidence);
       setEngineUsed(result.engineUsed);
+      setSessionEngines((prev) => ({
+        ...prev,
+        [sessionId]: {
+          engineUsed: result.engineUsed,
+          fallbackReason: result.fallbackReason,
+        },
+      }));
 
       const assistantMsg: IncidentMessage = {
         id: createId('msg'),
@@ -1488,7 +1499,14 @@ function OpsTraceDashboardInner() {
           <IncidentChat
             workspace={activeWorkspace}
             session={activeSession}
-            engineUsed={engineUsed}
+            engineUsed={
+              activeSession
+                ? (sessionEngines[activeSession.id]?.engineUsed ?? 'local-engine')
+                : engineUsed
+            }
+            fallbackReason={
+              activeSession ? sessionEngines[activeSession.id]?.fallbackReason : undefined
+            }
             messages={activeMessages}
             allCitations={allCitations}
             selectedCitationId={selectedCitationId}
@@ -1560,7 +1578,11 @@ function OpsTraceDashboardInner() {
               missingEvidence={liveMissing ?? activeSession?.missingEvidence}
               auditProofActive={Boolean(auditProofResult)}
               auditRejectedCitations={auditProofResult?.rejectedCitations ?? []}
-              engineUsed={engineUsed}
+              engineUsed={
+                activeSession
+                  ? (sessionEngines[activeSession.id]?.engineUsed ?? 'local-engine')
+                  : engineUsed
+              }
               isAnalyzing={isAnalyzing}
               onToggleAuditProof={handleToggleAuditProof}
               onOpenCitation={handleOpenCitation}

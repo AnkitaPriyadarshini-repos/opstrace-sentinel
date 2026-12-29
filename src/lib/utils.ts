@@ -70,3 +70,38 @@ export function getVerdictDisplayLabel(
   }
   return 'Grounded candidate — verify manually';
 }
+
+/**
+ * Guarantees the Bedrock badge text renders ONLY when a live Bedrock call succeeded
+ * (`engineUsed === 'bedrock'`, `verdict === 'grounded'`, and no fallbackReason),
+ * never when Bedrock is OFF, refused, or fell back to the local deterministic engine.
+ */
+export function resolveUiVerdictLabel(params: {
+  verdict: AnalysisVerdict;
+  engineUsed?: string;
+  fallbackReason?: string;
+  recheckOutcome?: 'upgraded' | 'stayed_refused' | null;
+  isLastAssistant?: boolean;
+  isHoldSingleSource?: boolean;
+}): string {
+  const isInsufficient = params.verdict === 'insufficient_evidence';
+  if (params.isLastAssistant && params.recheckOutcome === 'stayed_refused' && isInsufficient) {
+    return 'Still Insufficient Evidence';
+  }
+  if (params.isLastAssistant && params.recheckOutcome === 'upgraded' && !isInsufficient) {
+    return 'Grounded with New Evidence';
+  }
+  if (isInsufficient) {
+    return 'Refused — Missing Evidence';
+  }
+  if (params.fallbackReason) {
+    return getVerdictDisplayLabel(params.verdict, 'local-engine');
+  }
+  if (params.engineUsed === 'bedrock') {
+    return getVerdictDisplayLabel('grounded', 'bedrock');
+  }
+  if (!params.engineUsed || params.engineUsed === 'local-engine' || params.isHoldSingleSource) {
+    return getVerdictDisplayLabel(params.verdict, 'local-engine');
+  }
+  return getVerdictDisplayLabel(params.verdict, params.engineUsed);
+}
