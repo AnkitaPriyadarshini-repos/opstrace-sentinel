@@ -105,14 +105,16 @@ export function StoryFlow({
     return buildReadOnlyDiagnosticCommands(missing, AUTH_TIMEOUT_DOCUMENTS);
   }, [step2Result]);
 
-  const dnsCommand = diagnosticCommands[0] ?? {
-    id: 'diag-coredns',
-    label: 'Check CoreDNS & lookup latency (read-only)',
-    targetEvidence: 'coredns-metrics',
-    command:
-      'dig +time=2 idp-jwks.internal && kubectl logs -n kube-system -l k8s-app=kube-dns --tail=100',
-    note: 'Verifies DNS resolution and CoreDNS forwarder timeouts without restarting pods.',
-  };
+  const dnsCommand =
+    diagnosticCommands.find((c) => c.id === 'diag-coredns') ??
+    diagnosticCommands[0] ?? {
+      id: 'diag-coredns',
+      label: 'Check CoreDNS & lookup latency (read-only)',
+      targetEvidence: 'coredns-metrics',
+      command:
+        'dig +time=2 idp-jwks.internal && kubectl logs -n kube-system -l k8s-app=kube-dns --tail=100',
+      note: 'Verifies DNS resolution and CoreDNS forwarder timeouts without restarting pods.',
+    };
 
   const step4Session: IncidentSession | null = useMemo(() => {
     if (!step4Result) return null;
@@ -586,7 +588,7 @@ export function StoryFlow({
                     )}
                   </button>
                 </div>
-                <pre className="overflow-x-auto font-mono text-xs leading-relaxed text-[#f4f4f5]">
+                <pre className="whitespace-pre-wrap break-all font-mono text-xs leading-relaxed text-[#f4f4f5]">
                   <code>{dnsCommand.command}</code>
                 </pre>
                 <p className="font-sans text-[11px] text-[#71717a]">{dnsCommand.note}</p>
@@ -734,11 +736,11 @@ export function StoryFlow({
                     What changed compared to Step 2
                   </span>
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                    <div className="rounded-lg border border-white/[0.06] bg-[#111113] p-3">
+                    <div className="min-w-0 rounded-lg border border-white/[0.06] bg-[#111113] p-3">
                       <span className="block font-sans text-[11px] text-[#71717a]">Verdict</span>
-                      <div className="mt-1 font-mono text-xs text-[#f4f4f5]">
+                      <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-mono text-[11.5px] leading-snug text-[#f4f4f5]">
                         <span className="text-amber-300">{step2Result.verdict}</span>
-                        <span className="mx-1.5 text-[#52525b]">→</span>
+                        <span className="text-[#52525b]">→</span>
                         <span
                           className={
                             step4Result.verdict === 'grounded'
@@ -751,7 +753,7 @@ export function StoryFlow({
                       </div>
                     </div>
 
-                    <div className="rounded-lg border border-white/[0.06] bg-[#111113] p-3">
+                    <div className="min-w-0 rounded-lg border border-white/[0.06] bg-[#111113] p-3">
                       <span className="block font-sans text-[11px] text-[#71717a]">
                         Evidence Score
                       </span>
@@ -761,7 +763,7 @@ export function StoryFlow({
                       </div>
                     </div>
 
-                    <div className="rounded-lg border border-white/[0.06] bg-[#111113] p-3">
+                    <div className="min-w-0 rounded-lg border border-white/[0.06] bg-[#111113] p-3">
                       <span className="block font-sans text-[11px] text-[#71717a]">
                         New Citations
                       </span>

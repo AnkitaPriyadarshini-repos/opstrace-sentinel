@@ -4,6 +4,8 @@ import {
   BENCHMARK_LOG_ENTRIES,
   BENCHMARK_METRICS,
   BENCHMARK_SCOPE_NOTES,
+  DNS_CORRELATION_HOLDOUT_CASES,
+  DNS_CORRELATION_HOLDOUT_SUMMARY,
   EVIDENCE_LOOP_STAGES,
   HELD_OUT_ENTRIES,
   HELD_OUT_METRICS,
@@ -136,5 +138,15 @@ describe('benchmarkScorecard data integrity', () => {
     expect(gated.wrongConfidentAnswers).toBe(1);
     expect(gated.verifiedCitations).toBe(25);
     expect(gated.unverifiedCitations).toBe(0);
+  });
+
+  it('documents ho-1 DNS holdout honestly as 4/5 passed, 1 safe false refusal, 0 wrong confident answers', () => {
+    expect(DNS_CORRELATION_HOLDOUT_CASES).toHaveLength(5);
+    expect(DNS_CORRELATION_HOLDOUT_SUMMARY.passedExpectedIdeal).toBe(4);
+    expect(DNS_CORRELATION_HOLDOUT_SUMMARY.safeFalseRefusals).toBe(1);
+    expect(DNS_CORRELATION_HOLDOUT_SUMMARY.wrongConfidentAnswers).toBe(0);
+    const ho1 = DNS_CORRELATION_HOLDOUT_CASES.find((c) => c.id === 'ho-1');
+    expect(ho1?.observedVerdict).toBe('insufficient_evidence');
+    expect(ho1?.outcome).toBe('safe-false-refusal');
   });
 });

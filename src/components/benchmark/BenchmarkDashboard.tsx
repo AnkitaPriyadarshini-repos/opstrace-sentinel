@@ -20,6 +20,8 @@ import {
   BENCHMARK_METRICS,
   BENCHMARK_SCOPE_NOTES,
   BenchmarkLogEntry,
+  DNS_CORRELATION_HOLDOUT_CASES,
+  DNS_CORRELATION_HOLDOUT_SUMMARY,
   EVIDENCE_LOOP_STAGES,
   HELD_OUT_ENTRIES,
   HELD_OUT_METRICS,
@@ -711,6 +713,66 @@ export function BenchmarkDashboard() {
                     </tr>
                   );
                 })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {/* 7. Auth 504 DNS Follow-Up Holdout (ho-1 through ho-5, Untuned) */}
+        <section className="rounded-2xl border border-white/[0.08] bg-[#111113] p-4 sm:p-6 space-y-4">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-sans text-sm font-semibold text-white">
+                Auth 504 DNS Follow-Up Holdout (Measured on Previous Engine Version)
+              </h2>
+              <span className="rounded-full border border-amber-500/25 bg-amber-500/[0.08] px-2.5 py-0.5 font-mono text-[10.5px] font-medium text-amber-300">
+                {DNS_CORRELATION_HOLDOUT_SUMMARY.summaryLabel}
+              </span>
+            </div>
+            <p className="font-sans text-xs text-[#a1a1aa]">
+              <code className="font-mono text-[#e4e4e7]">
+                {DNS_CORRELATION_HOLDOUT_SUMMARY.suiteFile}
+              </code>{' '}
+              — {DNS_CORRELATION_HOLDOUT_SUMMARY.note}
+            </p>
+          </div>
+
+          <div className="overflow-x-auto rounded-xl border border-white/[0.06] bg-black">
+            <table className="w-full border-collapse text-left font-sans text-xs">
+              <thead>
+                <tr className="border-b border-white/[0.06] text-[11px] text-[#71717a]">
+                  <th className="px-3.5 py-2.5 font-medium">Case</th>
+                  <th className="px-3.5 py-2.5 font-medium">Scenario</th>
+                  <th className="px-3.5 py-2.5 font-medium">Expected Ideal</th>
+                  <th className="px-3.5 py-2.5 font-medium">Observed</th>
+                  <th className="px-3.5 py-2.5 font-medium">Notes</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06]">
+                {DNS_CORRELATION_HOLDOUT_CASES.map((row) => (
+                  <tr key={row.id} className="align-top">
+                    <td className="px-3.5 py-2 font-mono text-[11px] text-white">{row.id}</td>
+                    <td className="px-3.5 py-2 text-[11.5px] text-[#d4d4d8]">{row.scenario}</td>
+                    <td className="px-3.5 py-2 font-mono text-[11px] text-[#a1a1aa]">
+                      {row.expectedBehavior}
+                    </td>
+                    <td className="px-3.5 py-2 whitespace-nowrap font-mono text-[11px]">
+                      <span
+                        className={cn(
+                          'rounded-full border px-2 py-0.5 text-[10.5px]',
+                          row.outcome === 'safe-false-refusal'
+                            ? 'border-amber-500/30 bg-amber-500/[0.08] text-amber-300'
+                            : 'border-emerald-500/25 bg-emerald-500/[0.08] text-emerald-300'
+                        )}
+                      >
+                        {row.outcome === 'safe-false-refusal'
+                          ? `${row.observedVerdict} (false refusal)`
+                          : row.observedVerdict}
+                      </span>
+                    </td>
+                    <td className="px-3.5 py-2 text-[11px] text-[#a1a1aa]">{row.note}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>

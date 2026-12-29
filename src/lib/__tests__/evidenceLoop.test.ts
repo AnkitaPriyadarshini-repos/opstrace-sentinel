@@ -263,4 +263,162 @@ describe('Refuse -> Collect Read-Only -> Paste Output -> Re-Check Evidence Loop'
       true
     );
   });
+
+  it('6a. DNS error phrasing "host could not be resolved" must NOT be treated as recovery', async () => {
+    const scenario = DEMO_SCENARIOS['auth-timeout-ambiguous'];
+    const doc = {
+      id: 'doc_followup_could_not_resolve',
+      title: 'DNS Lookup Could Not Be Resolved',
+      fileName: 'followup-evidence-could-not-resolve.log',
+      fileType: 'log' as const,
+      category: 'log' as const,
+      content:
+        '2026-12-18T06:12:28Z ERROR coredns lookup failed: host could not be resolved for idp-jwks.internal (udp/53 i/o timeout)',
+    };
+
+    const docs = [doc, ...scenario.documents];
+    const raw = await analyzeIncident({
+      workspaceId: scenario.workspace.id,
+      workspaceName: scenario.workspace.name,
+      query: 'Re-evaluate root cause with DNS resolution logs.',
+      documents: docs,
+      history: [],
+      preferLocalEngine: true,
+    });
+    const gated = enforceGroundedOutput(raw, docs);
+    expect(gated.safeResponse.verdict).toBe('grounded');
+  });
+
+  it('6b. DNS error phrasing "unresolved" must NOT be treated as recovery', async () => {
+    const scenario = DEMO_SCENARIOS['auth-timeout-ambiguous'];
+    const doc = {
+      id: 'doc_followup_unresolved',
+      title: 'DNS Lookup Unresolved',
+      fileName: 'followup-evidence-unresolved.log',
+      fileType: 'log' as const,
+      category: 'log' as const,
+      content:
+        '2026-12-18T06:12:29Z ERROR coredns resolver failed: idp-jwks.internal remained unresolved after SERVFAIL from 10.0.0.2:53',
+    };
+
+    const docs = [doc, ...scenario.documents];
+    const raw = await analyzeIncident({
+      workspaceId: scenario.workspace.id,
+      workspaceName: scenario.workspace.name,
+      query: 'Re-evaluate root cause with DNS resolution logs.',
+      documents: docs,
+      history: [],
+      preferLocalEngine: true,
+    });
+    const gated = enforceGroundedOutput(raw, docs);
+    expect(gated.safeResponse.verdict).toBe('grounded');
+  });
+
+  it('6c. DNS recovery line BEFORE a newer DNS failure in the incident window must NOT mask the newer failure', async () => {
+    const scenario = DEMO_SCENARIOS['auth-timeout-ambiguous'];
+    const doc = {
+      id: 'doc_followup_recovery_then_failure',
+      title: 'DNS Recovery Followed By Newer Failure',
+      fileName: 'followup-evidence-recovery-before-failure.log',
+      fileType: 'log' as const,
+      category: 'log' as const,
+      content: [
+        '2026-12-18T06:10:05Z INFO dig idp-jwks.internal status=NOERROR DNS lookup recovered cleanly',
+        '2026-12-18T06:12:29Z ERROR coredns plugin/forward: i/o timeout connecting to upstream DNS 10.0.0.2:53 for idp-jwks.internal (udp/53)',
+      ].join('\n'),
+    };
+
+    const docs = [doc, ...scenario.documents];
+    const raw = await analyzeIncident({
+      workspaceId: scenario.workspace.id,
+      workspaceName: scenario.workspace.name,
+      query: 'Re-evaluate root cause with chronological DNS logs.',
+      documents: docs,
+      history: [],
+      preferLocalEngine: true,
+    });
+    const gated = enforceGroundedOutput(raw, docs);
+    expect(gated.safeResponse.verdict).toBe('grounded');
+  });
+
+  it('6d. DNS failure BEFORE a newer DNS recovery for the same host must stay insufficient_evidence', async () => {
+    const scenario = DEMO_SCENARIOS['auth-timeout-ambiguous'];
+    const doc = {
+      id: 'doc_followup_failure_then_recovery',
+      title: 'DNS Failure Followed By Recovery',
+      fileName: 'followup-evidence-failure-before-recovery.log',
+      fileType: 'log' as const,
+      category: 'log' as const,
+      content: [
+        '2026-12-18T06:12:15Z ERROR coredns plugin/forward: i/o timeout connecting to upstream DNS 10.0.0.2:53 for idp-jwks.internal (udp/53)',
+        '2026-12-18T06:12:40Z INFO dig idp-jwks.internal status=NOERROR DNS lookup succeeded and cache recovered',
+      ].join('\n'),
+    };
+
+    const docs = [doc, ...scenario.documents];
+    const raw = await analyzeIncident({
+      workspaceId: scenario.workspace.id,
+      workspaceName: scenario.workspace.name,
+      query: 'Re-evaluate root cause with chronological DNS recovery logs.',
+      documents: docs,
+      history: [],
+      preferLocalEngine: true,
+    });
+    const gated = enforceGroundedOutput(raw, docs);
+    expect(gated.safeResponse.verdict).toBe('insufficient_evidence');
+  });
+
+  it('6e. DNS failure alongside same-host recovery with MISSING timestamp fails closed to insufficient_evidence', async () => {
+    const scenario = DEMO_SCENARIOS['auth-timeout-ambiguous'];
+    const doc = {
+      id: 'doc_followup_recovery_missing_ts',
+      title: 'DNS Recovery Missing Timestamp',
+      fileName: 'followup-evidence-recovery-missing-ts.log',
+      fileType: 'log' as const,
+      category: 'log' as const,
+      content: [
+        '2026-12-18T06:12:29Z ERROR coredns plugin/forward: i/o timeout connecting to upstream DNS 10.0.0.2:53 for idp-jwks.internal (udp/53)',
+        'INFO dig idp-jwks.internal status=NOERROR DNS lookup recovered cleanly',
+      ].join('\n'),
+    };
+
+    const docs = [doc, ...scenario.documents];
+    const raw = await analyzeIncident({
+      workspaceId: scenario.workspace.id,
+      workspaceName: scenario.workspace.name,
+      query: 'Re-evaluate root cause with partially timestamped DNS logs.',
+      documents: docs,
+      history: [],
+      preferLocalEngine: true,
+    });
+    const gated = enforceGroundedOutput(raw, docs);
+    expect(gated.safeResponse.verdict).toBe('insufficient_evidence');
+  });
+
+  it('6f. later DNS recovery for an UNRELATED host must NOT cancel failure for affected host', async () => {
+    const scenario = DEMO_SCENARIOS['auth-timeout-ambiguous'];
+    const doc = {
+      id: 'doc_followup_unrelated_recovery',
+      title: 'Unrelated Host Recovery After Affected Failure',
+      fileName: 'followup-evidence-unrelated-recovery.log',
+      fileType: 'log' as const,
+      category: 'log' as const,
+      content: [
+        '2026-12-18T06:12:20Z ERROR coredns plugin/forward: i/o timeout connecting to upstream DNS 10.0.0.2:53 for idp-jwks.internal (udp/53)',
+        '2026-12-18T06:12:40Z INFO dig billing-api.internal status=NOERROR DNS lookup succeeded and recovered',
+      ].join('\n'),
+    };
+
+    const docs = [doc, ...scenario.documents];
+    const raw = await analyzeIncident({
+      workspaceId: scenario.workspace.id,
+      workspaceName: scenario.workspace.name,
+      query: 'Re-evaluate root cause with mixed-host DNS logs.',
+      documents: docs,
+      history: [],
+      preferLocalEngine: true,
+    });
+    const gated = enforceGroundedOutput(raw, docs);
+    expect(gated.safeResponse.verdict).toBe('grounded');
+  });
 });

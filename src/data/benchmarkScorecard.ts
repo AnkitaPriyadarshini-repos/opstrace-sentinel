@@ -704,3 +704,65 @@ export const THREE_WAY_CASE_COMPARISON: ThreeWayCaseComparisonRow[] = [
     gatedOutcomeNote: 'Correct refusal on negated healthcheck metrics (count=0)',
   },
 ];
+
+export interface DnsCorrelationHoldoutRow {
+  id: 'ho-1' | 'ho-2' | 'ho-3' | 'ho-4' | 'ho-5';
+  scenario: string;
+  expectedBehavior: string;
+  observedVerdict: AnalysisVerdict;
+  outcome: 'safe-false-refusal' | 'passed';
+  note: string;
+}
+
+export const DNS_CORRELATION_HOLDOUT_SUMMARY = {
+  suiteFile: 'src/lib/__tests__/evidenceLoopHoldout.test.ts',
+  totalCases: 5,
+  passedExpectedIdeal: 4,
+  safeFalseRefusals: 1,
+  wrongConfidentAnswers: 0,
+  summaryLabel: '4/5 passed, 1 safe false refusal, 0 wrong confident answers (previous engine)',
+  note: 'Measured on the previous engine version (prior to the 6a/6c recovery fix): ho-1 ("did not answer" / "aborted") remained insufficient_evidence instead of fitting regexes to holdout phrasing, keeping wrong confident answers at 0. A fresh 4-case recovery holdout on the updated engine (src/lib/__tests__/dnsRecoveryUnseen.test.ts) passed 4/4 on its unedited first run.',
+} as const;
+
+export const DNS_CORRELATION_HOLDOUT_CASES: DnsCorrelationHoldoutRow[] = [
+  {
+    id: 'ho-1',
+    scenario: 'Different DNS wording within ±15m window ("aborted" / "did not answer")',
+    expectedBehavior: 'Should Diagnose (grounded)',
+    observedVerdict: 'insufficient_evidence',
+    outcome: 'safe-false-refusal',
+    note: 'Known false refusal (precision-first): uncodified wording declined safely with 0 stripped citations instead of overfitting analyzer.ts.',
+  },
+  {
+    id: 'ho-2',
+    scenario: 'Wrong host (payments-webhook.prod.svc.cluster.local) within ±15m window',
+    expectedBehavior: 'Should Refuse (unrelated host)',
+    observedVerdict: 'insufficient_evidence',
+    outcome: 'passed',
+    note: 'Passed: explicitly rejected as an unrelated host rather than blaming DNS.',
+  },
+  {
+    id: 'ho-3',
+    scenario: 'Different explicit timezone (+05:30 matching 06:12:33Z) for idp-jwks.internal',
+    expectedBehavior: 'Should Diagnose (grounded)',
+    observedVerdict: 'grounded',
+    outcome: 'passed',
+    note: 'Passed: normalized +05:30 timestamp into UTC window and grounded with 0 stripped citations.',
+  },
+  {
+    id: 'ho-4',
+    scenario: 'Missing explicit timezone/timestamp on idp-jwks.internal DNS failure',
+    expectedBehavior: 'Should Refuse (missing timestamp)',
+    observedVerdict: 'insufficient_evidence',
+    outcome: 'passed',
+    note: 'Passed: refused explicitly because timestamp with timezone was missing.',
+  },
+  {
+    id: 'ho-5',
+    scenario: 'Recovered DNS (status=NOERROR ... recovered) after brief WARN',
+    expectedBehavior: 'Should Refuse (recovered)',
+    observedVerdict: 'insufficient_evidence',
+    outcome: 'passed',
+    note: 'Passed: refused rather than citing a recovered DNS check as active fault.',
+  },
+];

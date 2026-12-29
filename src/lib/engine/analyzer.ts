@@ -270,8 +270,25 @@ const DNS_CONTEXT_RX =
 const DNS_FAILURE_SIGNAL_RX =
   /\b(?:i\/o\s+timeout|servfail|nxdomain|timed\s+out|timeout|did\s+not\s+respond|no\s+servers\s+could\s+be\s+reached|unreachable|refused|lookup\s+failed|failed)\b/i;
 
-const DNS_RECOVERY_RX =
-  /\b(?:noerror|recovered|resolved|lookup\s+succeeded|dns\s+restored|reachable\s+again|status\s*[=:]\s*noerror)\b/i;
+const DNS_EXPLICIT_RECOVERY_RX =
+  /\b(?:noerror|recovered|lookup\s+succeeded|dns\s+restored|reachable\s+again|status\s*[=:]\s*noerror)\b/i;
+
+const DNS_NEGATED_RESOLVE_RX =
+  /\b(?:could\s+not(?:\s+be)?|cannot(?:\s+be)?|can['’]t(?:\s+be)?|unable\s+to(?:\s+be)?|failed\s+to(?:\s+be)?|not(?:\s+be)?|never)\s+resolved\b/i;
+
+function isDnsRecoveryLine(line: string): boolean {
+  if (!DNS_CONTEXT_RX.test(line)) return false;
+  if (hasPositiveFailureEvidence(line, DNS_FAILURE_SIGNAL_RX)) return false;
+  if (DNS_EXPLICIT_RECOVERY_RX.test(line)) {
+    return !/\b(?:not|never|no|0)\s+(?:recovered|restored|reachable|noerror)\b/i.test(line);
+  }
+  if (/\bresolved\b/i.test(line)) {
+    if (DNS_NEGATED_RESOLVE_RX.test(line)) return false;
+    if (/\b(?:error|critical|fatal|failed|fail)\b/i.test(line)) return false;
+    return true;
+  }
+  return false;
+}
 
 const VPC_DROP_FAILURE_RX =
   /\bREJECT\b|\bpacket\s+drop(?:ped|s)?\b|\bport_allocation_error\b/i;
@@ -522,15 +539,35 @@ function evaluateTelemetryHypotheses(docs: SourceDoc[]): TelemetryEvaluation {
   const incidentMinMs = incidentTimestampsMs.length > 0 ? Math.min(...incidentTimestampsMs) : null;
   const incidentMaxMs = incidentTimestampsMs.length > 0 ? Math.max(...incidentTimestampsMs) : null;
 
+  interface DnsRecoveryEvent {
+    docId: string;
+    fileName: string;
+    lineNum: number;
+    lineHosts: string[];
+    tsMs: number | null;
+  }
+
+  const dnsRecoveryEvents: DnsRecoveryEvent[] = [];
   for (const doc of docs) {
     if (doc.category !== 'log' && doc.category !== 'telemetry') continue;
     const lines = doc.content.split(/\r?\n/);
+    for (let idx = 0; idx < lines.length; idx++) {
+      const line = lines[idx];
+      if (/missing_telemetry/i.test(line)) continue;
+      if (!isDnsRecoveryLine(line)) continue;
+      dnsRecoveryEvents.push({
+        docId: doc.id,
+        fileName: doc.fileName,
+        lineNum: idx + 1,
+        lineHosts: extractHostTokens(line),
+        tsMs: parseExplicitTimestampMs(line),
+      });
+    }
+  }
 
-    const docShowsDnsRecovery = lines.some((l) => {
-      if (!DNS_CONTEXT_RX.test(l) || !DNS_RECOVERY_RX.test(l)) return false;
-      const lineHosts = extractHostTokens(l);
-      return affectedHosts.length === 0 || lineHosts.length === 0 || lineHosts.some((h) => hostsMatch(h, affectedHosts));
-    });
+  for (const doc of docs) {
+    if (doc.category !== 'log' && doc.category !== 'telemetry') continue;
+    const lines = doc.content.split(/\r?\n/);
 
     for (let idx = 0; idx < lines.length; idx++) {
       const line = lines[idx];
@@ -538,14 +575,7 @@ function evaluateTelemetryHypotheses(docs: SourceDoc[]): TelemetryEvaluation {
       if (/missing_telemetry/i.test(line)) continue;
       if (!DNS_CONTEXT_RX.test(line)) continue;
       if (!hasPositiveFailureEvidence(line, DNS_FAILURE_SIGNAL_RX)) continue;
-      if (DNS_RECOVERY_RX.test(line)) continue;
-
-      if (docShowsDnsRecovery) {
-        uncorrelatedDnsReasons.push(
-          `DNS logs in ${doc.fileName} show recovery/NOERROR resolution rather than an ongoing failure.`
-        );
-        continue;
-      }
+      if (isDnsRecoveryLine(line)) continue;
 
       const lineHosts = extractHostTokens(line);
       const matchesHost = lineHosts.some((h) => hostsMatch(h, affectedHosts));
@@ -592,6 +622,36 @@ function evaluateTelemetryHypotheses(docs: SourceDoc[]): TelemetryEvaluation {
       ) {
         uncorrelatedDnsReasons.push(
           `DNS failure at ${doc.fileName}:L${lineNum} occurred at ${new Date(dnsTsMs).toISOString()}, outside the ±15m window around ${new Date(incidentMinMs).toISOString()}.`
+        );
+        continue;
+      }
+
+      // Check host-scoped DNS recovery events: only an equal/later recovery cancels this failure,
+      // and an untimestamped same-host recovery fails closed because recovery order is ambiguous.
+      const matchingRecoveries = dnsRecoveryEvents.filter((rec) => {
+        if (rec.lineHosts.length > 0 && lineHosts.length > 0) {
+          return rec.lineHosts.some((rh) => hostsMatch(rh, lineHosts));
+        }
+        if (rec.lineHosts.length > 0) {
+          return rec.lineHosts.some((rh) => hostsMatch(rh, affectedHosts));
+        }
+        return rec.docId === doc.id;
+      });
+
+      const untimestampedRecovery = matchingRecoveries.find((rec) => rec.tsMs === null);
+      if (untimestampedRecovery) {
+        uncorrelatedDnsReasons.push(
+          `DNS recovery line at ${untimestampedRecovery.fileName}:L${untimestampedRecovery.lineNum} lacks an explicit timestamp with timezone (UTC Z or ±HH:MM), so recovery order relative to ${doc.fileName}:L${lineNum} cannot be verified.`
+        );
+        continue;
+      }
+
+      const laterRecovery = matchingRecoveries.find(
+        (rec) => rec.tsMs !== null && rec.tsMs >= dnsTsMs
+      );
+      if (laterRecovery && laterRecovery.tsMs !== null) {
+        uncorrelatedDnsReasons.push(
+          `DNS failure at ${doc.fileName}:L${lineNum} (${new Date(dnsTsMs).toISOString()}) was followed by recovery/NOERROR at ${laterRecovery.fileName}:L${laterRecovery.lineNum} (${new Date(laterRecovery.tsMs).toISOString()}).`
         );
         continue;
       }

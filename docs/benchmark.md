@@ -76,3 +76,19 @@ Observed snapshot (not a pass/fail gate). Expected labels assigned by the author
 | `(c) Gemini (gemini-3.5-flash-lite) + Citation/Refusal Gate` | `6/6` | `2/3` | `1` | `0` | `8/9` | `9/9` | `25 ok / 0 unverified` |
 
 - **Only miss on `(c)`:** `unseen-08-grpc-deadline-healthy-es` (`exp=insufficient_evidence`, `act=grounded`, `kw=N`, `cites=2/0`; `(b)` returned `refuted_alternative`).
+
+---
+
+## 4. Auth 504 DNS Follow-Up Holdout (`src/lib/__tests__/evidenceLoopHoldout.test.ts`, Previous Engine Version)
+
+Executed once on the **previous engine version** (prior to the `6a`/`6c` recovery-regex and timestamp-ordering fix) without tuning (**4/5 passed, 1 safe false refusal, 0 wrong confident answers** — intentionally untuned on `ho-1` rather than overfitting to holdout phrasing):
+
+| Case | Scenario | Expected Ideal | Observed Verdict | Outcome |
+| --- | --- | --- | --- | --- |
+| `ho-1` | Different wording (`"aborted"` / `"did not answer"`) within window | `Should Diagnose` (`grounded`) | `insufficient_evidence` | **Known safe false refusal** (`0` stripped citations) |
+| `ho-2` | Wrong host (`payments-webhook.prod.svc.cluster.local`) within window | `Should Refuse` (`unrelated host`) | `insufficient_evidence` | Passed (`unrelated host`) |
+| `ho-3` | Different explicit timezone (`+05:30` matching `06:12:33Z`) | `Should Diagnose` (`grounded`) | `grounded` | Passed (`0` stripped citations) |
+| `ho-4` | Missing timestamp/timezone on DNS failure | `Should Refuse` (`missing timestamp`) | `insufficient_evidence` | Passed (`missing a clear timestamp`) |
+| `ho-5` | Recovered DNS (`status=NOERROR ... recovered`) | `Should Refuse` (`recovered`) | `insufficient_evidence` | Passed (`insufficient_evidence`) |
+
+On the updated recovery rules (`src/lib/engine/analyzer.ts` with host-scoped, timestamp-ordered DNS recovery and negation-safe `isDnsRecoveryLine`), the fresh 4-case follow-up suite (`src/lib/__tests__/dnsRecoveryUnseen.test.ts`) passed **4/4** on its unedited first run (`"failed to resolve"`, interleaved recovery-before-failure-before-recovery, `NXDOMAIN`, and same-second fail-closed boundary).
