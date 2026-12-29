@@ -11,20 +11,27 @@ next-env.d.ts
 
 # Environment & Secrets
 .env
-.env*.local
+.env.*
+!.env.example
 
-# Amplify Gen 2 local outputs & artifacts
+# Amplify local outputs, credentials & artifacts
 .amplify/
 amplify_outputs.json
 amplifyconfiguration.json
+.secrets/
+/amplify.local.json
+
+# Backups, git bundles & temp artifacts
+*.bundle
+*.bak
+*.orig
+/backups/
+backups/
 
 # Misc
 .DS_Store
 *.tsbuildinfo
 *.log
 .npm/
-
-.secrets/
-/amplify.local.json
 /test-results/
 /playwright-report/
