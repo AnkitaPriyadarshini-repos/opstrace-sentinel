@@ -52,7 +52,7 @@ BEGIN
     RETURN QUERY SELECT
       FALSE,
       0,
-      (pg_catalog.floor(pg_catalog.extract(epoch FROM (v_now + v_window)) * 1000))::BIGINT,
+      (pg_catalog.floor(pg_catalog.date_part('epoch', v_now + v_window) * 1000))::BIGINT,
       GREATEST(1, pg_catalog.ceil(GREATEST(p_window_ms, 1000)::DOUBLE PRECISION / 1000.0)::INTEGER);
     RETURN;
   END IF;
@@ -89,7 +89,7 @@ BEGIN
   v_remaining := GREATEST(0, p_max_requests - v_count);
   v_retry_sec := GREATEST(
     1,
-    pg_catalog.ceil(pg_catalog.extract(epoch FROM (v_reset_at - v_now)))::INTEGER
+    pg_catalog.ceil(pg_catalog.date_part('epoch', v_reset_at - v_now))::INTEGER
   );
 
   -- Bounded expiry garbage collection on new windows so expired buckets never grow unbounded
@@ -106,7 +106,7 @@ BEGIN
   RETURN QUERY SELECT
     v_allowed,
     v_remaining,
-    (pg_catalog.floor(pg_catalog.extract(epoch FROM v_reset_at) * 1000))::BIGINT,
+    (pg_catalog.floor(pg_catalog.date_part('epoch', v_reset_at) * 1000))::BIGINT,
     v_retry_sec;
 END;
 $$;
