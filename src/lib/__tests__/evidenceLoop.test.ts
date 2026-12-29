@@ -179,4 +179,88 @@ describe('Refuse -> Collect Read-Only -> Paste Output -> Re-Check Evidence Loop'
       expect(mutatingRx.test(item.command)).toBe(false);
     }
   });
+
+  it('5a. CoreDNS timeouts from an unrelated service do NOT upgrade auth-timeout-ambiguous', async () => {
+    const scenario = DEMO_SCENARIOS['auth-timeout-ambiguous'];
+    const unrelatedDnsDoc = {
+      id: 'doc_followup_unrelated_dns',
+      title: 'Unrelated Service DNS Log',
+      fileName: 'followup-evidence-unrelated-dns.log',
+      fileType: 'log' as const,
+      category: 'log' as const,
+      content: [
+        '2026-12-18T06:12:26Z ERROR coredns plugin/forward: i/o timeout connecting to upstream DNS 10.0.0.2:53 for metrics-collector.monitoring.svc.cluster.local (udp/53)',
+        '2026-12-18T06:12:27Z ERROR telemetry-agent lookup metrics-collector.monitoring.svc.cluster.local failed: SERVFAIL',
+      ].join('\n'),
+    };
+
+    const docs = [unrelatedDnsDoc, ...scenario.documents];
+    const raw = await analyzeIncident({
+      workspaceId: scenario.workspace.id,
+      workspaceName: scenario.workspace.name,
+      query: 'Re-evaluate root cause with CoreDNS output.',
+      documents: docs,
+      history: [],
+      preferLocalEngine: true,
+    });
+    const gated = enforceGroundedOutput(raw, docs);
+    expect(gated.safeResponse.verdict).toBe('insufficient_evidence');
+  });
+
+  it('5b. DNS errors from hours before the 06:12Z incident do NOT upgrade auth-timeout-ambiguous', async () => {
+    const scenario = DEMO_SCENARIOS['auth-timeout-ambiguous'];
+    const staleDnsDoc = {
+      id: 'doc_followup_stale_dns',
+      title: 'Stale DNS Log (4.5h earlier)',
+      fileName: 'followup-evidence-stale-dns.log',
+      fileType: 'log' as const,
+      category: 'log' as const,
+      content: [
+        '2026-12-18T01:40:11Z ERROR coredns plugin/forward: i/o timeout resolving idp-jwks.internal (udp/53)',
+        '2026-12-18T01:40:12Z ERROR token-service lookup idp-jwks.internal returned SERVFAIL during nightly rotation',
+      ].join('\n'),
+    };
+
+    const docs = [staleDnsDoc, ...scenario.documents];
+    const raw = await analyzeIncident({
+      workspaceId: scenario.workspace.id,
+      workspaceName: scenario.workspace.name,
+      query: 'Re-evaluate root cause with historical CoreDNS logs.',
+      documents: docs,
+      history: [],
+      preferLocalEngine: true,
+    });
+    const gated = enforceGroundedOutput(raw, docs);
+    expect(gated.safeResponse.verdict).toBe('insufficient_evidence');
+  });
+
+  it('5c. real DNS timeout at incident time worded differently SHOULD upgrade auth-timeout-ambiguous', async () => {
+    const scenario = DEMO_SCENARIOS['auth-timeout-ambiguous'];
+    const rewordedDnsDoc = {
+      id: 'doc_followup_reworded_dns',
+      title: 'Resolver Timeout During Incident Window',
+      fileName: 'followup-evidence-reworded-dns.log',
+      fileType: 'log' as const,
+      category: 'log' as const,
+      content: [
+        '2026-12-18T06:12:25Z WARN kube-dns nameserver 10.96.0.10:53 did not respond in time while resolving idp-jwks.internal (nameserver unreachable)',
+        '2026-12-18T06:12:27Z ERROR token-service resolver socket timed out querying idp-jwks.internal: UDP lookup exceeded 2000ms deadline',
+      ].join('\n'),
+    };
+
+    const docs = [rewordedDnsDoc, ...scenario.documents];
+    const raw = await analyzeIncident({
+      workspaceId: scenario.workspace.id,
+      workspaceName: scenario.workspace.name,
+      query: 'Re-evaluate root cause with resolver logs.',
+      documents: docs,
+      history: [],
+      preferLocalEngine: true,
+    });
+    const gated = enforceGroundedOutput(raw, docs);
+    expect(gated.safeResponse.verdict).toBe('grounded');
+    expect(gated.safeResponse.citations.some((c) => c.fileName === 'followup-evidence-reworded-dns.log')).toBe(
+      true
+    );
+  });
 });

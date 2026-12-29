@@ -257,12 +257,21 @@ interface TelemetryEvaluation {
   redis: TelemetryObservation;
   jwksLines: Array<{ doc: SourceDoc; lineNum: number; text: string }>;
   distinguishingFindings: DistinguishingFinding[];
+  uncorrelatedDnsReasons: string[];
   declaredMissingTelemetry: string[];
   causalPatterns: RegExp[];
 }
 
-const DNS_FAILURE_RX =
-  /\b(?:i\/o timeout|servfail|nxdomain)\b|;;\s*connection timed out|\bno servers could be reached\b|\bdns(?:_|\s+)(?:timeout|failure)\b/i;
+const INCIDENT_DNS_WINDOW_MS = 15 * 60 * 1000;
+
+const DNS_CONTEXT_RX =
+  /\b(?:coredns|kube-dns|dns|nameserver|resolver|dig|nslookup|udp\/53|servfail|nxdomain)\b|:53\b/i;
+
+const DNS_FAILURE_SIGNAL_RX =
+  /\b(?:i\/o\s+timeout|servfail|nxdomain|timed\s+out|timeout|did\s+not\s+respond|no\s+servers\s+could\s+be\s+reached|unreachable|refused|lookup\s+failed|failed)\b/i;
+
+const DNS_RECOVERY_RX =
+  /\b(?:noerror|recovered|resolved|lookup\s+succeeded|dns\s+restored|reachable\s+again|status\s*[=:]\s*noerror)\b/i;
 
 const VPC_DROP_FAILURE_RX =
   /\bREJECT\b|\bpacket\s+drop(?:ped|s)?\b|\bport_allocation_error\b/i;
@@ -270,10 +279,45 @@ const VPC_DROP_FAILURE_RX =
 const IDP_FAILURE_RX =
   /\b(?:certificate\s+(?:expired|verify\s+failed)|x509:|idp-jwks-server[^,;\r\n]*(?:502|503|504|saturated|exhausted)|\.well-known\/jwks\.json[^,;\r\n]*(?:timeout|502|503|504|reset|code=(?:000|5\d\d)))\b/i;
 
+function parseExplicitTimestampMs(line: string): number | null {
+  const match =
+    /\b(\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2}))\b/i.exec(
+      line
+    );
+  if (!match) return null;
+  const iso = match[1].replace(' ', 'T');
+  const parsed = Date.parse(iso);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function extractHostTokens(text: string): string[] {
+  const matches = text.match(/\b([a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)+)\b/gi) ?? [];
+  const hosts: string[] = [];
+  for (const raw of matches) {
+    const token = raw.toLowerCase().replace(/\.$/, '');
+    if (/^\d+(?:\.\d+)+$/.test(token)) continue;
+    if (/^v\d+(?:\.\d+)+$/.test(token)) continue;
+    if (/\.(?:log|json|md|txt)$/i.test(token)) continue;
+    if (!hosts.includes(token)) hosts.push(token);
+  }
+  return hosts;
+}
+
+function hostsMatch(candidateHost: string, affectedHosts: string[]): boolean {
+  const cand = candidateHost.toLowerCase();
+  return affectedHosts.some(
+    (target) => cand === target || cand.endsWith(`.${target}`) || target.endsWith(`.${cand}`)
+  );
+}
+
 function evaluateTelemetryHypotheses(docs: SourceDoc[]): TelemetryEvaluation {
   const jwksLines: TelemetryEvaluation['jwksLines'] = [];
   const declaredMissingSet = new Set<string>();
   const distinguishingFindings: DistinguishingFinding[] = [];
+  const uncorrelatedDnsReasons: string[] = [];
+  const affectedHostSet = new Set<string>();
+  const affectedServiceSet = new Set<string>();
+  const incidentTimestampsMs: number[] = [];
 
   let dbCandidate: {
     priority: number;
@@ -305,6 +349,9 @@ function evaluateTelemetryHypotheses(docs: SourceDoc[]): TelemetryEvaluation {
             }
           }
         }
+        if (typeof parsed.service === 'string' && parsed.service.trim()) {
+          affectedServiceSet.add(parsed.service.trim().toLowerCase());
+        }
       } catch {
         // Non-JSON or JSONL telemetry handled line by line below
       }
@@ -323,28 +370,23 @@ function evaluateTelemetryHypotheses(docs: SourceDoc[]): TelemetryEvaluation {
 
       if (hasPositiveFailureEvidence(line, /\bJWKSFetchTimeout\b|idp-jwks[^\s"']*:443/i)) {
         jwksLines.push({ doc, lineNum, text: line.trim() });
+        for (const host of extractHostTokens(line)) {
+          affectedHostSet.add(host);
+        }
+        const svcMatch = /\bservice=([a-z0-9_-]+)/i.exec(line);
+        if (svcMatch) affectedServiceSet.add(svcMatch[1].toLowerCase());
+        const tsMs = parseExplicitTimestampMs(line);
+        if (tsMs !== null) incidentTimestampsMs.push(tsMs);
+      } else if (
+        (doc.category === 'log' || doc.category === 'telemetry') &&
+        /\bstatus=504\b|\b504_rate\b/i.test(line)
+      ) {
+        const tsMs = parseExplicitTimestampMs(line);
+        if (tsMs !== null) incidentTimestampsMs.push(tsMs);
       }
 
-      // Inspect only log/telemetry artifacts (never runbooks) and skip missing_telemetry declarations / client symptom lines
       const isRuntimeLogOrTelemetry = doc.category === 'log' || doc.category === 'telemetry';
       if (isRuntimeLogOrTelemetry && !/missing_telemetry/i.test(line)) {
-        if (
-          hasPositiveFailureEvidence(line, DNS_FAILURE_RX) &&
-          !distinguishingFindings.some((f) => f.kind === 'dns' && f.citation.documentId === doc.id && f.citation.startLine === lineNum)
-        ) {
-          distinguishingFindings.push({
-            kind: 'dns',
-            label: 'CoreDNS / DNS lookup timeout',
-            citation: buildExactLineCitation(
-              doc,
-              lineNum,
-              lineNum,
-              'Verified DNS / CoreDNS failure line from uploaded diagnostic output',
-              0.96
-            ),
-          });
-        }
-
         if (
           /\b(?:vpc[-_\s]?flow|eni-|srcaddr|dstaddr|nat|nacl|conntrack)\b/i.test(line) &&
           hasPositiveFailureEvidence(line, VPC_DROP_FAILURE_RX) &&
@@ -475,6 +517,105 @@ function evaluateTelemetryHypotheses(docs: SourceDoc[]): TelemetryEvaluation {
     }
   }
 
+  const affectedHosts = Array.from(affectedHostSet);
+  const affectedServices = Array.from(affectedServiceSet);
+  const incidentMinMs = incidentTimestampsMs.length > 0 ? Math.min(...incidentTimestampsMs) : null;
+  const incidentMaxMs = incidentTimestampsMs.length > 0 ? Math.max(...incidentTimestampsMs) : null;
+
+  for (const doc of docs) {
+    if (doc.category !== 'log' && doc.category !== 'telemetry') continue;
+    const lines = doc.content.split(/\r?\n/);
+
+    const docShowsDnsRecovery = lines.some((l) => {
+      if (!DNS_CONTEXT_RX.test(l) || !DNS_RECOVERY_RX.test(l)) return false;
+      const lineHosts = extractHostTokens(l);
+      return affectedHosts.length === 0 || lineHosts.length === 0 || lineHosts.some((h) => hostsMatch(h, affectedHosts));
+    });
+
+    for (let idx = 0; idx < lines.length; idx++) {
+      const line = lines[idx];
+      const lineNum = idx + 1;
+      if (/missing_telemetry/i.test(line)) continue;
+      if (!DNS_CONTEXT_RX.test(line)) continue;
+      if (!hasPositiveFailureEvidence(line, DNS_FAILURE_SIGNAL_RX)) continue;
+      if (DNS_RECOVERY_RX.test(line)) continue;
+
+      if (docShowsDnsRecovery) {
+        uncorrelatedDnsReasons.push(
+          `DNS logs in ${doc.fileName} show recovery/NOERROR resolution rather than an ongoing failure.`
+        );
+        continue;
+      }
+
+      const lineHosts = extractHostTokens(line);
+      const matchesHost = lineHosts.some((h) => hostsMatch(h, affectedHosts));
+      const matchesService = affectedServices.some((svc) => line.toLowerCase().includes(svc));
+
+      if (affectedHosts.length === 0 && affectedServices.length === 0) {
+        uncorrelatedDnsReasons.push(
+          `DNS failure at ${doc.fileName}:L${lineNum} cannot be correlated because the affected upstream host/service is missing from incident logs.`
+        );
+        continue;
+      }
+
+      if (!matchesHost && !matchesService) {
+        if (lineHosts.length > 0) {
+          uncorrelatedDnsReasons.push(
+            `DNS failure at ${doc.fileName}:L${lineNum} references unrelated host(s) (${lineHosts.join(', ')}) rather than affected host (${affectedHosts.join(', ') || 'unknown'}).`
+          );
+        } else {
+          uncorrelatedDnsReasons.push(
+            `DNS failure at ${doc.fileName}:L${lineNum} does not name the affected host (${affectedHosts.join(', ') || affectedServices.join(', ')}).`
+          );
+        }
+        continue;
+      }
+
+      const dnsTsMs = parseExplicitTimestampMs(line);
+      if (dnsTsMs === null) {
+        uncorrelatedDnsReasons.push(
+          `DNS failure at ${doc.fileName}:L${lineNum} is missing a clear timestamp with timezone (UTC Z or ±HH:MM) to verify overlap with the incident window.`
+        );
+        continue;
+      }
+
+      if (incidentMinMs === null || incidentMaxMs === null) {
+        uncorrelatedDnsReasons.push(
+          `DNS failure at ${doc.fileName}:L${lineNum} cannot be time-correlated because incident logs lack an explicit timestamp.`
+        );
+        continue;
+      }
+
+      if (
+        dnsTsMs < incidentMinMs - INCIDENT_DNS_WINDOW_MS ||
+        dnsTsMs > incidentMaxMs + INCIDENT_DNS_WINDOW_MS
+      ) {
+        uncorrelatedDnsReasons.push(
+          `DNS failure at ${doc.fileName}:L${lineNum} occurred at ${new Date(dnsTsMs).toISOString()}, outside the ±15m window around ${new Date(incidentMinMs).toISOString()}.`
+        );
+        continue;
+      }
+
+      if (
+        !distinguishingFindings.some(
+          (f) => f.kind === 'dns' && f.citation.documentId === doc.id && f.citation.startLine === lineNum
+        )
+      ) {
+        distinguishingFindings.push({
+          kind: 'dns',
+          label: 'Correlated DNS / nameserver timeout',
+          citation: buildExactLineCitation(
+            doc,
+            lineNum,
+            lineNum,
+            'Verified host- and time-correlated DNS/nameserver failure line',
+            0.96
+          ),
+        });
+      }
+    }
+  }
+
   let dbPool: TelemetryObservation = {
     status: 'untested',
     detail: 'Untested: no DB pool utilization metrics found in uploaded artifacts.',
@@ -554,7 +695,7 @@ function evaluateTelemetryHypotheses(docs: SourceDoc[]): TelemetryEvaluation {
     causalPatterns.push(/\bredis\b.*\bp99_latency_ms|\bredis_p99_ms\b/i);
   }
   if (distinguishingFindings.some((f) => f.kind === 'dns')) {
-    causalPatterns.push(DNS_FAILURE_RX);
+    causalPatterns.push(DNS_FAILURE_SIGNAL_RX);
   }
   if (distinguishingFindings.some((f) => f.kind === 'vpc')) {
     causalPatterns.push(VPC_DROP_FAILURE_RX);
@@ -568,6 +709,7 @@ function evaluateTelemetryHypotheses(docs: SourceDoc[]): TelemetryEvaluation {
     redis,
     jwksLines,
     distinguishingFindings,
+    uncorrelatedDnsReasons,
     declaredMissingTelemetry: Array.from(declaredMissingSet),
     causalPatterns,
   };
@@ -1107,6 +1249,13 @@ function buildTelemetryHypothesisAnalysis(
           ? [
               '**Untested Hypotheses (Metrics Not Present in Uploaded Logs)**:',
               ...untestedList.map((u) => `- ${u}`),
+              '',
+            ]
+          : []),
+        ...(telemetry.uncorrelatedDnsReasons.length > 0
+          ? [
+              '**Why Follow-Up DNS Evidence Did Not Confirm Root Cause**:',
+              ...Array.from(new Set(telemetry.uncorrelatedDnsReasons)).map((reason) => `- ${reason}`),
               '',
             ]
           : []),

@@ -11,13 +11,13 @@ export interface DiagnosticCommandSuggestion {
 export const SAMPLE_EVIDENCE_FOLLOWUPS = {
   dnsTimeoutOutput: [
     '; <<>> DiG 9.18.24 <<>> +time=2 idp-jwks.internal',
-    '2026-12-25T12:04:11Z ERROR coredns plugin/forward: i/o timeout connecting to upstream DNS 10.0.0.2:53 for idp-jwks.internal (udp/53)',
+    '2026-12-18T06:12:29Z ERROR coredns plugin/forward: i/o timeout connecting to upstream DNS 10.0.0.2:53 for idp-jwks.internal (udp/53)',
     ';; connection timed out; no servers could be reached (SERVFAIL)',
   ].join('\n'),
   noisyUnrelatedOutput: [
-    '2026-12-25T12:04:05Z INFO node-metrics uptime=184210s load_avg=0.42',
-    '2026-12-25T12:04:08Z INFO kube-dns healthcheck status=ok SERVFAIL count=0',
-    '2026-12-25T12:04:10Z DEBUG background-cron synced 12 cache entries in 9ms',
+    '2026-12-18T06:12:25Z INFO node-metrics uptime=184210s load_avg=0.42',
+    '2026-12-18T06:12:28Z INFO kube-dns healthcheck status=ok SERVFAIL count=0',
+    '2026-12-18T06:12:30Z DEBUG background-cron synced 12 cache entries in 9ms',
   ].join('\n'),
 } as const;
 

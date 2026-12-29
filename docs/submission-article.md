@@ -72,7 +72,7 @@ Across the companion **15-case local regression set** (`scripts/benchmark-15.ts`
 | --- | --- | --- |
 | **Hosting** | AWS Amplify Gen 3 (`ap-southeast-2`, Next.js 16 SSR) | **Free** (Amplify Gen 3 Basic tier is free) |
 | **Inference & Guardrails** | Deterministic local forensics, `hasPositiveFailureEvidence`, and fail-closed `validator.ts` (`SIMULATED` CloudWatch fallback) | **$0** in local mode (**Amazon Bedrock usage is billed separately** when enabled) |
-| **Auth, Data & Storage** | Browser `LocalMockBackendAdapter` (`NEXT_PUBLIC_ALLOW_DEMO_MODE=true`); AWS Amplify Gen 3 managed PostgreSQL RLS + Better Auth + PostgREST schema (`amplify-gen3/schema.sql`, `gen3Adapter.ts`) | **Free** on Amplify Gen 3 Basic tier |
+| **Auth, Data & Storage** | Browser `LocalMockBackendAdapter` live today (`NEXT_PUBLIC_ALLOW_DEMO_MODE=true`, `/api/health` reports `gen3Configured: false`, `backendProvider: "local"`); Amplify Gen 3 PostgreSQL RLS + Better Auth + PostgREST schema (`amplify-gen3/schema.sql`, `gen3Adapter.ts`) ready to provision | **Free** on Amplify Gen 3 Basic tier |
 
 When **Amazon Bedrock** is enabled behind `enforceGroundedOutput`, requests are rate-limited per IP/session, token-capped, and secret-redacted so costs stay bounded, while Amazon Bedrock token usage is billed separately to the AWS account. Every LLM draft remains gated by the same fail-closed citation validator and `"verify manually"` causality warning.
 
