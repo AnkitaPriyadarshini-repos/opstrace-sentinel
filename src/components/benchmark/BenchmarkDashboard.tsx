@@ -350,18 +350,18 @@ export function BenchmarkDashboard() {
         <section className="rounded-2xl border border-white/[0.08] bg-[#111113] p-4 sm:p-6 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="font-sans text-sm font-semibold text-white">
-              2. Held-Out v2 (Placeholder / Stub — Author Cases Pending)
+              2. Held-Out v2
             </h2>
             <span className="rounded-full border border-white/[0.12] bg-black px-2.5 py-0.5 font-mono text-[10.5px] font-medium text-[#d4d4d8]">
-              {HELD_OUT_V2_CASES.length} cases committed
+              {HELD_OUT_V2_CASES.length === 0
+                ? 'Pending'
+                : `${HELD_OUT_V2_CASES.length} cases committed`}
             </span>
           </div>
           <p className="font-sans text-xs leading-relaxed text-[#a1a1aa]">
-            <code className="font-mono text-[#e4e4e7]">src/data/heldOutV2.ts</code> is intentionally
-            an empty stub formatted per{' '}
-            <code className="font-mono text-[#e4e4e7]">docs/heldout-v2-template.md</code> until the
-            project author commits independent, uninspected public incident captures. No generalization
-            metrics are claimed from this slot yet.
+            {HELD_OUT_V2_CASES.length === 0
+              ? 'Pending — independent user-authored labels will be committed before the single frozen run.'
+              : `${HELD_OUT_V2_CASES.length} independent user-authored cases loaded for the single frozen run.`}
           </p>
         </section>
 

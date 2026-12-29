@@ -168,6 +168,10 @@ export default function AboutPage() {
               CLI-created build/execution role (`PowerUserAccess`) would be scoped down to least
               privilege via `aws amplifygen3 env edit --role-arn`.
             </li>
+            <li>
+              <strong className="text-white">Security header roadmap:</strong> Nonce-based CSP is a
+              planned hardening step.
+            </li>
           </ul>
         </section>
       </main>
