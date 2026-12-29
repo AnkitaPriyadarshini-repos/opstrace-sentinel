@@ -165,12 +165,13 @@ The live demo at **[https://opstrace-sentinel.amplify.app](https://opstrace-sent
 
 | Capability | Public Local / Hosted Demo (`NEXT_PUBLIC_ALLOW_DEMO_MODE=true`) | Wired AWS Amplify Gen 3 Mode (`NEXT_PUBLIC_BACKEND_PROVIDER=amplify-gen3`) |
 | --- | --- | --- |
-| **Log Ingestion & Synthesis** | **Real** deterministic parser, `hasPositiveFailureEvidence` negation filter, `SIMULATED` CloudWatch adapter, and K8s/Lambda/Envoy forensics | **LIVE** CloudWatch `FilterLogEvents` (SigV4) when `CLOUDWATCH_LOG_GROUP` is set; optional **Amazon Bedrock** (`amazon.nova-micro-v1:0`, kill switch `OPSTRACE_ENABLE_BEDROCK=true`, default OFF) with secret/email/IP redaction, `5/hr` IP · `20/day` user · `200/day` global caps, and guest sample-only allowlist |
+| **Log Ingestion & Synthesis** | **Real** deterministic parser, `hasPositiveFailureEvidence` negation filter, `SIMULATED` CloudWatch adapter, and K8s/Lambda/Envoy forensics | **LIVE** CloudWatch `FilterLogEvents` (SigV4) when `CLOUDWATCH_LOG_GROUP` is set; **Amazon Bedrock** (`amazon.nova-micro-v1:0`) is **implemented behind a kill switch (`OPSTRACE_ENABLE_BEDROCK=true`), OFF in production, and not benchmarked** until account authorization is cleared (secret/email/IP redaction, `5/hr` IP · `20/day` user · `200/day` global fail-closed caps, guest sample-only allowlist) |
 | **Citation Gate & Confidence** | **Real** fail-closed validation (`documentId`, 1-based line range, `line_id`, `snippetHash`) & mathematical confidence scoring | Strict `{verdict, causes, commands}` JSON contract: per-claim `line_id` + `snippetHash` validation, read-only command allowlist (blocks mutating verbs), prompt-injection hardening, and `0`-claim fail-closed refusal |
 | **Auth, Database & Storage** | **Simulated** via `LocalMockBackendAdapter` (`localStorage` + zero login for judges) | **Real** via **AWS Amplify Gen 3** (Better Auth + managed PostgreSQL RLS + PostgREST Data API); `/api/dispatch` enforces auth |
 | **COE Export & Webhook** | **Real** Markdown COE preview/export + SSRF-guarded HTTPS webhook dispatch | Enforces valid user session before dispatching external webhooks |
 
 - **Setup & Feedback Kits:** See [`docs/amplify-gen3-setup.md`](docs/amplify-gen3-setup.md) for Gen 3 PostgreSQL + `/api/health` verification, and [`docs/feedback-template.md`](docs/feedback-template.md) for the external SRE review kit.
+- **IAM & Alarm Status (Production Hardening Note):** The CLI-provisioned `AmplifyGen3Execution` role uses `PowerUserAccess` by default and would be scoped down to least privilege (`aws amplifygen3 env edit --role-arn ...`) for strict production hardening. The CloudWatch Bedrock invocation alarm ([`infra/bedrock-invocation-alarm.json`](infra/bedrock-invocation-alarm.json)) currently exists **only as a JSON template** and is **not deployed in AWS**.
 
 ---
 

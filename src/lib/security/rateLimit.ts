@@ -42,6 +42,7 @@ interface CounterWindow {
 }
 
 const MAX_STORE_ENTRIES = 5000;
+const SHARED_RPC_TIMEOUT_MS = 1500;
 const publicApiStore = new Map<string, CounterWindow>();
 const bedrockIpStore = new Map<string, CounterWindow>();
 const bedrockUserStore = new Map<string, CounterWindow>();
@@ -58,6 +59,23 @@ export type Gen3AuthRateAction = 'signUp' | 'resendVerification' | 'signIn';
 
 export function setSharedRateLimitExecutor(executor: SharedRateLimitExecutor | null): void {
   sharedExecutorOverride = executor;
+}
+
+function withTimeout<T>(promise: PromiseLike<T>, timeoutMs: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return new Promise<T>((resolve, reject) => {
+    timer = setTimeout(() => reject(new Error(`${label} timed out after ${timeoutMs}ms`)), timeoutMs);
+    Promise.resolve(promise).then(
+      (val) => {
+        if (timer) clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        if (timer) clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
 }
 
 function getSharedBackendUrl(): string | null {
@@ -108,7 +126,11 @@ async function tryConsumeSharedBucket(
   config: RateLimitBucketConfig
 ): Promise<SharedBucketConsumeResult | null> {
   if (sharedExecutorOverride) {
-    return sharedExecutorOverride(namespacedKey, config.windowMs, config.maxRequests);
+    return withTimeout(
+      sharedExecutorOverride(namespacedKey, config.windowMs, config.maxRequests),
+      SHARED_RPC_TIMEOUT_MS,
+      'Shared rate-limit executor'
+    );
   }
 
   const backendUrl = getSharedBackendUrl();
@@ -117,11 +139,15 @@ async function tryConsumeSharedBucket(
   }
 
   const client = getSharedAdminClient(backendUrl);
-  const { data, error } = await client.rpc('consume_rate_limit', {
-    p_bucket_key: namespacedKey,
-    p_window_ms: config.windowMs,
-    p_max_requests: config.maxRequests,
-  });
+  const { data, error } = await withTimeout(
+    client.rpc('consume_rate_limit', {
+      p_bucket_key: namespacedKey,
+      p_window_ms: config.windowMs,
+      p_max_requests: config.maxRequests,
+    }),
+    SHARED_RPC_TIMEOUT_MS,
+    'Shared PostgreSQL rate-limit RPC'
+  );
 
   if (error || !data) {
     throw new Error(error?.message || 'Shared PostgreSQL rate-limit RPC failed.');

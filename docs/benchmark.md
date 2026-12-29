@@ -2,7 +2,7 @@
 
 Live interactive view: [`https://opstrace-sentinel.amplify.app/benchmark`](https://opstrace-sentinel.amplify.app/benchmark)
 
-> **Scope Disclaimer:** Both sets evaluate the **deterministic local engine path** (`preferLocalEngine: true`). **Live AWS model path is not benchmarked by this suite.**
+> **Scope Disclaimer:** Both sets evaluate the **deterministic local engine path** (`preferLocalEngine: true`). **Amazon Bedrock (`amazon.nova-micro-v1:0`) is implemented behind a kill switch (`OPSTRACE_ENABLE_BEDROCK=true`), OFF in production, and not benchmarked** (the Bedrock CloudWatch alarm exists only as a JSON template in `infra/bedrock-invocation-alarm.json`, not deployed in AWS).
 
 ---
 

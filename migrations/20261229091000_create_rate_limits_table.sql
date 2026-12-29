@@ -92,6 +92,17 @@ BEGIN
     pg_catalog.ceil(pg_catalog.extract(epoch FROM (v_reset_at - v_now)))::INTEGER
   );
 
+  -- Bounded expiry garbage collection on new windows so expired buckets never grow unbounded
+  IF v_count = 1 THEN
+    DELETE FROM public.rate_limit_counters
+    WHERE bucket_key IN (
+      SELECT stale.bucket_key
+      FROM public.rate_limit_counters stale
+      WHERE stale.reset_at <= (v_now - INTERVAL '1 hour')
+      LIMIT 50
+    );
+  END IF;
+
   RETURN QUERY SELECT
     v_allowed,
     v_remaining,

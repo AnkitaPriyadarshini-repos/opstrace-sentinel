@@ -13,6 +13,7 @@ import { MAX_PASTED_LOG_BYTES, MAX_UPLOADED_DOC_BYTES } from '@/lib/security/lim
 import {
   checkBedrockQuotaAsync,
   checkGen3AuthRateLimitAsync,
+  checkPublicAnalyzeRateLimitAsync,
   getRateLimitBackendMode,
   resetRateLimitStores,
   setSharedRateLimitExecutor,
@@ -393,6 +394,23 @@ describe('Per-User Quotas, Max Log Size & Gen 3 Auth Rate Limits', () => {
       expect(failedClosed.scope).toBe('global');
     }
 
+    // Shared DB failure must FAIL OPEN to in-memory limiter for public /api/analyze so guest mode never breaks
+    const guestFailOpen1 = await checkPublicAnalyzeRateLimitAsync(
+      { ipKey: 'ip:198.51.100.88', sessionKey: null },
+      { windowMs: 60_000, maxRequests: 2 }
+    );
+    const guestFailOpen2 = await checkPublicAnalyzeRateLimitAsync(
+      { ipKey: 'ip:198.51.100.88', sessionKey: null },
+      { windowMs: 60_000, maxRequests: 2 }
+    );
+    const guestFailOpen3BlockedByMemory = await checkPublicAnalyzeRateLimitAsync(
+      { ipKey: 'ip:198.51.100.88', sessionKey: null },
+      { windowMs: 60_000, maxRequests: 2 }
+    );
+    expect(guestFailOpen1.allowed).toBe(true);
+    expect(guestFailOpen2.allowed).toBe(true);
+    expect(guestFailOpen3BlockedByMemory.allowed).toBe(false);
+
     const sql = fs.readFileSync(
       path.join(process.cwd(), 'migrations/20261229091000_create_rate_limits_table.sql'),
       'utf8'
@@ -401,6 +419,7 @@ describe('Per-User Quotas, Max Log Size & Gen 3 Auth Rate Limits', () => {
     expect(sql).toContain('ENABLE ROW LEVEL SECURITY');
     expect(sql).toContain('REVOKE ALL ON TABLE public.rate_limit_counters FROM PUBLIC, anon, authenticated');
     expect(sql).toContain('CREATE OR REPLACE FUNCTION public.consume_rate_limit');
+    expect(sql).toContain('DELETE FROM public.rate_limit_counters');
     expect(sql).toContain('REVOKE ALL ON FUNCTION public.consume_rate_limit(TEXT, BIGINT, INTEGER) FROM PUBLIC, anon, authenticated');
   });
 });

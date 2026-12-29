@@ -1,6 +1,11 @@
 import { AnalysisVerdict, AnalyzeIncidentRequest } from '@/types/opstrace';
 
-export type UnseenCaseCategory = 'single_cause' | 'multi_hop' | 'ambiguous';
+export type UnseenCaseCategory = 'single_cause' | 'multi_hop' | 'ambiguous' | 'format_variant';
+
+export type ThreeWayExpectedVerdict =
+  | 'grounded'
+  | 'no_failure_signature_found'
+  | 'insufficient_evidence';
 
 export interface PreRegisteredRequiredLine {
   documentId: string;
@@ -13,6 +18,9 @@ export interface PreRegisteredBenchmarkCase {
   category: UnseenCaseCategory;
   description: string;
   expectedVerdict: AnalysisVerdict;
+  threeWayVerdict?: ThreeWayExpectedVerdict;
+  rationale?: string;
+  note?: string;
   expectedRootCause: string;
   expectedCauseKeywords: string[];
   requiredEvidence: PreRegisteredRequiredLine[];
