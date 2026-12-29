@@ -101,6 +101,7 @@ OpsTrace Sentinel deploys on **AWS Amplify Gen 3** using [`amplify.jsonc`](ampli
 ### Skill Evidence & Run Cost
 
 - **Skill CLI Execution Log:** [`docs/amplify-gen3-provisioning-log.md`](docs/amplify-gen3-provisioning-log.md) documents `aws amplifygen3 local init`, `local migration create`, `env edit`, `deploy`, `app get`, `migration list`, `backend info`, and RLS/auth checks.
+- **Live Console Proof (Redacted):** ![AWS Amplify Gen 3 Console showing opstrace-sentinel live](docs/assets/amplify-gen3-console-redacted.png)
 - **Run Cost:** **AWS Amplify Gen 3 Basic tier is free** (`100` BCU-hours/backend and `1 GB` PostgreSQL storage/backend monthly allowances; measured MTD Cost Explorer spend `2026-12-01`..`2026-12-30` was `$0.00 USD`, production storage `9,651,443` bytes / ~`9.20 MiB`, production BCU-hours `0.48485`). Optional **Amazon Bedrock** tokens are billed separately when enabled.
 
 ---
@@ -111,8 +112,13 @@ Detailed tables and statistical caveats live in [`docs/benchmark.md`](docs/bench
 
 1. **Untuned Baseline — Pre-Registered 15-Case Local Set (`src/data/preRegisteredBenchmark12.ts`, commit `2cc05f3`, AI-drafted; author review pending):**
    - `2/10` overall diagnosis recall (`0/7` unseen classes, `2/3` known-class format variants), `8` false refusals, `5/5` non-failure safety (`0` wrong confident answers), and `44/44` verified citations (`0` stripped). **Rules were not tuned against these results.**
-2. **Held-Out v2 (Placeholder / Stub):**
-   - [`src/data/heldOutV2.ts`](src/data/heldOutV2.ts) contains `0` cases alongside [`docs/heldout-v2-template.md`](docs/heldout-v2-template.md) and awaits author-written captures before any future generalization measurement.
+2. **Held-Out Benchmark v2 (`src/data/heldOutV2.ts`, frozen commit `df90898`):**
+   - **Exact 3-way verdict match:** `2 / 8` (`25%`) — `hv2-03` (`no_failure_signature_found`), `hv2-04` (`insufficient_evidence`)
+   - **Diagnosis recall (`grounded` expected):** `0 / 4` (`4` conservative false refusals: `hv2-01`, `hv2-06`, `hv2-07`, `hv2-08`)
+   - **Non-grounded boundary misses:** `2` (`hv2-02` -> `no_failure_signature_found`, `hv2-05` -> `insufficient_evidence`)
+   - **Wrong confident answers:** `0 / 4` (`0`)
+   - **Verified citations:** `42 / 42` (`0` stripped)
+   - **Methodology disclosure:** All 8 `hv2` cases were AI-drafted (`hv2-01`, `hv2-02` reconstructed from public postmortems; `hv2-03` illustrative/synthetic; `hv2-04`–`hv2-08` synthetic), frozen at `df90898` before running, and evaluated one-shot against unmodified engine code (`8704d0e` / `d1aa876`).
 3. **Dev Set v3 (`44786b6`) & Dev Set v3.1 (Negation Fix — Rules Frozen Post-Commit):**
    - **Rules written with knowledge of these cases; measures coverage, not generalization.** Published strictly alongside the `2/10` untuned baseline, never replacing it:
    - **Dev Set v3 (`44786b6`):** `9/10` coverage (`6/7` unseen classes, `3/3` format variants), `5/5` non-grounded safety (`0` wrong confident answers); `pr12-03` (`nginx worker_connections`) missed safely because `negation.ts` treated `"not enough"` as negation.
