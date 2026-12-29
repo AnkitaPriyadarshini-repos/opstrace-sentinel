@@ -5,15 +5,19 @@ import {
   ingestIncidentLogs,
   validateRequestedCloudWatchLogGroup,
 } from '@/lib/ingestion/cloudwatch';
-import { verifyApiAccess } from '@/lib/security/authGuard';
+import { resolveVerifiedSessionUser, verifyApiAccess } from '@/lib/security/authGuard';
 import { checkPublicAnalyzeRateLimit, extractClientKeys } from '@/lib/security/rateLimit';
+import { isBundledSampleDocuments } from '@/lib/security/sampleAllowlist';
 import { readBoundedJsonBody, validateAnalyzePayload } from '@/lib/security/validation';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
   try {
-    const clientKeys = extractClientKeys(request);
+    const verifiedUser = await resolveVerifiedSessionUser(request);
+    const clientKeys = extractClientKeys(request, {
+      sessionSubject: verifiedUser.verified ? `user:${verifiedUser.userId}` : undefined,
+    });
     const rateLimit = checkPublicAnalyzeRateLimit(clientKeys);
     if (!rateLimit.allowed) {
       return NextResponse.json(
@@ -65,9 +69,15 @@ export async function POST(request: NextRequest) {
       logGroupOverride: logGroupCheck.logGroup,
     });
 
+    // Abuse & cost guardrail: unauthenticated guests may invoke Bedrock ONLY on bundled sample logs.
+    // Free-text pasted/uploaded logs from guests always run on the deterministic local engine.
+    const guestFreeTextForceLocal =
+      !verifiedUser.verified && !isBundledSampleDocuments(ingested.documents);
+
     const result = await analyzeIncident(
       {
         ...sanitizedRequest,
+        preferLocalEngine: sanitizedRequest.preferLocalEngine || guestFreeTextForceLocal,
         documents: ingested.documents,
       },
       { clientKeys }

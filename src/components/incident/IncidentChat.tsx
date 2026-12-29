@@ -1175,9 +1175,9 @@ export function IncidentChat({
 
               const dotColor = isInsufficient
                 ? 'bg-amber-400'
-                : engineUsed === 'local-engine' || isHoldSingleSource
-                  ? 'bg-sky-400'
-                  : 'bg-emerald-400';
+                : engineUsed === 'bedrock' || (engineUsed !== 'local-engine' && !isHoldSingleSource)
+                  ? 'bg-emerald-400'
+                  : 'bg-sky-400';
               const verdictPillLabel =
                 isLastAssistant && recheckOutcome === 'stayed_refused' && isInsufficient
                   ? 'Still Insufficient Evidence'
@@ -1185,14 +1185,16 @@ export function IncidentChat({
                     ? 'Grounded with New Evidence'
                     : isInsufficient
                       ? 'Refused — Missing Evidence'
-                      : engineUsed === 'local-engine' || isHoldSingleSource
-                        ? getVerdictDisplayLabel('grounded', 'local-engine')
-                        : getVerdictDisplayLabel('grounded', engineUsed);
+                      : engineUsed === 'bedrock'
+                        ? getVerdictDisplayLabel('grounded', 'bedrock')
+                        : engineUsed === 'local-engine' || isHoldSingleSource
+                          ? getVerdictDisplayLabel('grounded', 'local-engine')
+                          : getVerdictDisplayLabel('grounded', engineUsed);
               const verdictPillClasses = isInsufficient
                 ? 'border-amber-500/20 bg-amber-500/[0.08] text-amber-300'
-                : engineUsed === 'local-engine' || isHoldSingleSource
-                  ? 'border-sky-500/20 bg-sky-500/[0.08] text-sky-300'
-                  : 'border-emerald-500/20 bg-emerald-500/[0.08] text-emerald-300';
+                : engineUsed === 'bedrock' || (engineUsed !== 'local-engine' && !isHoldSingleSource)
+                  ? 'border-emerald-500/20 bg-emerald-500/[0.08] text-emerald-300'
+                  : 'border-sky-500/20 bg-sky-500/[0.08] text-sky-300';
 
               const takeawayHeadline = getTakeawayHeadline(session, msg.content);
               const missingBullets = (session?.missingEvidence ?? []).slice(0, 3);

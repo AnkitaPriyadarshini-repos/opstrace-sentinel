@@ -1,0 +1,29 @@
+{
+  "Description": "CloudWatch invocation alarms guarding the $5/month Bedrock budget cap (200 calls/day global daily ceiling + 50 calls/hour spike alert). Apply once Bedrock is authorized with your SNS AlarmActions ARN.",
+  "Alarms": [
+    {
+      "AlarmName": "opstrace-sentinel-bedrock-daily-invocations",
+      "AlarmDescription": "Triggers when Amazon Bedrock daily invocations approach or reach the 200 calls/day global cap.",
+      "Namespace": "AWS/Bedrock",
+      "MetricName": "Invocations",
+      "Statistic": "Sum",
+      "Period": 86400,
+      "EvaluationPeriods": 1,
+      "Threshold": 200,
+      "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+      "TreatMissingData": "notBreaching"
+    },
+    {
+      "AlarmName": "opstrace-sentinel-bedrock-hourly-spike",
+      "AlarmDescription": "Early warning for sustained hourly Bedrock spikes above 50 invocations/hour.",
+      "Namespace": "AWS/Bedrock",
+      "MetricName": "Invocations",
+      "Statistic": "Sum",
+      "Period": 3600,
+      "EvaluationPeriods": 1,
+      "Threshold": 50,
+      "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+      "TreatMissingData": "notBreaching"
+    }
+  ]
+}

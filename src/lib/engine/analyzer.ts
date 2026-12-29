@@ -13,6 +13,7 @@ import {
 } from '@/types/opstrace';
 import {
   BedrockAnalysisDraft,
+  filterReadOnlyCommands,
   invokeActiveLlm,
   resolveActiveLlmConfig,
 } from './bedrock';
@@ -1876,6 +1877,165 @@ function hasPositiveCitedFailure(citations: CitationExcerpt[]): boolean {
   );
 }
 
+function resolveStrictCausesAndCommands(
+  parsed: BedrockAnalysisDraft,
+  documents: SourceDoc[],
+  localBaseline: AnalyzeIncidentResponse
+): {
+  survivingClaims: Array<{ claim: string; citations: CitationExcerpt[] }>;
+  allValidCitations: CitationExcerpt[];
+  rejectedCitations: Array<{
+    id: string;
+    documentId: string;
+    fileName: string;
+    startLine: number;
+    endLine: number;
+    reason: string;
+  }>;
+  allowedCommands: string[];
+  rejectedCommands: string[];
+} {
+  const docMap = new Map(documents.map((d) => [d.id, d]));
+  const survivingClaims: Array<{ claim: string; citations: CitationExcerpt[] }> = [];
+  const allValidCitations: CitationExcerpt[] = [];
+  const rejectedCitations: Array<{
+    id: string;
+    documentId: string;
+    fileName: string;
+    startLine: number;
+    endLine: number;
+    reason: string;
+  }> = [];
+
+  for (const [claimIdx, cause] of (parsed.causes ?? []).entries()) {
+    const claimText = (cause.claim ?? '').trim();
+    const refs = Array.isArray(cause.citations) ? cause.citations : [];
+    const verifiedForClaim: CitationExcerpt[] = [];
+    let claimHasInvalidRef = !claimText || refs.length === 0;
+
+    for (const [refIdx, ref] of refs.entries()) {
+      const m = /^(.+):L(\d+)-L(\d+)$/.exec(String(ref.line_id ?? '').trim());
+      if (!m) {
+        claimHasInvalidRef = true;
+        rejectedCitations.push({
+          id: `rej_strict_${claimIdx}_${refIdx}`,
+          documentId: 'unknown',
+          fileName: 'unknown.log',
+          startLine: 0,
+          endLine: 0,
+          reason: `Malformed line_id "${String(ref.line_id ?? '')}".`,
+        });
+        continue;
+      }
+
+      const docId = m[1];
+      const startLine = Number(m[2]);
+      const endLine = Number(m[3]);
+      const doc = docMap.get(docId);
+      if (!doc) {
+        claimHasInvalidRef = true;
+        rejectedCitations.push({
+          id: `rej_strict_${claimIdx}_${refIdx}`,
+          documentId: docId,
+          fileName: 'unknown.log',
+          startLine,
+          endLine,
+          reason: `Unknown documentId "${docId}" in line_id "${ref.line_id}".`,
+        });
+        continue;
+      }
+
+      const lines = doc.content.split(/\r?\n/);
+      if (
+        !Number.isInteger(startLine) ||
+        !Number.isInteger(endLine) ||
+        startLine < 1 ||
+        startLine > endLine ||
+        endLine > lines.length
+      ) {
+        claimHasInvalidRef = true;
+        rejectedCitations.push({
+          id: `rej_strict_${claimIdx}_${refIdx}`,
+          documentId: doc.id,
+          fileName: doc.fileName,
+          startLine,
+          endLine,
+          reason: `Out-of-bounds line_id "${ref.line_id}" (${lines.length} total lines).`,
+        });
+        continue;
+      }
+
+      const actualSlice = normalizeSnippetText(lines.slice(startLine - 1, endLine).join('\n'));
+      const expectedHash = computeSnippetHash(actualSlice);
+      if (String(ref.snippetHash ?? '').trim() !== expectedHash) {
+        claimHasInvalidRef = true;
+        rejectedCitations.push({
+          id: `rej_strict_${claimIdx}_${refIdx}`,
+          documentId: doc.id,
+          fileName: doc.fileName,
+          startLine,
+          endLine,
+          reason: `snippetHash mismatch for ${ref.line_id} (expected ${expectedHash}).`,
+        });
+        continue;
+      }
+
+      verifiedForClaim.push({
+        id: `cit_llm_${doc.id}_L${startLine}_${endLine}_${claimIdx}_${refIdx}`,
+        line_id: computeLineId(doc.id, startLine, endLine),
+        snippetHash: expectedHash,
+        documentId: doc.id,
+        documentTitle: doc.title,
+        fileName: doc.fileName,
+        category: doc.category,
+        startLine,
+        endLine,
+        excerpt: actualSlice,
+        relevanceScore: 0.92,
+        reason: claimText,
+      });
+    }
+
+    // Enforce positive failure evidence for grounded claims & refuse if any citation in the claim failed
+    if (
+      !claimHasInvalidRef &&
+      verifiedForClaim.length === refs.length &&
+      (parsed.verdict !== 'grounded' || hasPositiveCitedFailure(verifiedForClaim))
+    ) {
+      survivingClaims.push({ claim: claimText, citations: verifiedForClaim });
+      allValidCitations.push(...verifiedForClaim);
+    } else if (!claimHasInvalidRef && verifiedForClaim.length > 0 && parsed.verdict === 'grounded') {
+      rejectedCitations.push({
+        id: `rej_strict_pos_${claimIdx}`,
+        documentId: verifiedForClaim[0].documentId,
+        fileName: verifiedForClaim[0].fileName,
+        startLine: verifiedForClaim[0].startLine,
+        endLine: verifiedForClaim[0].endLine,
+        reason: `Cited line(s) for claim "${claimText}" contained no positive failure evidence.`,
+      });
+    }
+  }
+
+  const isInsufficient =
+    parsed.verdict === 'insufficient_evidence' ||
+    survivingClaims.length === 0 ||
+    (localBaseline.verdict === 'insufficient_evidence' &&
+      localBaseline.refutedHypotheses.length > 0 &&
+      localBaseline.missingEvidence.length > 0);
+
+  const cmdCheck = isInsufficient
+    ? { allowedCommands: [], rejectedCommands: [...(parsed.commands ?? [])] }
+    : filterReadOnlyCommands(parsed.commands ?? []);
+
+  return {
+    survivingClaims: isInsufficient ? [] : survivingClaims,
+    allValidCitations,
+    rejectedCitations,
+    allowedCommands: cmdCheck.allowedCommands,
+    rejectedCommands: cmdCheck.rejectedCommands,
+  };
+}
+
 function mergeLlmAnalysis(
   parsed: BedrockAnalysisDraft,
   engineUsed: 'openai' | 'bedrock' | 'gemini' | 'nebius',
@@ -1884,6 +2044,155 @@ function mergeLlmAnalysis(
   localBaseline: AnalyzeIncidentResponse,
   metaOptions?: { redactedSecretsCount?: number }
 ): AnalyzeIncidentResponse | null {
+  if (Array.isArray(parsed.causes) && Array.isArray(parsed.commands)) {
+    const localMatch = matchForensicProfile(request, extractLogSignals(request.documents));
+    const isCheckout = isCheckoutPoolEvidence(request.workspaceId, request.documents);
+    const strictCheck = resolveStrictCausesAndCommands(parsed, request.documents, localBaseline);
+    const isSymptomOnlySingleDoc =
+      localMatch?.evidenceSufficiency === 'symptom_only' && request.documents.length <= 1;
+
+    const requestedVerdict: AnalysisVerdict =
+      parsed.verdict === 'insufficient_evidence' ||
+      strictCheck.survivingClaims.length === 0 ||
+      isSymptomOnlySingleDoc
+        ? 'insufficient_evidence'
+        : parsed.verdict === 'refuted_alternative'
+          ? 'refuted_alternative'
+          : 'grounded';
+
+    const mergedMissing = Array.from(
+      new Set([
+        ...localBaseline.missingEvidence,
+        ...(Array.isArray(parsed.missingEvidence) ? parsed.missingEvidence : []),
+      ])
+    );
+    if (requestedVerdict === 'insufficient_evidence' && mergedMissing.length === 0) {
+      mergedMissing.push('Verified causal telemetry, upstream logs, or runbook rules');
+    }
+
+    const validCitations =
+      requestedVerdict === 'insufficient_evidence' && strictCheck.allValidCitations.length === 0
+        ? localBaseline.citations
+        : strictCheck.allValidCitations;
+
+    const causalAnswerLines =
+      requestedVerdict === 'grounded'
+        ? [
+            '### Candidate Root Cause(s) (Model-Assisted Synthesis)',
+            '',
+            ...strictCheck.survivingClaims.map(
+              (c, i) =>
+                `${i + 1}. ${c.claim} (${c.citations
+                  .map((cit) => `\`${cit.fileName}:L${cit.startLine}\``)
+                  .join(', ')})`
+            ),
+            ...(strictCheck.allowedCommands.length > 0
+              ? [
+                  '',
+                  '### Verified Read-Only Diagnostic Commands',
+                  '```bash',
+                  ...strictCheck.allowedCommands,
+                  '```',
+                ]
+              : []),
+            '',
+            `> **Causality Check**: ${CAUSALITY_WARNING_TEXT}`,
+          ].join('\n')
+        : formatInsufficientFallbackAnswer(
+            mergedMissing,
+            0,
+            [],
+            parsed.summary ||
+              localBaseline.summary ||
+              'Evidence is insufficient to verify a causal root cause. Production mitigation commands were suppressed.'
+          );
+
+    const perStepLatency = Math.max(40, Math.round(totalElapsed / 5));
+    const strictSteps: RawTraceStep[] = STAGE_ORDER.map((meta, index) => {
+      const baselineStep = localBaseline.traceSteps[index];
+      const stepStatus =
+        requestedVerdict === 'insufficient_evidence' &&
+        (meta.stage === 'ROOT_CAUSE_HYPOTHESIS' ||
+          meta.stage === 'VERIFICATION_CHECK' ||
+          meta.stage === 'ACTIONABLE_MITIGATION')
+          ? ('insufficient_evidence' as const)
+          : requestedVerdict === 'grounded'
+            ? ('completed' as const)
+            : baselineStep.status;
+
+      const summaryText =
+        meta.stage === 'ROOT_CAUSE_HYPOTHESIS'
+          ? strictCheck.survivingClaims[0]?.claim || baselineStep.summary
+          : meta.stage === 'VERIFICATION_CHECK'
+            ? `${strictCheck.allValidCitations.length} line_id/snippetHash citation(s) verified; ${strictCheck.rejectedCitations.length} stripped; ${strictCheck.rejectedCommands.length} unsafe command(s) blocked.`
+            : meta.stage === 'ACTIONABLE_MITIGATION' && strictCheck.allowedCommands.length > 0
+              ? `${strictCheck.allowedCommands.length} read-only diagnostic command(s) verified.`
+              : baselineStep.summary;
+
+      const stepCitations =
+        meta.stage === 'LOG_PARSING' ||
+        meta.stage === 'ROOT_CAUSE_HYPOTHESIS' ||
+        meta.stage === 'VERIFICATION_CHECK'
+          ? validCitations
+          : [];
+
+      return {
+        stepOrder: index + 1,
+        stage: meta.stage,
+        title: meta.title,
+        status: stepStatus,
+        latencyMs: perStepLatency + index * 10,
+        confidence: 0,
+        summary: summaryText,
+        details: summaryText,
+        findings:
+          meta.stage === 'ROOT_CAUSE_HYPOTHESIS'
+            ? strictCheck.survivingClaims.map((c) => c.claim)
+            : meta.stage === 'ACTIONABLE_MITIGATION'
+              ? strictCheck.allowedCommands
+              : baselineStep.findings,
+        citations: stepCitations,
+      };
+    });
+
+    const causalPatterns = isCheckout ? CHECKOUT_CAUSAL_PATTERNS : localMatch?.matchedPatterns;
+    const result = finalizeWithFailClosedValidation(
+      {
+        sessionTitle:
+          parsed.sessionTitle ||
+          (requestedVerdict === 'grounded' && strictCheck.survivingClaims[0]
+            ? strictCheck.survivingClaims[0].claim.slice(0, 72)
+            : localBaseline.sessionTitle),
+        severity: parsed.severity || localBaseline.severity,
+        verdict: requestedVerdict,
+        answer: causalAnswerLines,
+        summary:
+          parsed.summary ||
+          strictCheck.survivingClaims.map((c) => c.claim).join('; ') ||
+          localBaseline.summary,
+        totalLatencyMs: totalElapsed,
+        refutedHypotheses: localBaseline.refutedHypotheses,
+        missingEvidence: mergedMissing,
+        verificationChecksPassed: requestedVerdict === 'grounded' ? 2 : 0,
+        causalityWarning: requestedVerdict === 'grounded' ? CAUSALITY_WARNING_TEXT : undefined,
+        redactedSecretsCount: metaOptions?.redactedSecretsCount,
+        engineUsed,
+        traceSteps: strictSteps,
+        citations: validCitations,
+      },
+      request.documents,
+      { causalPatterns }
+    );
+
+    if (strictCheck.rejectedCitations.length > 0) {
+      return {
+        ...result,
+        rejectedCitations: [...result.rejectedCitations, ...strictCheck.rejectedCitations],
+      };
+    }
+    return result;
+  }
+
   if (!parsed.answer || !Array.isArray(parsed.steps) || parsed.steps.length < 5) {
     return null;
   }

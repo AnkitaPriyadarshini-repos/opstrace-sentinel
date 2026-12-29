@@ -238,3 +238,64 @@ export async function verifyApiAccess(
     error: 'Authentication required: provide a valid Amazon Cognito JWT token.',
   };
 }
+
+/**
+ * Checks whether the caller holds a cryptographically/backend-verified signed-in session
+ * (either Amazon Cognito JWT or Amplify Gen 3 HttpOnly Better Auth session cookie).
+ */
+export async function resolveVerifiedSessionUser(
+  request: NextRequest
+): Promise<{ verified: true; userId: string } | { verified: false }> {
+  const cognito = await verifyApiAccess(request, { allowSimulatedDemo: false });
+  if (cognito.ok && cognito.via === 'cognito' && cognito.subject) {
+    return { verified: true, userId: cognito.subject };
+  }
+
+  const encodedSession = request.cookies.get('opstrace_gen3_session')?.value;
+  if (!encodedSession) {
+    return { verified: false };
+  }
+
+  let cookieHeader = '';
+  try {
+    cookieHeader = Buffer.from(encodedSession, 'base64url').toString('utf8');
+  } catch {
+    return { verified: false };
+  }
+  if (!cookieHeader) return { verified: false };
+
+  const backendUrl = (
+    process.env.AMPLIFY_BACKEND_URL ||
+    process.env.NEXT_PUBLIC_AMPLIFY_BACKEND_URL ||
+    ''
+  )
+    .trim()
+    .replace(/\/+$/, '');
+  const apiKey = (
+    process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY ||
+    process.env.NEXT_PUBLIC_AMPLIFY_BACKEND_PUBLISHABLE_KEY ||
+    ''
+  ).trim();
+  if (!backendUrl || !apiKey) {
+    return { verified: false };
+  }
+
+  try {
+    const res = await fetch(`${backendUrl}/auth/get-session`, {
+      method: 'GET',
+      headers: { apikey: apiKey, Cookie: cookieHeader },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(2500),
+    });
+    if (!res.ok) return { verified: false };
+    const data = (await res.json().catch(() => null)) as {
+      user?: { id?: string; emailVerified?: boolean } | null;
+    } | null;
+    if (data?.user?.id && data.user.emailVerified !== false) {
+      return { verified: true, userId: data.user.id };
+    }
+    return { verified: false };
+  } catch {
+    return { verified: false };
+  }
+}

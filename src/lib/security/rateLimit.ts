@@ -18,7 +18,7 @@ export type RateLimitDecision =
       remaining: 0;
       resetAt: number;
       retryAfterSec: number;
-      scope: 'ip' | 'session';
+      scope: 'ip' | 'session' | 'global';
     };
 
 interface CounterWindow {
@@ -28,7 +28,9 @@ interface CounterWindow {
 
 const MAX_STORE_ENTRIES = 5000;
 const publicApiStore = new Map<string, CounterWindow>();
-const bedrockQuotaStore = new Map<string, CounterWindow>();
+const bedrockIpStore = new Map<string, CounterWindow>();
+const bedrockUserStore = new Map<string, CounterWindow>();
+const bedrockGlobalStore = new Map<string, CounterWindow>();
 const gen3SignUpStore = new Map<string, CounterWindow>();
 const gen3ResendStore = new Map<string, CounterWindow>();
 const gen3SignInStore = new Map<string, CounterWindow>();
@@ -49,11 +51,32 @@ export function getPublicAnalyzeLimitConfig(): RateLimitBucketConfig {
   };
 }
 
-export function getBedrockQuotaConfig(): RateLimitBucketConfig {
+export function getBedrockQuotaConfigs(): {
+  perIpHourly: RateLimitBucketConfig;
+  perUserDaily: RateLimitBucketConfig;
+  globalDaily: RateLimitBucketConfig;
+} {
+  const hourlyRaw =
+    process.env.OPSTRACE_BEDROCK_IP_HOURLY_LIMIT || process.env.OPSTRACE_BEDROCK_RATE_LIMIT;
+  const parsedHourly = hourlyRaw ? Number.parseInt(hourlyRaw, 10) : 5;
   return {
-    windowMs: parsePositiveIntEnv('OPSTRACE_BEDROCK_WINDOW_MS', 60_000),
-    maxRequests: parsePositiveIntEnv('OPSTRACE_BEDROCK_RATE_LIMIT', 8),
+    perIpHourly: {
+      windowMs: parsePositiveIntEnv('OPSTRACE_BEDROCK_IP_WINDOW_MS', 3_600_000),
+      maxRequests: Number.isFinite(parsedHourly) && parsedHourly > 0 ? parsedHourly : 5,
+    },
+    perUserDaily: {
+      windowMs: parsePositiveIntEnv('OPSTRACE_BEDROCK_USER_WINDOW_MS', 86_400_000),
+      maxRequests: parsePositiveIntEnv('OPSTRACE_BEDROCK_USER_DAILY_LIMIT', 20),
+    },
+    globalDaily: {
+      windowMs: parsePositiveIntEnv('OPSTRACE_BEDROCK_GLOBAL_WINDOW_MS', 86_400_000),
+      maxRequests: parsePositiveIntEnv('OPSTRACE_BEDROCK_GLOBAL_DAILY_LIMIT', 200),
+    },
   };
+}
+
+export function getBedrockQuotaConfig(): RateLimitBucketConfig {
+  return getBedrockQuotaConfigs().perIpHourly;
 }
 
 export function getGen3AuthRateLimitConfig(action: Gen3AuthRateAction): RateLimitBucketConfig {
@@ -212,15 +235,64 @@ export function checkPublicAnalyzeRateLimit(
 }
 
 /**
- * Tighter per-IP / per-session quota gating Amazon Bedrock invocations.
- * When exhausted, callers fall back cleanly to the deterministic local engine.
+ * Enforces Bedrock cost & abuse caps matching the $5/month budget:
+ * - Global daily cap: 200/day
+ * - Per-IP hourly cap: 5/hour
+ * - Per-user daily cap: 20/day
  */
 export function checkBedrockQuota(
   keys: ClientRateKeys,
-  config = getBedrockQuotaConfig(),
+  configs = getBedrockQuotaConfigs(),
   now = Date.now()
 ): RateLimitDecision {
-  return evaluateDualKeys(bedrockQuotaStore, keys, config, now);
+  const globalResult = consumeBucket(
+    bedrockGlobalStore,
+    'global:bedrock-daily',
+    configs.globalDaily,
+    now
+  );
+  if (!globalResult.allowed) {
+    return {
+      allowed: false,
+      limit: configs.globalDaily.maxRequests,
+      remaining: 0,
+      resetAt: globalResult.resetAt,
+      retryAfterSec: globalResult.retryAfterSec,
+      scope: 'global',
+    };
+  }
+
+  const ipResult = consumeBucket(bedrockIpStore, keys.ipKey, configs.perIpHourly, now);
+  if (!ipResult.allowed) {
+    return {
+      allowed: false,
+      limit: configs.perIpHourly.maxRequests,
+      remaining: 0,
+      resetAt: ipResult.resetAt,
+      retryAfterSec: ipResult.retryAfterSec,
+      scope: 'ip',
+    };
+  }
+
+  const userBucketKey = keys.sessionKey || `anon:${keys.ipKey}`;
+  const userResult = consumeBucket(bedrockUserStore, userBucketKey, configs.perUserDaily, now);
+  if (!userResult.allowed) {
+    return {
+      allowed: false,
+      limit: configs.perUserDaily.maxRequests,
+      remaining: 0,
+      resetAt: userResult.resetAt,
+      retryAfterSec: userResult.retryAfterSec,
+      scope: 'session',
+    };
+  }
+
+  return {
+    allowed: true,
+    limit: configs.perIpHourly.maxRequests,
+    remaining: Math.min(ipResult.remaining, userResult.remaining, globalResult.remaining),
+    resetAt: Math.min(ipResult.resetAt, userResult.resetAt, globalResult.resetAt),
+  };
 }
 
 /**
@@ -245,7 +317,9 @@ export function checkGen3AuthRateLimit(
 
 export function resetRateLimitStores(): void {
   publicApiStore.clear();
-  bedrockQuotaStore.clear();
+  bedrockIpStore.clear();
+  bedrockUserStore.clear();
+  bedrockGlobalStore.clear();
   gen3SignUpStore.clear();
   gen3ResendStore.clear();
   gen3SignInStore.clear();

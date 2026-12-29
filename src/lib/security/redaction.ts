@@ -51,6 +51,23 @@ const REDACTION_RULES: Array<{ pattern: RegExp; replace: string }> = [
       /((?:postgres(?:ql)?|mysql|redis|rediss|mongodb(?:\+srv)?|amqps?|https?):\/\/[^:\s/@]+:)([^@\s]+)(@)/gi,
     replace: '$1[REDACTED_PASSWORD]$3',
   },
+  // Email addresses (must run after URI password extraction cleanly)
+  {
+    pattern: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g,
+    replace: '[REDACTED_EMAIL]',
+  },
+  // IPv4 addresses (leave timestamps unaffected)
+  {
+    pattern:
+      /\b(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\b/g,
+    replace: '[REDACTED_IP]',
+  },
+  // IPv6 addresses (>=3 colons or :: compressed so HH:MM:SS timestamps never match)
+  {
+    pattern:
+      /(?<![A-Za-z0-9:])(?:(?:[0-9a-fA-F]{1,4}:){3,7}[0-9a-fA-F]{1,4}|(?:[0-9a-fA-F]{0,4}:){1,6}:[0-9a-fA-F]{0,4})\b/g,
+    replace: '[REDACTED_IP]',
+  },
   // Explicit key=value / key: value credential fields (avoid re-matching [REDACTED...)
   {
     pattern:

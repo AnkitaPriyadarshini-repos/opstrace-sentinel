@@ -37,9 +37,11 @@ export function TopBar({
   const isLiveFeed = ingestionMode === 'LIVE';
   const isLocalSession = !user || mode === 'local' || user.provider === 'local';
   const awsModeTitle = amplifyReady
-    ? health?.llmConfigured
-      ? 'AWS mode: Amplify auth and storage'
-      : 'AWS mode: Amplify auth & storage; diagnosis runs on the deterministic engine'
+    ? health?.llmConfigured && health?.llmProvider === 'bedrock'
+      ? 'AWS mode: Amplify auth & storage; Model-assisted (Bedrock) + verified by deterministic gate'
+      : health?.llmConfigured
+        ? `AWS mode: Amplify auth & storage; ${health.llmProvider} + deterministic gate`
+        : 'AWS mode: Amplify auth & storage; deterministic local engine (Bedrock kill switch OFF)'
     : 'AWS Amplify persistence not configured on this environment — Local Demo Mode active';
 
   return (
@@ -94,7 +96,7 @@ export function TopBar({
           <button
             type="button"
             onClick={() => onToggleMode('aws')}
-            title="AWS mode: Amplify auth & storage (persistence only)"
+            title={awsModeTitle}
             className={cn(
               'whitespace-nowrap rounded-[4px] px-2 py-0.5 font-sans text-[11px] font-medium transition-colors duration-150',
               mode === 'aws'

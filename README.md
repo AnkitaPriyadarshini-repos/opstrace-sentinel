@@ -8,7 +8,7 @@
 
 > **Most AI SRE tools guess during an outage. OpsTrace Sentinel refuses to guess when evidence is missing, validates every cited line against an exact `line_id` + `snippetHash`, and derives read-only diagnostic commands so engineers verify root cause before mutating production.**
 >
-> **Live Demo (`ap-southeast-2`):** https://opstrace-sentinel.amplify.app · **[Interactive Scorecard (`/benchmark`)](https://opstrace-sentinel.amplify.app/benchmark)** · **[Full Benchmark Breakdown (`docs/benchmark.md`)](docs/benchmark.md)** *(zero login required in local demo mode; **AWS mode: Amplify auth and storage; diagnosis runs on the deterministic engine**; AWS Amplify Gen 3 Basic tier is free, while Amazon Bedrock usage is billed separately)*
+> **Live Demo (`ap-southeast-2`):** https://opstrace-sentinel.amplify.app · **[Interactive Scorecard (`/benchmark`)](https://opstrace-sentinel.amplify.app/benchmark)** · **[Full Benchmark Breakdown (`docs/benchmark.md`)](docs/benchmark.md)** *(zero login required in local demo mode; **AWS mode: Amplify Gen 3 auth & storage; optional Amazon Bedrock (`amazon.nova-micro-v1:0`, kill switch OFF by default) gated by deterministic `line_id`/`snippetHash` validation and a read-only command allowlist**; AWS Amplify Gen 3 Basic tier is free, while Amazon Bedrock usage is billed separately)*
 
 Every citation is checked against exact 1-based line ranges and `snippetHash` digests (`src/lib/engine/validator.ts` + `src/lib/incident/guardrail.ts`)—confirming excerpt provenance while relying on forensic rules and human review for causal correctness. If telemetry is missing or citations fail verification, OpsTrace halts at `insufficient_evidence` and blocks promotion rather than guessing a fix.
 
@@ -152,7 +152,7 @@ Open [http://localhost:3000](http://localhost:3000) and click **`Auth 504 Refusa
 ```bash
 npm run typecheck   # Strict TypeScript check (noImplicitAny, strictNullChecks)
 npm run lint        # ESLint verification
-npm test            # 116 Vitest tests across 18 suites (unit, negation, regression, quotas/rate limits, docs sync, Bedrock/LLM guardrails, benchmarks)
+npm test            # 122 Vitest tests across 18 suites (unit, negation, regression, quotas/rate limits, docs sync, Bedrock/LLM guardrails, benchmarks)
 npm run eval        # 4-scenario Golden Eval Harness (citation verification & refusal check)
 npm run build       # Production Next.js App Router SSR build
 ```
@@ -165,8 +165,8 @@ The live demo at **[https://opstrace-sentinel.amplify.app](https://opstrace-sent
 
 | Capability | Public Local / Hosted Demo (`NEXT_PUBLIC_ALLOW_DEMO_MODE=true`) | Wired AWS Amplify Gen 3 Mode (`NEXT_PUBLIC_BACKEND_PROVIDER=amplify-gen3`) |
 | --- | --- | --- |
-| **Log Ingestion & Synthesis** | **Real** deterministic parser, `hasPositiveFailureEvidence` negation filter, `SIMULATED` CloudWatch adapter, and K8s/Lambda/Envoy forensics | **LIVE** CloudWatch `FilterLogEvents` (SigV4) when `CLOUDWATCH_LOG_GROUP` is set; optional **Amazon Bedrock** (`BEDROCK_MODEL_ID` / `AI_MODEL_ID`) |
-| **Citation Gate & Confidence** | **Real** fail-closed validation (`documentId`, 1-based line range, `line_id`, `snippetHash`) & mathematical confidence scoring | Identical guardrail wraps live Amazon Bedrock responses |
+| **Log Ingestion & Synthesis** | **Real** deterministic parser, `hasPositiveFailureEvidence` negation filter, `SIMULATED` CloudWatch adapter, and K8s/Lambda/Envoy forensics | **LIVE** CloudWatch `FilterLogEvents` (SigV4) when `CLOUDWATCH_LOG_GROUP` is set; optional **Amazon Bedrock** (`amazon.nova-micro-v1:0`, kill switch `OPSTRACE_ENABLE_BEDROCK=true`, default OFF) with secret/email/IP redaction, `5/hr` IP · `20/day` user · `200/day` global caps, and guest sample-only allowlist |
+| **Citation Gate & Confidence** | **Real** fail-closed validation (`documentId`, 1-based line range, `line_id`, `snippetHash`) & mathematical confidence scoring | Strict `{verdict, causes, commands}` JSON contract: per-claim `line_id` + `snippetHash` validation, read-only command allowlist (blocks mutating verbs), prompt-injection hardening, and `0`-claim fail-closed refusal |
 | **Auth, Database & Storage** | **Simulated** via `LocalMockBackendAdapter` (`localStorage` + zero login for judges) | **Real** via **AWS Amplify Gen 3** (Better Auth + managed PostgreSQL RLS + PostgREST Data API); `/api/dispatch` enforces auth |
 | **COE Export & Webhook** | **Real** Markdown COE preview/export + SSRF-guarded HTTPS webhook dispatch | Enforces valid user session before dispatching external webhooks |
 

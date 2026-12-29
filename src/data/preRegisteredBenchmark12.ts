@@ -159,7 +159,7 @@ export const PRE_REGISTERED_12_BENCHMARK_CASES: PreRegisteredBenchmarkCase[] = [
         id: 'doc_pr12_05_nat',
         title: 'NAT Gateway CloudWatch Metrics',
         fileName: 'nat-gw-metrics.log',
-        fileType: 'telemetry',
+        fileType: 'log',
         category: 'telemetry',
         content: [
           '2026-12-29T05:04:00Z METRIC nat-0abc1234 ActiveConnectionCount=55180 ErrorPortAllocation=410',
@@ -199,7 +199,7 @@ export const PRE_REGISTERED_12_BENCHMARK_CASES: PreRegisteredBenchmarkCase[] = [
         id: 'doc_pr12_06_locks',
         title: 'Postgres pg_locks Snapshot',
         fileName: 'pg-locks.log',
-        fileType: 'telemetry',
+        fileType: 'log',
         category: 'telemetry',
         content: [
           '2026-12-29T05:18:04Z pg_locks pid=4410 relation=orders mode=AccessExclusiveLock granted=true query="ALTER TABLE orders ADD COLUMN tax_cents BIGINT DEFAULT 0;"',
@@ -383,7 +383,7 @@ export const PRE_REGISTERED_12_BENCHMARK_CASES: PreRegisteredBenchmarkCase[] = [
         id: 'doc_pr12_12_rec',
         title: 'NAT Gateway Metrics Window',
         fileName: 'nat-recovered.log',
-        fileType: 'telemetry',
+        fileType: 'log',
         category: 'telemetry',
         content: [
           '2026-12-29T05:58:00Z WARN nat-09912 ErrorPortAllocation=12 brief spike during batch job',

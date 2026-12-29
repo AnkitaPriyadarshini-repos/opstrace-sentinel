@@ -117,8 +117,8 @@ export function AuthGateModal({
             </div>
             <p className="text-[11px] text-zinc-400">
               {llmConfigured
-                ? 'AWS mode: Amplify auth and storage'
-                : 'AWS mode: Amplify auth and storage; diagnosis runs on the deterministic engine'}
+                ? 'AWS mode: Amplify auth & storage; Model-assisted synthesis + deterministic citation gate'
+                : 'AWS mode: Amplify auth & storage; deterministic local engine (Bedrock kill switch OFF)'}
             </p>
           </div>
           <button

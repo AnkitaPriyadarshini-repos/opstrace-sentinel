@@ -60,7 +60,7 @@ export function getVerdictDisplayLabel(
     return 'Likely cause (pattern match) — verify manually';
   }
   if (engineUsed === 'bedrock') {
-    return 'Likely cause (Bedrock synthesis) — verify manually';
+    return 'Model-assisted (Bedrock) + verified by deterministic gate';
   }
   if (engineUsed === 'gemini') {
     return 'Likely cause (Gemini synthesis) — verify manually';
