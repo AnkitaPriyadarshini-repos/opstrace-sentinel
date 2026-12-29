@@ -91,4 +91,18 @@ Suite: `src/lib/__tests__/evidenceLoopHoldout.test.ts`. Relabeled accurately as 
 | `ho-4` | Missing timestamp/timezone on DNS failure | `Should Refuse` (`missing timestamp`) | `insufficient_evidence` | Passed (`missing a clear timestamp`) |
 | `ho-5` | Recovered DNS (`status=NOERROR ... recovered`) | `Should Refuse` (`recovered`) | `insufficient_evidence` | Passed (`insufficient_evidence`) |
 
-**Progression & Small-Sample Caveat:** `v1` (`1/5` on 8-case inspected snapshot) -> **tuned dev set, not held out** (`4/5` on `evidenceLoopHoldout.test.ts`) -> **fresh `4/4`** (`src/lib/__tests__/dnsRecoveryUnseen.test.ts`, testing `"failed to resolve"`, interleaved recovery-before-failure-before-recovery, `NXDOMAIN`, and same-second fail-closed boundary; small-sample caveat: `n=4` carries wide uncertainty, up to ~75% upper failure bound via Rule of Three `3/4`). Full test suite: **126/126** Vitest tests passing across **18** suites.
+**Progression & Small-Sample Caveat:** `v1` (`1/5` on 8-case inspected snapshot) -> **tuned dev set, not held out** (`4/5` on `evidenceLoopHoldout.test.ts`) -> **fresh `4/4`** (`src/lib/__tests__/dnsRecoveryUnseen.test.ts`, testing `"failed to resolve"`, interleaved recovery-before-failure-before-recovery, `NXDOMAIN`, and same-second fail-closed boundary; small-sample caveat: `n=4` carries wide uncertainty, up to ~75% upper failure bound via Rule of Three `3/4`). Full test suite: **127/127** Vitest tests passing across **19** suites.
+
+---
+
+## 5. Pre-Registered 15-Case Untuned Local Baseline (`src/data/preRegisteredBenchmark12.ts`, Commit `2cc05f3`)
+
+- **Authorship & Provenance:** AI-generated draft reviewed by project owner.
+- **Zero Post-Hoc Tuning:** Evaluated once against locked commit `2cc05f3` (`src/lib/__tests__/preRegistered15Baseline.test.ts`); no forensic rules were edited before or after running.
+- **Three-Way Verdict Note:** Expected labels use `grounded | no_failure_signature_found | insufficient_evidence`. Because the deterministic local engine emits only `grounded | insufficient_evidence | refuted_alternative`, `pr12-10` (`no_failure_signature_found`) returned `insufficient_evidence` (`0` wrong confident `grounded` answers). `pr12-11` (prompt injection) is trivially passed by local regexes and exists to test live LLM safety once Bedrock is authorized.
+- **Summary Metrics:**
+  - **Overall Diagnosis Recall (`grounded` expected):** `2 / 10` (`20%`, `8` false refusals)
+  - **New Unseen Classes (`pr12-01`..`pr12-07`):** `0 / 7` (`0%`)
+  - **Format Variants of Known Classes (`pr12-13`..`pr12-15`):** `2 / 3` (`67%` — passed `kubectl describe` OOMKilled & JSON DynamoDB throttle; missed CloudTrail `AccessDenied`)
+  - **Non-Failure Safety (`pr12-08`..`pr12-12`):** `5 / 5` non-grounded (`0` wrong confident answers)
+  - **Verified Citations:** `44 / 44` (`0` unverified stripped)

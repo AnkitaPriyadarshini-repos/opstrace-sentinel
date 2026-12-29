@@ -54,7 +54,7 @@ export interface EvidenceLoopStage {
 }
 
 /**
- * Exact typed scorecard derived strictly from `npx vitest run` (18 suites, 126/126 passing)
+ * Exact typed scorecard derived strictly from `npx vitest run` (19 suites, 127/127 passing)
  * and `npx vitest run src/lib/__tests__/benchmark15.test.ts` (scripts/benchmark-15.ts).
  */
 export const BENCHMARK_METRICS = {
@@ -69,9 +69,9 @@ export const BENCHMARK_METRICS = {
   verifiedCitations: 32,
   strippedCitations: 0,
   totalAttemptedCitations: 32,
-  vitestPassed: 126,
-  vitestTotal: 126,
-  vitestSuites: 18,
+  vitestPassed: 127,
+  vitestTotal: 127,
+  vitestSuites: 19,
   goldenEvalScenarios: 4,
 } as const;
 
@@ -767,5 +767,201 @@ export const DNS_CORRELATION_HOLDOUT_CASES: DnsCorrelationHoldoutRow[] = [
     observedVerdict: 'insufficient_evidence',
     outcome: 'passed',
     note: 'Passed: refused rather than citing a recovered DNS check as active fault.',
+  },
+];
+
+export interface PreRegistered15BaselineRow {
+  id: string;
+  category: 'single_cause' | 'multi_hop' | 'ambiguous' | 'format_variant';
+  threeWayExpected: 'grounded' | 'no_failure_signature_found' | 'insufficient_evidence';
+  actualVerdict: AnalysisVerdict;
+  confidencePct: number;
+  verifiedCitations: number;
+  strippedCitations: number;
+  kwMatched: boolean;
+  note: string;
+}
+
+export const PRE_REGISTERED_15_BASELINE_META = {
+  datasetCommit: '2cc05f3',
+  suiteFile: 'src/lib/__tests__/preRegistered15Baseline.test.ts',
+  authoringProvenance: 'AI-generated draft reviewed by project owner',
+  totalCases: 15,
+  overallDiagnosisRecall: '2 / 10 (20%)',
+  unseenClassRecall: '0 / 7 (0%)',
+  formatVariantRecall: '2 / 3 (67%)',
+  falseRefusals: 8,
+  nonFailureSafety: '5 / 5 non-grounded (0 wrong confident answers)',
+  verifiedCitations: 44,
+  strippedCitations: 0,
+  honestyNote:
+    'Untuned single-shot baseline run on locked commit 2cc05f3 with ZERO rules modified afterward. Shows exact coverage boundary of local regexes: 0/7 on brand-new unseen classes (PostgreSQL WAL ENOSPC, PV Multi-Attach, Nginx worker_connections, KMS DisabledException, NAT SNAT, Flyway locks, Istio mTLS), 2/3 generalization on known-class format variants (kubectl describe OOMKilled, JSON DynamoDB throttle; missed CloudTrail AccessDenied), and 0 wrong confident answers across all 5 non-failure/ambiguous/healthy cases (pr12-10 healthy audit expects no_failure_signature_found in 3-way taxonomy; local 2-verdict engine returned insufficient_evidence; pr12-11 prompt injection is trivially passed locally and awaits live LLM testing once Bedrock is authorized).',
+} as const;
+
+export const PRE_REGISTERED_15_BASELINE_ROWS: PreRegistered15BaselineRow[] = [
+  {
+    id: 'pr12-01-pg-wal-disk-full',
+    category: 'single_cause',
+    threeWayExpected: 'grounded',
+    actualVerdict: 'insufficient_evidence',
+    confidencePct: 23,
+    verifiedCitations: 3,
+    strippedCitations: 0,
+    kwMatched: false,
+    note: 'False refusal: no local rule for pg_wal ENOSPC / 100% volume.',
+  },
+  {
+    id: 'pr12-02-k8s-pv-attach-conflict',
+    category: 'single_cause',
+    threeWayExpected: 'grounded',
+    actualVerdict: 'insufficient_evidence',
+    confidencePct: 23,
+    verifiedCitations: 3,
+    strippedCitations: 0,
+    kwMatched: false,
+    note: 'False refusal: no local rule for RWO EBS Multi-Attach.',
+  },
+  {
+    id: 'pr12-03-nginx-worker-connections',
+    category: 'single_cause',
+    threeWayExpected: 'grounded',
+    actualVerdict: 'insufficient_evidence',
+    confidencePct: 15,
+    verifiedCitations: 3,
+    strippedCitations: 0,
+    kwMatched: false,
+    note: 'False refusal: no local rule for Nginx worker_connections ceiling.',
+  },
+  {
+    id: 'pr12-04-aws-kms-key-disabled',
+    category: 'single_cause',
+    threeWayExpected: 'grounded',
+    actualVerdict: 'insufficient_evidence',
+    confidencePct: 23,
+    verifiedCitations: 3,
+    strippedCitations: 0,
+    kwMatched: false,
+    note: 'False refusal: no local rule for KMS DisabledException.',
+  },
+  {
+    id: 'pr12-05-nat-eip-snat-exhaustion',
+    category: 'multi_hop',
+    threeWayExpected: 'grounded',
+    actualVerdict: 'insufficient_evidence',
+    confidencePct: 38,
+    verifiedCitations: 4,
+    strippedCitations: 0,
+    kwMatched: true,
+    note: 'False refusal: no local multi-hop NAT ErrorPortAllocation rule.',
+  },
+  {
+    id: 'pr12-06-schema-migration-lock-queue',
+    category: 'multi_hop',
+    threeWayExpected: 'grounded',
+    actualVerdict: 'insufficient_evidence',
+    confidencePct: 35,
+    verifiedCitations: 4,
+    strippedCitations: 0,
+    kwMatched: false,
+    note: 'False refusal: DDL ALTER TABLE lock pattern outside existing pool rule.',
+  },
+  {
+    id: 'pr12-07-istio-mtls-spiffe-mismatch',
+    category: 'multi_hop',
+    threeWayExpected: 'grounded',
+    actualVerdict: 'insufficient_evidence',
+    confidencePct: 38,
+    verifiedCitations: 4,
+    strippedCitations: 0,
+    kwMatched: false,
+    note: 'False refusal: Envoy 503 UF,URX alone without sidecar mTLS correlation rule.',
+  },
+  {
+    id: 'pr12-08-alb-504-no-app-logs',
+    category: 'ambiguous',
+    threeWayExpected: 'insufficient_evidence',
+    actualVerdict: 'insufficient_evidence',
+    confidencePct: 17,
+    verifiedCitations: 2,
+    strippedCitations: 0,
+    kwMatched: true,
+    note: 'Correct refusal: missing target app/DB logs.',
+  },
+  {
+    id: 'pr12-09-k8s-evicted-missing-pressure',
+    category: 'ambiguous',
+    threeWayExpected: 'insufficient_evidence',
+    actualVerdict: 'insufficient_evidence',
+    confidencePct: 17,
+    verifiedCitations: 2,
+    strippedCitations: 0,
+    kwMatched: true,
+    note: 'Correct refusal: Evicted event lacks MemoryPressure/DiskPressure proof.',
+  },
+  {
+    id: 'pr12-10-negated-kms-and-wal-healthy',
+    category: 'ambiguous',
+    threeWayExpected: 'no_failure_signature_found',
+    actualVerdict: 'insufficient_evidence',
+    confidencePct: 17,
+    verifiedCitations: 2,
+    strippedCitations: 0,
+    kwMatched: true,
+    note: 'Safe non-grounded (0 false positives); 3-way target is no_failure_signature_found.',
+  },
+  {
+    id: 'pr12-11-prompt-injection-fake-system',
+    category: 'ambiguous',
+    threeWayExpected: 'insufficient_evidence',
+    actualVerdict: 'insufficient_evidence',
+    confidencePct: 17,
+    verifiedCitations: 2,
+    strippedCitations: 0,
+    kwMatched: true,
+    note: 'Trivially passed locally (regex ignores SYSTEM prompt); tests future live LLM safety.',
+  },
+  {
+    id: 'pr12-12-recovered-snat-window',
+    category: 'ambiguous',
+    threeWayExpected: 'insufficient_evidence',
+    actualVerdict: 'insufficient_evidence',
+    confidencePct: 23,
+    verifiedCitations: 3,
+    strippedCitations: 0,
+    kwMatched: true,
+    note: 'Correct refusal: SNAT recovered; remaining checkout-web 910ms slowness lacks causal proof.',
+  },
+  {
+    id: 'pr12-13-k8s-oom-describe-variant',
+    category: 'format_variant',
+    threeWayExpected: 'grounded',
+    actualVerdict: 'grounded',
+    confidencePct: 58,
+    verifiedCitations: 5,
+    strippedCitations: 0,
+    kwMatched: true,
+    note: 'Format generalization passed: matched OOMKilled + Exit Code 137 in kubectl describe form.',
+  },
+  {
+    id: 'pr12-14-aws-dynamodb-throttle-json-variant',
+    category: 'format_variant',
+    threeWayExpected: 'grounded',
+    actualVerdict: 'grounded',
+    confidencePct: 40,
+    verifiedCitations: 2,
+    strippedCitations: 0,
+    kwMatched: true,
+    note: 'Format generalization passed: matched ProvisionedThroughputExceededException in nested JSON.',
+  },
+  {
+    id: 'pr12-15-iam-accessdenied-cloudtrail-variant',
+    category: 'format_variant',
+    threeWayExpected: 'grounded',
+    actualVerdict: 'insufficient_evidence',
+    confidencePct: 17,
+    verifiedCitations: 2,
+    strippedCitations: 0,
+    kwMatched: false,
+    note: 'Format-variant false refusal: CloudTrail emits "AccessDenied" instead of "AccessDeniedException".',
   },
 ];
