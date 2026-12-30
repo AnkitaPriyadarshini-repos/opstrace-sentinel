@@ -1,126 +1,63 @@
 # OpsTrace Sentinel: A Rule-Based Incident Assistant That Refuses to Guess
 
-*A rule-based incident triage assistant running on simulated data on Next.js 16 and AWS Amplify Gen 3 (`ap-southeast-2`) with no active LLM in production—built so engineers get verified log citations or an explicit `not enough evidence` refusal before touching production.*
+*A rule-based incident triage assistant running on simulated data on Next.js 16 and AWS Amplify Gen 3 (`ap-southeast-2`) with no LLM configured in production—giving engineers verified log citations or an explicit `insufficient_evidence` refusal before changing production.*
 
-**Live App:** [https://opstrace-sentinel.amplify.app](https://opstrace-sentinel.amplify.app)  
-**GitHub Repo:** [https://github.com/AnkitaPriyadarshini-repos/opstrace-sentinel](https://github.com/AnkitaPriyadarshini-repos/opstrace-sentinel)  
-**Category Tag:** `#workplace-efficiency`  
+**Live App:** [https://opstrace-sentinel.amplify.app](https://opstrace-sentinel.amplify.app) · **Repo:** [AnkitaPriyadarshini-repos/opstrace-sentinel](https://github.com/AnkitaPriyadarshini-repos/opstrace-sentinel) · **Tag:** `#workplace-efficiency`
 
-> **Scope & Honesty Disclosure:** At the live URL, **no LLM is configured (`llmConfigured: false`, `llmProvider: "local-engine"`)** and the built-in scenarios use **simulated incident logs and telemetry (`ingestionMode: "SIMULATED"`)**. Diagnosis recall is **`1/5` (`20%`)** on the 8-case inspected snapshot (and `2/10` on the untuned pre-registered baseline; `0/4` on frozen Held-Out v2) with **`0` wrong confident answers**.
+> **Scope Disclosure:** Live production runs deterministically with **no active LLM (`llmConfigured: false`, `llmProvider: "local-engine"`)** on **simulated incidents (`ingestionMode: "SIMULATED"`)**. Because the engine is precision-first, unfamiliar-log recall on our 8-case inspected snapshot is **`1/5` (`20%`)** (and `2/10` untuned pre-registered; `0/4` Held-Out v2) with **`0` wrong confident answers**.
 
-![OpsTrace Sentinel live story landing screen](assets/live-story-step1-hero.png)
+![OpsTrace Sentinel live landing story screen](assets/live-story-step1-hero.png)
 
----
+## The Problem & Who It Helps
 
-## The Problem & Who It Is For
+At 3 a.m., an on-call SRE or platform engineer faces HTTP `504` login timeouts (`JWKSFetchTimeout`) without upstream DNS or VPC logs. Generic copilots often see Postgres mentioned and advise restarting the pool—even when `auth-db-pool` sits at `24.0%` (`active_conns=12/50`). Restarting healthy Postgres turns a DNS stall into a write outage. OpsTrace Sentinel flips that flow without login: rule out healthy pools numerically, stop at `insufficient_evidence`, block **`Restart DB pool`**, output read-only checks, and re-verify follow-up logs.
 
-OpsTrace Sentinel is built for **on-call SREs and platform engineers** triaging 3 a.m. outages when logs are incomplete. At 3:02 a.m., login endpoints fail with HTTP `504` (`JWKSFetchTimeout`) while upstream CoreDNS and VPC logs are missing. A generic AI assistant often scans an early healthy database pool metric in the bundle and suggests restarting Postgres—even when `auth-db-pool` sits at `24.0%` capacity (`active_conns=12/50`). Restarting a healthy database during an unrelated network fault drops active connections and turns a partial login degradation into a write outage.
+![Step 2 refusal blocking Restart DB pool with cited Postgres metrics](assets/live-story-step2-refusal.png)
 
-**OpsTrace Sentinel** reverses that workflow inside a zero-login web workspace:
-1. Evaluate healthy pools numerically and rule them out (`db-pool` at `24.0%`, `redis` at `p99=1.8ms`).
-2. Stop at `insufficient_evidence` (`Refused — Missing Evidence`) and block unverified mutating actions such as **`Restart DB pool`**.
-3. Surface copyable read-only diagnostic commands, let engineers paste or attach follow-up output, and re-run the same deterministic verification gate.
+## How It Works
 
-![Auth 504 refusal blocking Restart DB pool because Postgres metrics are healthy](assets/live-story-step2-refusal.png)
+Requests pass through deterministic verification (`src/lib/engine/validator.ts`, `src/lib/incident/guardrail.ts`, `src/lib/engine/signaturePack.ts`):
 
----
+- **Three-Way Verdicts:** Outputs classify into `grounded` (**`Likely cause (pattern match) — verify manually`**), `insufficient_evidence`, or `no_failure_signature_found` (**`"No known failure signature matched. This is not evidence that the system is healthy."`**, `"N lines scanned"`). Rules stayed frozen at `8704d0e`; later commits removed unused third-party LLM branches and restyled the UI, leaving Amazon Bedrock (`amazon.nova-micro-v1:0`) behind `OPSTRACE_ENABLE_BEDROCK=true` (OFF in production).
+- **Exact Citations & `AnswerTrail`:** Claims bind to 1-based line ranges and `snippetHash` digests. Step 4 and the centered workspace render a 6-step **`How this answer was reached`** trail (`AnswerTrail`), keeping raw **`Citations`** and **`Reasoning details`** collapsed—where **`Audit Proof: Inject Bad Citation`** injects line `999` live so evaluators watch it stripped fail-closed.
+- **Negation, Scope & Allowlist:** `src/lib/engine/negation.ts` filters zero-count noise (`cl_waiting=0`) without dropping failure idioms (`"worker_connections are not enough"`, `"no space left on device"`). Upgrading `Auth 504` requires a host- and ±15m-matched DNS timeout (`dnsRecoveryUnseen.test.ts`), and follow-up commands pass a read-only allowlist.
 
-## How It Works (Deterministic Rules & Citation Gates)
-
-Instead of appending links after free-form chat, OpsTrace Sentinel enforces structured verification across `src/lib/engine/validator.ts`, `src/lib/incident/guardrail.ts`, and `src/lib/engine/signaturePack.ts`:
-
-- **Three-Way Verdict Contract:** Every run ends in `grounded` (displayed strictly as **`Likely cause (pattern match) — verify manually`**), `insufficient_evidence` (lists missing telemetry and ruled-out components), or `no_failure_signature_found` (rendered verbatim as **`"No known failure signature matched. This is not evidence that the system is healthy."`**, reporting `"N lines scanned"`). Rule/verdict code was frozen at `8704d0e`; later commits only removed unused third-party LLM branches and restyled the workspace UI/e2e locators, leaving Amazon Bedrock (`amazon.nova-micro-v1:0`) behind `OPSTRACE_ENABLE_BEDROCK=true` (OFF in production).
-- **Exact `line_id` + `snippetHash` Gate & Interactive Proof:** Every claim must bind to real 1-based line ranges and matching snippet hashes. Inside the workspace (**`Reasoning details`** -> **`Open Trace`**), clicking **`Audit Proof: Inject Bad Citation`** injects a synthetic line `999` citation so judges can watch `validator.ts` strip it fail-closed.
-- **Context-Anchored Negation Guard (`src/lib/engine/negation.ts`):** Filters zero-count/negated telemetry (`cl_waiting=0`, `SERVFAIL count=0`) without suppressing real error idioms that include negation words (`"worker_connections are not enough"`, `"no space left on device"`).
-- **Host- and Time-Scoped Evidence Correlation:** Upgrading the `Auth 504` refusal requires a DNS timeout tied to `idp-jwks.internal` within ±15 minutes (`dnsRecoveryUnseen.test.ts`), ignoring unrelated hosts and earlier recovered lookups.
-- **Numbered `AnswerTrail` (`How this answer was reached`):** Both Step 4 of the guided story and the centered workspace result view show a 6-step plain-English audit trail detailing files read, first-pass gaps, cited lines matched, ruled-out causes, stripped citations, and next verification steps—while keeping raw **`Citations`** and **`Reasoning details`** collapsed by default.
-
-| Guided Story Step 4 (`AnswerTrail`) | Restyled Empty Workspace & Results |
+| Story Step 4 (`AnswerTrail`) | Workspace View (`Skip story`) |
 | --- | --- |
-| ![Step 4 showing Likely cause, verify manually, Simulated sample data, and How this answer was reached](assets/live-story-step4-verdict-trail.png) | ![Empty workspace with New investigation sidebar and two example chips](assets/live-workspace-empty.png) |
+| ![Step 4 showing Likely cause, verify manually and AnswerTrail](assets/live-story-step4-verdict-trail.png) | ![Empty workspace with New investigation sidebar and two example chips](assets/live-workspace-empty.png) |
 
----
+## The "Aha" Moment: Wrong Billing Diagnosis
 
-## The "Aha" Moment: Catching a Wrong Billing Diagnosis
-
-The turning point came from an unexpected wrong diagnosis recorded as a permanent regression guard in `src/lib/__tests__/analyzerRegression.test.ts`. When testing a custom `billing-gateway.log` / `billing-worker` incident mentioning `PgBouncer`, `order_audit_events`, and HTTP `502`—but lacking blocking PID or slow-SQL evidence—early pattern matching injected the canned `checkout-api` / `v2.18.4` / `PR #4821` diagnosis and suggested a checkout rollback for an unrelated `billing` service (and similarly treated `cl_waiting=40` alone as sufficient root cause).
-
-Seeing OpsTrace attribute a `billing` outage to `checkout-api` proved that matching surface error strings is unsafe. That forced the core design: strictly separate *symptom observed* (`502`, `cl_waiting=40`) from *causal mechanism supported*, enforce entity- and line-bound `line_id` + `snippetHash` validation, and fail closed at `insufficient_evidence` whenever causal proof is missing.
-
----
+During an AI code review of early analyzer behavior, a subtle bug stood out—and fixing and testing it myself shaped the entire architecture (`src/lib/__tests__/analyzerRegression.test.ts`). When given a custom `billing-gateway.log` / `billing-worker` bundle mentioning `PgBouncer`, `order_audit_events`, and `502` (or `cl_waiting=40` without slow-SQL or `blocking_pid` proof), pattern heuristics leaked the canned `checkout-api` / `v2.18.4` / `PR #4821` rollback diagnosis. Seeing an unrelated `billing` outage attributed to `checkout-api` proved surface keyword matching is dangerous, driving our strict split between *symptom observed* and *causal mechanism supported* alongside entity- and hash-bound citations.
 
 ## How AWS Amplify Gen 3 Is Used
 
-OpsTrace Sentinel deploys Next.js 16 App Router on **AWS Amplify Gen 3 (`ap-southeast-2`)** using [`amplify.jsonc`](../amplify.jsonc), `@aws-amplifygen3/adapter-nextjs`, and five additive SQL migrations in [`migrations/`](../migrations/):
+OpsTrace Sentinel hosts Next.js 16 on **AWS Amplify Gen 3 (`ap-southeast-2`)** using [`amplify.jsonc`](../amplify.jsonc), `@aws-amplifygen3/adapter-nextjs`, and five migrations in [`migrations/`](../migrations/):
 
 ![Redacted AWS Amplify Gen 3 Console showing opstrace-sentinel live](assets/amplify-gen3-console-redacted.png)
 
-- **Managed PostgreSQL 16 + Row Level Security:** Four tables (`workspaces`, `documents`, `incident_sessions`, `trace_steps`) enforce `(select auth.uid()) = owner_id` RLS policies for `authenticated` users with zero `anon` grants (`42501` confirmed by direct API checks). Database triggers enforce per-user workspace/document/session/byte quotas, and cascade deletes (`Delete session`, `Delete workspace`) clear stored excerpts cleanly.
-- **Better Auth, `HttpOnly` Cookies & Cold-Start Handling:** Sign-in enforces verified emails (`requireEmailVerification: true`). PostgREST JWTs stay in memory (`0` Web Storage token leaks), while `/api/gen3/auth` sets `HttpOnly`, `Secure`, `SameSite=Lax` cookies and rejects foreign `Origin` headers (`403`). When the free-tier database sleeps after inactivity, `OpsTraceDashboard` runs bounded waking retries (`"Waking the database, a few seconds"`) and exposes an explicit Retry error rather than silently dropping to `localStorage`.
-- **Automated Verification:** **148/148** Vitest tests across **24** suites (`npm test`), **4/4** golden evals (`npm run eval`), `npm run typecheck`, `npm run lint`, `10/10` unfamiliar unmatched public-log refusals (`unfamiliarLogs.test.ts`), and Playwright + `axe-core` E2E checks against live production (including two-user UI + Data API RLS isolation and `0` critical / `0` serious accessibility violations). Note that the CLI-created `AmplifyGen3Execution` role defaults to `PowerUserAccess` and would be scoped via `aws amplifygen3 env edit --role-arn` for least privilege.
+- **Managed Postgres 16 + RLS:** `workspaces`, `documents`, `incident_sessions`, and `trace_steps` enforce `(select auth.uid()) = owner_id` policies (`42501` on `anon`), per-user byte/row quotas, and cascade deletes (`Delete session`, `Delete workspace`).
+- **Auth, Cold-Start Retries & Tests:** Better Auth requires verified email (`HttpOnly`, `Secure`, `SameSite=Lax` cookies; foreign-`Origin` `403`), keeps PostgREST JWTs in memory only, retries paused free-tier wakeups visibly without falling back to `localStorage`, and blocks SSRF on `POST /api/dispatch`. **148/148** tests across **24** suites, **4/4** golden evals, `10/10` unmatched-log refusals, and Playwright + `axe-core` checks (including live two-user UI/Data API isolation and `0` critical/serious violations) pass cleanly. `AmplifyGen3Execution` (`PowerUserAccess`) would be scoped via `aws amplifygen3 env edit --role-arn`.
 
----
+## AWS Agent Toolkit `aws-amplify` Skill Proof
 
-## How the AWS Agent Toolkit `aws-amplify` Skill Was Used
+Only what [`docs/evidence/aws-agent-toolkit-amplify-skill-proof.md`](evidence/aws-agent-toolkit-amplify-skill-proof.md) shows is claimed: on `2026-12-30`, `aws agent-toolkit list-installed-skills` and `get-skill-metadata --skill-name aws-amplify` confirmed `skillVersion: "v3"`, and `SKILL.md` plus `9` reference files (`backend-auth-users.md`, `backend-auth-policies.md`, `backend-auth-data-api.md`, `backend-database-cloud.md`, `backend-troubleshooting-deployed.md`, `backend-endpoint.md`, `backend-available.md`, `core-env.md`, `backend-deploy.md`) guided two-user RLS isolation tests, cold-start retries, and exact CSP origins. No `mcp_config.json` server was active, and earlier provisioning before `2026-12-30` ([`amplify-gen3-provisioning-log.md`](amplify-gen3-provisioning-log.md)) has no Agent Toolkit MCP log.
 
-Only what is directly recorded in [`docs/evidence/aws-agent-toolkit-amplify-skill-proof.md`](evidence/aws-agent-toolkit-amplify-skill-proof.md) is claimed here:
+**Practical Tip:** Derive CSP `connect-src` in `next.config.ts` from `AMPLIFY_BACKEND_URL` / `AMPLIFY_BACKEND_PUBLIC_URL` instead of wildcards, and assert `securitypolicyviolation === []` in Playwright during live sign-in.
 
-- On `2026-12-30`, `aws agent-toolkit list-installed-skills` and `aws agent-toolkit get-skill-metadata --skill-name aws-amplify --region us-east-1` verified the local `aws-amplify` skill (`skillVersion: "v3"`).
-- During the `2026-12-30` hardening pass, `SKILL.md` and `9` reference documents (`backend-auth-users.md`, `backend-auth-policies.md`, `backend-auth-data-api.md`, `backend-database-cloud.md`, `backend-troubleshooting-deployed.md`, `backend-endpoint.md`, `backend-available.md`, `core-env.md`, `backend-deploy.md`) were read to guide three specific tasks: implementing repeatable two-user RLS isolation tests, handling deployed backend `PAUSED`/`RESUMING` `503` cold starts cleanly, and replacing CSP wildcards with exact backend origins.
-- As [`docs/evidence/aws-agent-toolkit-amplify-skill-proof.md`](evidence/aws-agent-toolkit-amplify-skill-proof.md) explicitly notes, no `mcp_config.json` MCP server was active, and earlier provisioning commits prior to `2026-12-30` (logged manually in [`docs/amplify-gen3-provisioning-log.md`](amplify-gen3-provisioning-log.md)) have no AWS Agent Toolkit MCP log.
+## Recall Benchmarks & Cost
 
----
+- **8-case inspected snapshot (`heldOutEval.test.ts`):** **`1/5` (`20%`)** recall (`4` false refusals), `3/3` refusals, `0` wrong confident, `25/25` citations.
+- **Untuned pre-registered 15-case baseline (`2cc05f3`):** **`2/10`** recall (`0/7` unseen, `2/3` format variants), `5/5` safety, `0` wrong confident, `44/44` citations.
+- **Held-Out v2 (`df90898`, frozen vs `8704d0e`):** **`2/8` (`25%`)** exact match (`0/4` recall, `0/4` wrong confident, **`1/6` false reassurance** on `hv2-02`, `42/42` citations, [`heldout-v2-raw-output-df90898.txt`](evidence/heldout-v2-raw-output-df90898.txt)).
+- **Dev Set v3 (`44786b6`) & v3.1 (*rules written with knowledge of these cases; measures coverage, not generalization*):** `9/10` -> **`10/10`** (`7/7` unseen, `3/3` variants, `5/5` safety, `44/44` citations; rules frozen post-commit). Companion sets: `scripts/benchmark-15.ts` (`5/5` & `10/10`, `Rule of Three: 3/15`); DNS correlation `1/5` -> `4/5` (**tuned dev set, not held out**) -> **`4/4`** (`dnsRecoveryUnseen.test.ts`, `Rule of Three: 3/4`); `10/10` unfamiliar refusals; historical `0c1d390` 3-way (`docs/benchmark-results.md`): rules `1/6` & `3/3` (`0` wrong confident) vs removed `gemini-3.5-flash-lite` `6/6` & `2/3` (`1` wrong confident with gate; Bedrock `NOT_AUTHORIZED`).
+- **Running Cost (`2026-12-01`–`2026-12-31`):** Cost Explorer **`$0.00 USD`** (`-0.0000000108 USD`, `Estimated: true`) on Amplify Gen 3 Basic (`$0/mo`), Budget `opstrace-sentinel-monthly-5usd` at `$0.00 / $5.00`, production Postgres at **`9,831,667` bytes (~`9.38 MiB`)** of `1 GB` and **`2.79` BCU-hrs** of `100` BCU-hrs (`2026-12-30`). Bedrock is OFF (`$0.00`; un-deployed [`infra/bedrock-invocation-alarm.json`](../infra/bedrock-invocation-alarm.json)).
 
-## Practical Tip for Amplify Gen 3 Builders
+## Known Limits, Field Notes & Next Steps
 
-Keep `connect-src` in `next.config.ts` locked to the **exact** host parsed from `AMPLIFY_BACKEND_URL` / `AMPLIFY_BACKEND_PUBLIC_URL` instead of using `*.amplify.app` or `*.amazonaws.com` wildcards, and fail a Playwright E2E test on any `securitypolicyviolation` event during live sign-in (`e2e/story-flow.spec.ts`). Better Auth session calls and PostgREST requests hit a separate backend subdomain from the Next.js hosting domain, so asserting `securitypolicyviolation === []` in CI catches CSP/environment drift before users hit silent save failures.
-
----
-
-## Benchmarks & Evaluation Discipline
-
-We separate untuned baselines from rule sets expanded after inspecting misses:
-
-1. **8-Case Inspected Snapshot (`src/lib/__tests__/heldOutEval.test.ts`):** **`1/5` (`20%`)** diagnosis recall (`4` false refusals on unseen TLS cert expiry, Redis OOM, DNS SERVFAIL, HTTP 429), `3/3` correct refusals, **`0` wrong confident answers**, `25/25` citations.
-2. **Untuned Pre-Registered 15-Case Baseline (`src/data/preRegisteredBenchmark12.ts`, `2cc05f3`, AI-drafted; author review pending):** **`2/10`** overall recall (`0/7` unseen classes, `2/3` format variants), `8` false refusals, `5/5` non-failure safety (`0` wrong confident), `44/44` citations.
-3. **Held-Out Benchmark v2 (`df90898`, frozen vs `8704d0e`):** **`2/8` (`25%`)** exact 3-way verdict match (`hv2-03`, `hv2-04`), **`0/4`** diagnosis recall (`4` conservative false refusals), **`0/4` wrong confident answers**, `42/42` citations, and **`1/6` false reassurance** (`hv2-02`; [`docs/evidence/heldout-v2-raw-output-df90898.txt`](evidence/heldout-v2-raw-output-df90898.txt)). All 8 `hv2` cases were AI-drafted and frozen prior to one-shot evaluation.
-4. **Dev Set v3 (`44786b6`) & Dev Set v3.1 (*rules written with knowledge of these cases; measures coverage, not generalization*):** `dev set v3` reached `9/10` (`6/7` unseen, `3/3` variants, `0` wrong confident); `dev set v3.1` anchored `negation.ts` against positive failure idioms (`"not enough"`, `"no space left"`) to reach **`10/10`** coverage (`7/7` unseen, `3/3` variants, `5/5` safety, `44/44` citations), after which engine rules were **frozen**.
-5. **Companion Regression, DNS Progression & 9-Case 3-Way Run:** `scripts/benchmark-15.ts` (`5/5` diagnoses, `10/10` refusals, `0` wrong confident, `Rule of Three: 3/15`); DNS correlation progressed from `1/5` -> **tuned dev set, not held out** (`4/5` in `evidenceLoopHoldout.test.ts`, `ho-1` safe refusal) -> **fresh `4/4`** (`src/lib/__tests__/dnsRecoveryUnseen.test.ts`; small-sample caveat `Rule of Three: 3/4` up to ~75%); and the historical `0c1d390` 3-way run (`docs/benchmark-results.md`) used `gemini-3.5-flash-lite` via `LLM_PROVIDER=gemini` because Amazon Bedrock returned `NOT_AUTHORIZED`:
-
-| Setup (`0c1d390`, 9 unseen cases) | Diagnoses | Refusals | Wrong Confident | False Refusals | Citations |
-| --- | --- | --- | --- | --- | --- |
-| **(a) Rules Only (Deterministic Local Engine)** | `1 / 6` | `3 / 3` | `0` | `5` | `38 ok / 0 unverified` |
-| **(b) Gemini (`gemini-3.5-flash-lite`) Alone (Un-gated)** | `6 / 6` | `2 / 3` | `0` | `0` | `24 ok / 0 unverified` |
-| **(c) Gemini (`gemini-3.5-flash-lite`) + Citation/Refusal Gate** | `6 / 6` | `2 / 3` | `1` (`unseen-08`) | `0` | `25 ok / 0 unverified` |
-
----
-
-## What It Costs to Run
-
-Verified via read-only AWS CLI checks (`2026-12-01` through `2026-12-31` Cost Explorer, `aws budgets describe-budgets`, and `aws amplifygen3 branch get --name production -e production` sampled `2026-12-30T23:15+05:30`):
-
-| Service / Component | Measured Usage / Cost | Basic Allowance & Controls |
-| --- | --- | --- |
-| **AWS Cost Explorer (`2026-12-01`–`2026-12-31`, `Estimated: true`)** | **`$0.00 USD`** net (`-0.0000000108 USD`) | `$0/mo` Amplify Gen 3 Basic tier (`5` vCPU-hrs, `400` GB-hrs hosting) |
-| **AWS Budgets (`opstrace-sentinel-monthly-5usd`)** | `$0.00` actual / `$5.00` limit | Alerts at `$1` & `$3` actual, `$5` forecast |
-| **Amplify Gen 3 Postgres (`production`)** | **`9,831,667` bytes (~`9.38 MiB`)** · **`2.79` BCU-hrs** (`2` connections) | `1 GB` storage · `100` BCU-hrs/backend/month (sleeps when idle; pauses at limits) |
-| **Deterministic Rules Engine** | `$0.00` | Runs in-process inside Next.js API routes; zero LLM calls |
-| **Amazon Bedrock (`amazon.nova-micro-v1:0`)** | **Off in production (`$0.00`)** | Billed separately per token when enabled; caps (`5/hr` IP, `20/day` user, `200/day` global), PII redaction, and [`infra/bedrock-invocation-alarm.json`](../infra/bedrock-invocation-alarm.json) (JSON template only, not deployed) |
-
----
-
-## Known Limits, Field Notes & What I'd Do Differently
-
-- **Known Limits:**
-  - **No active LLM in production:** Unfamiliar failure signatures return conservative refusals (`1/5` snapshot recall; `2/10` pre-registered recall; `0/4` Held-Out v2 recall).
-  - **Provenance ≠ causal truth:** Verified `line_id` + `snippetHash` proves excerpt accuracy only. Co-occurring unrelated DB queries (`ClientRead` or small-table `seq_scan`) can still match a PgBouncer/pool pattern; engineers must verify before acting.
-  - **Persistence & deletion scope:** Signed-in PostgreSQL sessions keep cited excerpts and diagnosis text with no auto-expiry (`Delete session` / `Delete workspace` cascades); guest logs stay in browser `window.localStorage` (`opstrace:local:*`) while evaluation hits `/api/analyze` over HTTPS.
-  - **Hardening roadmap:** Scope `AmplifyGen3Execution` (`PowerUserAccess`) to least privilege and adopt nonce-based CSP.
+- **Limits:** No LLM in production (`1/5` snapshot recall); verified `line_id` + `snippetHash` proves excerpt accuracy, not causal truth (`ClientRead` or small-table scans still need human verification); signed-in Postgres sessions keep excerpts until **Delete session** / **Delete workspace** (`guest` uses `window.localStorage` + HTTPS `/api/analyze`); nonce CSP and least-privilege IAM remain roadmap items.
 - **Unedited Peer / Stranger Notes:**
 
 [STRANGER TEST NOTES]
 
-- **What I Would Do Differently Next Time:**
-  1. Write human-authored held-out incident captures **before** writing any forensic signature rule, avoiding post-hoc dev-set iteration on unfamiliar classes.
-  2. Verify AWS account Bedrock model authorization on Day 1 rather than after building the full Bedrock synthesis guardrail path.
-  3. Set up the AWS Agent Toolkit skill workflow from the first commit instead of adding it partway through hardening, and design the single centered workspace + `AnswerTrail` before building auxiliary panels.
+- **What I Would Do Differently:** Write human-authored held-out incidents *before* any rule, check Bedrock eligibility on Day 1, enable the AWS Agent Toolkit workflow upfront, and build the focused workspace + `AnswerTrail` first.
