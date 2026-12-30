@@ -1,10 +1,13 @@
 export type Gen3BackendHealthState = 'ready' | 'waking' | 'unconfigured';
 
+export const COLD_START_WAKING_MESSAGE = 'Waking the database, a few seconds';
+export const COLD_START_RETRY_LIMIT = 4;
+
 export class BackendWakingError extends Error {
   readonly code = 'BACKEND_WAKING';
 
   constructor(
-    message = 'AWS backend database is waking up from an idle pause (~15–60s). Guest / Local mode works immediately.'
+    message = `${COLD_START_WAKING_MESSAGE}.`
   ) {
     super(message);
     this.name = 'BackendWakingError';
@@ -21,8 +24,49 @@ export function isBackendWakingSignal(status: number, bodyText = ''): boolean {
 export function isBackendWakingError(err: unknown): boolean {
   if (err instanceof BackendWakingError) return true;
   if (!(err instanceof Error)) return false;
-  return /\b(waking up|paused|pausing|resuming|HTTP 503|HTTP 504|BACKEND_WAKING)\b/i.test(
+  return /\b(waking the database|waking up|paused|pausing|resuming|HTTP 503|HTTP 504|BACKEND_WAKING)\b/i.test(
     err.message
+  );
+}
+
+export interface RetryWakingOptions {
+  maxAttempts?: number;
+  delayMs?: number;
+  onWakingAttempt?: (attempt: number, maxAttempts: number) => void;
+  sleepFn?: (ms: number) => Promise<void>;
+}
+
+export async function retryWhileWaking<T>(
+  operation: (attempt: number) => Promise<T>,
+  options: RetryWakingOptions = {}
+): Promise<T> {
+  const maxAttempts = Math.max(1, options.maxAttempts ?? COLD_START_RETRY_LIMIT);
+  const delayMs = options.delayMs ?? 2500;
+  const sleepFn =
+    options.sleepFn ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+
+  let lastErr: unknown;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      return await operation(attempt);
+    } catch (err) {
+      if (!isBackendWakingError(err)) {
+        throw err;
+      }
+      lastErr = err;
+      options.onWakingAttempt?.(attempt, maxAttempts);
+      if (attempt < maxAttempts) {
+        await sleepFn(delayMs);
+      }
+    }
+  }
+
+  const detail =
+    lastErr instanceof Error && lastErr.message
+      ? ` (${lastErr.message})`
+      : '';
+  throw new BackendWakingError(
+    `Could not reach the AWS database after ${maxAttempts} attempts${detail}. Click Retry to try again.`
   );
 }
 

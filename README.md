@@ -58,7 +58,7 @@ npm run dev
 # 2. Static & automated verification
 npm run typecheck    # Strict TypeScript check
 npm run lint         # ESLint check
-npm test             # 144 Vitest tests across 23 suites
+npm test             # 148 Vitest tests across 24 suites
 npm run eval         # 4-scenario Golden Eval Harness
 npm run build        # Production Next.js build (required before deploy)
 ```

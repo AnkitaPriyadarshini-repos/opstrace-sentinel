@@ -122,11 +122,11 @@ export function TopBar({
 
         {awsBackendState === 'waking' && (
           <span
-            title="AWS backend database is waking up from an idle pause (~15–60s). Guest / Local mode stays ready."
+            title="Waking the database, a few seconds"
             className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-amber-500/30 bg-amber-500/[0.1] px-2 py-0.5 font-sans text-[11px] font-medium text-amber-300"
           >
             <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
-            <span>Waking AWS…</span>
+            <span>Waking the database, a few seconds</span>
           </span>
         )}
 

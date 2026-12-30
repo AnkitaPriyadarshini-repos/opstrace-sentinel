@@ -184,12 +184,12 @@ export function AuthGateModal({
             </div>
 
             {(awsBackendState === 'waking' || isBackendWakingError(error ? new Error(error) : null)) && (
-              <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/[0.08] px-3 py-2 text-[11px] text-amber-200">
+              <div
+                role="status"
+                className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/[0.08] px-3 py-2 text-[11px] text-amber-200"
+              >
                 <Loader2 className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin text-amber-300" />
-                <span>
-                  AWS backend is waking up from an idle pause (~15–60s). You can retry shortly or
-                  continue in Guest / Local Mode immediately.
-                </span>
+                <span>Waking the database, a few seconds. Retry once the database is ready.</span>
               </div>
             )}
 

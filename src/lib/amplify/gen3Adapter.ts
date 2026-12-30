@@ -329,23 +329,27 @@ export class AmplifyGen3BackendAdapter implements OpsTraceBackendService {
   }
 
   private async refreshSessionFromProxy(): Promise<AuthUser | null> {
+    let res: Response;
     try {
-      const res = await fetch('/api/gen3/auth', {
+      res = await fetch('/api/gen3/auth', {
         method: 'GET',
         credentials: 'same-origin',
         cache: 'no-store',
       });
-      if (!res.ok) return null;
-      const data = (await res.json()) as { user?: AuthUser | null; jwt?: string | null };
-      if (!data.user || !data.jwt) {
-        this.persistStoredAuth(null, null);
-        return null;
-      }
-      this.persistStoredAuth(data.user, data.jwt);
-      return data.user;
     } catch {
+      throw new BackendWakingError();
+    }
+    if (isBackendWakingSignal(res.status)) {
+      throw new BackendWakingError();
+    }
+    if (!res.ok) return null;
+    const data = (await res.json()) as { user?: AuthUser | null; jwt?: string | null };
+    if (!data.user || !data.jwt) {
+      this.persistStoredAuth(null, null);
       return null;
     }
+    this.persistStoredAuth(data.user, data.jwt);
+    return data.user;
   }
 
   async getCurrentUser(): Promise<AuthUser | null> {

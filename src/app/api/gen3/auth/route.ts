@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getGen3PublicClientConfig } from '@/lib/amplify/gen3Adapter';
-import { isBackendWakingSignal } from '@/lib/amplify/keepAlive';
+import {
+  BackendWakingError,
+  COLD_START_WAKING_MESSAGE,
+  isBackendWakingSignal,
+} from '@/lib/amplify/keepAlive';
 import {
   checkGen3AuthRateLimitAsync,
   extractClientKeys,
@@ -91,6 +95,9 @@ async function exchangeCookieForJwt(
     headers,
     cache: 'no-store',
   });
+  if (isBackendWakingSignal(sessionRes.status)) {
+    throw new BackendWakingError(`${COLD_START_WAKING_MESSAGE}.`);
+  }
   if (!sessionRes.ok) {
     return { user: null, jwt: null };
   }
@@ -107,6 +114,9 @@ async function exchangeCookieForJwt(
     headers,
     cache: 'no-store',
   });
+  if (isBackendWakingSignal(tokenRes.status)) {
+    throw new BackendWakingError(`${COLD_START_WAKING_MESSAGE}.`);
+  }
   if (!tokenRes.ok) {
     return { user: null, jwt: null };
   }
@@ -164,7 +174,18 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(result, {
       headers: { 'Cache-Control': 'no-store' },
     });
-  } catch {
+  } catch (err) {
+    if (err instanceof BackendWakingError) {
+      return NextResponse.json(
+        {
+          user: null,
+          jwt: null,
+          code: 'BACKEND_WAKING',
+          error: COLD_START_WAKING_MESSAGE,
+        },
+        { status: 503 }
+      );
+    }
     return NextResponse.json({ user: null, jwt: null });
   }
 }
@@ -261,7 +282,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           error:
-            'AWS backend database is waking up from an idle pause (~15–60s). Retry shortly or use Guest / Local mode.',
+            `${COLD_START_WAKING_MESSAGE}. Please retry shortly.`,
           code: 'BACKEND_WAKING',
         },
         { status: 503 }
@@ -286,7 +307,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(
           {
             error:
-              'AWS backend database is waking up from an idle pause (~15–60s). Retry shortly or use Guest / Local mode.',
+              `${COLD_START_WAKING_MESSAGE}. Please retry shortly.`,
             code: 'BACKEND_WAKING',
           },
           { status: 503 }
@@ -380,7 +401,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           error:
-            'AWS backend database is waking up from an idle pause (~15–60s). Retry shortly or use Guest / Local mode.',
+            `${COLD_START_WAKING_MESSAGE}. Please retry shortly.`,
           code: 'BACKEND_WAKING',
         },
         { status: 503 }
@@ -405,7 +426,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(
           {
             error:
-              'AWS backend database is waking up from an idle pause (~15–60s). Retry shortly or use Guest / Local mode.',
+              `${COLD_START_WAKING_MESSAGE}. Please retry shortly.`,
             code: 'BACKEND_WAKING',
           },
           { status: 503 }

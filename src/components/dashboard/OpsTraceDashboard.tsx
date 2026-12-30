@@ -21,7 +21,13 @@ import {
 } from '@/data/demoIncident';
 import { CustomLogSample } from '@/data/sampleLogs';
 import { getClientAuthHeaders } from '@/lib/amplify/client';
-import { isBackendWakingError } from '@/lib/amplify/keepAlive';
+import {
+  BackendWakingError,
+  COLD_START_RETRY_LIMIT,
+  COLD_START_WAKING_MESSAGE,
+  isBackendWakingError,
+  retryWhileWaking,
+} from '@/lib/amplify/keepAlive';
 import { getBackendService } from '@/lib/backend';
 import {
   inferDocumentCategory,
@@ -67,6 +73,17 @@ function OpsTraceDashboardInner() {
   const [mode, setMode] = useState<ExecutionMode>('local');
   const [health, setHealth] = useState<RuntimeHealth | null>(null);
   const [awsBackendState, setAwsBackendState] = useState<'ready' | 'waking' | 'unknown'>('unknown');
+  const [awsWakeState, setAwsWakeState] = useState<{
+    status: 'idle' | 'waking' | 'error';
+    attempt: number;
+    maxAttempts: number;
+    message: string;
+  }>({
+    status: 'idle',
+    attempt: 0,
+    maxAttempts: COLD_START_RETRY_LIMIT,
+    message: '',
+  });
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
@@ -197,13 +214,6 @@ function OpsTraceDashboardInner() {
       providerHint?: RuntimeHealth['backendProvider']
     ) => {
       const svc = getBackendService(targetMode, providerHint);
-      const currentUser = await svc.getCurrentUser();
-      setUser(currentUser);
-
-      if (targetMode === 'aws' && !currentUser) {
-        setAuthModalOpen(true);
-        return false;
-      }
 
       if (targetMode === 'aws') {
         setIsHydratingWorkspace(true);
@@ -215,75 +225,132 @@ function OpsTraceDashboardInner() {
       }
 
       try {
-        let loadedWorkspaces = await svc.listWorkspaces();
-        if (targetMode === 'aws' && loadedWorkspaces.length === 0 && currentUser) {
-          const seededWs = await svc.createWorkspace({
-            name: DEMO_WORKSPACE.name,
-            description: DEMO_WORKSPACE.description,
-            environment: DEMO_WORKSPACE.environment,
+        const loadWorkspacePayload = async () => {
+          const currentUser = await svc.getCurrentUser();
+          setUser(currentUser);
+
+          if (targetMode === 'aws' && !currentUser) {
+            setAuthModalOpen(true);
+            return { needsAuth: true as const, hasSessions: false };
+          }
+
+          let loadedWorkspaces = await svc.listWorkspaces();
+          if (targetMode === 'aws' && loadedWorkspaces.length === 0 && currentUser) {
+            const seededWs = await svc.createWorkspace({
+              name: DEMO_WORKSPACE.name,
+              description: DEMO_WORKSPACE.description,
+              environment: DEMO_WORKSPACE.environment,
+            });
+            await Promise.all(
+              DEMO_DOCUMENTS.map((doc) =>
+                svc.uploadDocument({
+                  workspaceId: seededWs.id,
+                  title: doc.title,
+                  fileName: doc.fileName,
+                  fileType: doc.fileType,
+                  category: doc.category,
+                  content: doc.content,
+                  summary: doc.summary,
+                })
+              )
+            );
+            loadedWorkspaces = [seededWs];
+          }
+
+          const nextWorkspaces =
+            loadedWorkspaces.length > 0
+              ? loadedWorkspaces
+              : targetMode === 'local'
+                ? [DEMO_WORKSPACE]
+                : [];
+          setWorkspaces(nextWorkspaces);
+
+          const selectedWsId =
+            preferredWorkspaceId && nextWorkspaces.some((w) => w.id === preferredWorkspaceId)
+              ? preferredWorkspaceId
+              : (nextWorkspaces[0]?.id ?? '');
+
+          setActiveWorkspaceId(selectedWsId);
+
+          if (selectedWsId) {
+            const [docs, sess] = await Promise.all([
+              svc.listDocuments(selectedWsId),
+              svc.listSessions(selectedWsId),
+            ]);
+            setDocuments(docs);
+            setSelectedDocumentId(docs[0]?.id ?? null);
+            setInspectedDocId(null);
+            setSessions(sess);
+            setActiveSessionId(preserveWelcome ? null : (sess[0]?.id ?? null));
+            setIsTraceOpen(false);
+            setLiveSteps([]);
+            return { needsAuth: false as const, hasSessions: sess.length > 0 };
+          } else {
+            setDocuments([]);
+            setSelectedDocumentId(null);
+            setSessions([]);
+            setActiveSessionId(null);
+            setIsTraceOpen(false);
+            return { needsAuth: false as const, hasSessions: false };
+          }
+        };
+
+        const outcome =
+          targetMode === 'aws'
+            ? await retryWhileWaking(
+                async (attempt) => {
+                  if (attempt > 1) {
+                    setAwsBackendState('waking');
+                    setAwsWakeState({
+                      status: 'waking',
+                      attempt,
+                      maxAttempts: COLD_START_RETRY_LIMIT,
+                      message: COLD_START_WAKING_MESSAGE,
+                    });
+                  }
+                  try {
+                    return await loadWorkspacePayload();
+                  } catch (err) {
+                    if (isBackendWakingError(err)) {
+                      setAwsBackendState('waking');
+                      setAwsWakeState({
+                        status: 'waking',
+                        attempt,
+                        maxAttempts: COLD_START_RETRY_LIMIT,
+                        message: COLD_START_WAKING_MESSAGE,
+                      });
+                    }
+                    throw err;
+                  }
+                },
+                { maxAttempts: COLD_START_RETRY_LIMIT, delayMs: 2500 }
+              )
+            : await loadWorkspacePayload();
+
+        if (targetMode === 'aws') {
+          setAwsBackendState('ready');
+          setAwsWakeState({
+            status: 'idle',
+            attempt: 0,
+            maxAttempts: COLD_START_RETRY_LIMIT,
+            message: '',
           });
-          await Promise.all(
-            DEMO_DOCUMENTS.map((doc) =>
-              svc.uploadDocument({
-                workspaceId: seededWs.id,
-                title: doc.title,
-                fileName: doc.fileName,
-                fileType: doc.fileType,
-                category: doc.category,
-                content: doc.content,
-                summary: doc.summary,
-              })
-            )
-          );
-          loadedWorkspaces = [seededWs];
         }
-
-        const nextWorkspaces =
-          loadedWorkspaces.length > 0
-            ? loadedWorkspaces
-            : targetMode === 'local'
-              ? [DEMO_WORKSPACE]
-              : [];
-        setWorkspaces(nextWorkspaces);
-
-        const selectedWsId =
-          preferredWorkspaceId && nextWorkspaces.some((w) => w.id === preferredWorkspaceId)
-            ? preferredWorkspaceId
-            : (nextWorkspaces[0]?.id ?? '');
-
-        setActiveWorkspaceId(selectedWsId);
-
-        if (selectedWsId) {
-          const [docs, sess] = await Promise.all([
-            svc.listDocuments(selectedWsId),
-            svc.listSessions(selectedWsId),
-          ]);
-          setDocuments(docs);
-          setSelectedDocumentId(docs[0]?.id ?? null);
-          setInspectedDocId(null);
-          setSessions(sess);
-          setActiveSessionId(preserveWelcome ? null : (sess[0]?.id ?? null));
-          setIsTraceOpen(false);
-          setLiveSteps([]);
-          return sess.length > 0;
-        } else {
-          setDocuments([]);
-          setSelectedDocumentId(null);
-          setSessions([]);
-          setActiveSessionId(null);
-          setIsTraceOpen(false);
-          return false;
-        }
+        return outcome.hasSessions;
       } catch (err) {
-        if (targetMode === 'aws' && isBackendWakingError(err)) {
-          setAwsBackendState('waking');
-          setMode('local');
-          setWorkspaces([DEMO_WORKSPACE]);
-          setActiveWorkspaceId(DEMO_WORKSPACE_ID);
-          setDocuments(DEMO_DOCUMENTS);
-          setSelectedDocumentId(DEMO_DOCUMENTS[0]?.id ?? null);
-          setSessions([]);
-          setActiveSessionId(null);
+        if (targetMode === 'aws') {
+          // Never silently fall back to localStorage when AWS mode is waking or failing.
+          const isWaking = isBackendWakingError(err);
+          setAwsBackendState(isWaking ? 'waking' : 'unknown');
+          setAwsWakeState({
+            status: 'error',
+            attempt: COLD_START_RETRY_LIMIT,
+            maxAttempts: COLD_START_RETRY_LIMIT,
+            message:
+              err instanceof Error
+                ? err.message
+                : 'Unable to reach the AWS database. Click Retry to try again.',
+          });
           return false;
         }
         throw err;
@@ -311,19 +378,24 @@ function OpsTraceDashboardInner() {
               setAwsBackendState(data.backendStatus);
             }
             detectedProvider = data.backendProvider;
-            if (data.recommendedMode === 'aws' && data.backendStatus !== 'waking') {
-              const existingAwsUser = await getBackendService(
-                'aws',
-                data.backendProvider
-              ).getCurrentUser();
-              detectedMode = existingAwsUser ? 'aws' : 'local';
+            if (data.recommendedMode === 'aws') {
+              try {
+                const existingAwsUser = await getBackendService(
+                  'aws',
+                  data.backendProvider
+                ).getCurrentUser();
+                detectedMode = existingAwsUser ? 'aws' : 'local';
+              } catch (err) {
+                // If an active AWS session hits a waking backend, stay in AWS mode and retry cleanly.
+                detectedMode = isBackendWakingError(err) ? 'aws' : 'local';
+              }
             } else {
               detectedMode = 'local';
             }
           }
         }
       } catch {
-        // Default safely to local mode
+        // Initial health check error only defaults when not already committed to AWS mode
       }
 
       if (!cancelled) {
@@ -375,61 +447,84 @@ function OpsTraceDashboardInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isBootstrapping]);
 
-  useEffect(() => {
-    if (awsBackendState !== 'waking') return;
-    let cancelled = false;
-    const timer = window.setInterval(async () => {
-      try {
-        const res = await fetch('/api/health?probe=1', { cache: 'no-store' });
-        if (!res.ok || cancelled) return;
-        const data = (await res.json()) as RuntimeHealth;
-        setHealth(data);
-        if (data.backendStatus === 'ready') {
-          setAwsBackendState('ready');
-        }
-      } catch {
-        // Keep polling while waking
-      }
-    }, 8000);
-    return () => {
-      cancelled = true;
-      window.clearInterval(timer);
-    };
-  }, [awsBackendState]);
+  async function connectAwsWithRetries(): Promise<boolean> {
+    if (!health?.amplifyConfigured && !health?.gen3Configured) {
+      setAuthModalOpen(true);
+      return false;
+    }
 
-  async function handleToggleMode(nextMode: ExecutionMode) {
-    if (nextMode === mode) return;
-    if (nextMode === 'aws') {
-      if (!health?.amplifyConfigured && !health?.gen3Configured) {
-        setAuthModalOpen(true);
-        return;
-      }
-      try {
-        const probeRes = await fetch('/api/health?probe=1', { cache: 'no-store' });
-        if (probeRes.ok) {
+    setMode('aws');
+    setAwsWakeState({
+      status: 'waking',
+      attempt: 1,
+      maxAttempts: COLD_START_RETRY_LIMIT,
+      message: COLD_START_WAKING_MESSAGE,
+    });
+
+    try {
+      const existingUser = await retryWhileWaking(
+        async (attempt) => {
+          setAwsBackendState('waking');
+          setAwsWakeState({
+            status: 'waking',
+            attempt,
+            maxAttempts: COLD_START_RETRY_LIMIT,
+            message: COLD_START_WAKING_MESSAGE,
+          });
+          const probeRes = await fetch('/api/health?probe=1', { cache: 'no-store' });
+          if (!probeRes.ok) {
+            throw new BackendWakingError(`${COLD_START_WAKING_MESSAGE} (HTTP ${probeRes.status}).`);
+          }
           const probeData = (await probeRes.json()) as RuntimeHealth;
           setHealth(probeData);
           if (probeData.backendStatus === 'waking') {
-            setAwsBackendState('waking');
-            setAuthModalOpen(true);
-            return;
+            throw new BackendWakingError(COLD_START_WAKING_MESSAGE);
           }
-          if (probeData.backendStatus === 'ready') {
-            setAwsBackendState('ready');
-          }
-        }
-      } catch {
-        // Fall through cleanly to session check
-      }
-      const existingAwsUser = await getBackendService(
-        'aws',
-        health?.backendProvider
-      ).getCurrentUser();
-      if (!existingAwsUser) {
+          setAwsBackendState('ready');
+          return getBackendService('aws', probeData.backendProvider).getCurrentUser();
+        },
+        { maxAttempts: COLD_START_RETRY_LIMIT, delayMs: 2500 }
+      );
+
+      setAwsWakeState({
+        status: 'idle',
+        attempt: 0,
+        maxAttempts: COLD_START_RETRY_LIMIT,
+        message: '',
+      });
+      if (!existingUser) {
         setAuthModalOpen(true);
-        return;
+        return false;
       }
+      await hydrateWorkspaceData('aws', undefined, false, health?.backendProvider);
+      return true;
+    } catch (err) {
+      setAwsBackendState('waking');
+      setAwsWakeState({
+        status: 'error',
+        attempt: COLD_START_RETRY_LIMIT,
+        maxAttempts: COLD_START_RETRY_LIMIT,
+        message:
+          err instanceof Error
+            ? err.message
+            : 'AWS database did not wake up in time. Click Retry to try again.',
+      });
+      return false;
     }
+  }
+
+  async function handleToggleMode(nextMode: ExecutionMode) {
+    if (nextMode === mode && awsWakeState.status !== 'error') return;
+    if (nextMode === 'aws') {
+      await connectAwsWithRetries();
+      return;
+    }
+    setAwsWakeState({
+      status: 'idle',
+      attempt: 0,
+      maxAttempts: COLD_START_RETRY_LIMIT,
+      message: '',
+    });
     setMode(nextMode);
     await hydrateWorkspaceData(
       nextMode,
@@ -1486,6 +1581,12 @@ function OpsTraceDashboardInner() {
           onSignOut={() => {
             void backend.signOut().then(async () => {
               setMode('local');
+              setAwsWakeState({
+                status: 'idle',
+                attempt: 0,
+                maxAttempts: COLD_START_RETRY_LIMIT,
+                message: '',
+              });
               setSessions([]);
               setActiveSessionId(null);
               setLiveSteps([]);
@@ -1495,6 +1596,33 @@ function OpsTraceDashboardInner() {
             });
           }}
         />
+
+        {awsWakeState.status === 'waking' && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/30 bg-amber-500/[0.08] px-4 py-2 font-sans text-xs text-amber-200"
+          >
+            <span>
+              {awsWakeState.message} (attempt {awsWakeState.attempt} of {awsWakeState.maxAttempts})
+            </span>
+          </div>
+        )}
+
+        {awsWakeState.status === 'error' && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-2 border-b border-rose-500/35 bg-rose-500/[0.1] px-4 py-2 font-sans text-xs text-rose-200"
+          >
+            <span>{awsWakeState.message}</span>
+            <button
+              type="button"
+              onClick={() => void connectAwsWithRetries()}
+              className="shrink-0 rounded-md border border-rose-400/40 bg-black/70 px-3 py-1 font-sans text-xs font-medium text-rose-100 hover:bg-black"
+            >
+              Retry
+            </button>
+          </div>
+        )}
 
         <main className="flex min-h-0 min-w-0 flex-1 overflow-hidden overflow-x-hidden">
           {isStoryActive && storyStep ? (
