@@ -1,5 +1,7 @@
 'use client';
 
+import { DataSafetyNotice } from '@/components/incident/DataSafetyNotice';
+
 import { useRef, useState } from 'react';
 import {
   FileCode2,
@@ -31,6 +33,7 @@ interface SidebarProps {
   onDeleteDocument: (documentId: string) => Promise<void>;
   onSelectDocument: (doc: KnowledgeDocument) => void;
   onSelectSession: (sessionId: string) => void;
+  isSignedIn?: boolean;
 }
 
 function getFileIcon(ext: KnowledgeDocument['fileType']) {
@@ -57,6 +60,7 @@ export function Sidebar({
   onDeleteDocument,
   onSelectDocument,
   onSelectSession,
+  isSignedIn = false,
 }: SidebarProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [isCreatingWs, setIsCreatingWs] = useState(false);
@@ -188,6 +192,8 @@ export function Sidebar({
               {documents.length}
             </span>
           </div>
+
+          <DataSafetyNotice isSignedIn={isSignedIn} compact className="mb-2" />
 
           <div
             onDragOver={(e) => {

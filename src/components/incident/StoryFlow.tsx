@@ -1,5 +1,7 @@
 'use client';
 
+import { DataSafetyNotice } from './DataSafetyNotice';
+
 import { useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -38,6 +40,7 @@ import {
 export type StoryStepId = 'alert' | 'investigate' | 'add-evidence' | 'verdict' | 'report';
 
 interface StoryFlowProps {
+  isSignedIn?: boolean;
   currentStep: StoryStepId;
   isRunning: boolean;
   errorMessage: string | null;
@@ -70,6 +73,7 @@ function formatLineRange(startLine: number, endLine: number): string {
 }
 
 export function StoryFlow({
+  isSignedIn = false,
   currentStep,
   isRunning,
   errorMessage,
@@ -333,6 +337,9 @@ export function StoryFlow({
                     You&apos;re the only engineer on call. Customers can&apos;t log in, and
                     restarting the database is tempting. See what the evidence supports first.
                   </p>
+                  <p className="font-sans text-xs font-medium text-[#d4d4d8]">
+                    Get a cause with cited log lines, or a clear &apos;not enough evidence&apos;.
+                  </p>
                 </div>
 
                 <div tabIndex={0} className="rounded-xl border border-white/[0.06] bg-black/80 px-3.5 py-3 font-mono text-[11.5px] leading-relaxed text-[#d4d4d8] overflow-x-auto focus:outline-none focus:ring-1 focus:ring-white/25">
@@ -394,6 +401,7 @@ export function StoryFlow({
                   <div className="h-px flex-1 bg-white/[0.06]" />
                 </div>
 
+                <DataSafetyNotice isSignedIn={isSignedIn} />
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <button
                     type="button"
@@ -632,6 +640,7 @@ export function StoryFlow({
                   )}
                 </div>
 
+                <DataSafetyNotice isSignedIn={isSignedIn} />
                 <textarea
                   id="story-evidence-input"
                   rows={4}

@@ -1,5 +1,7 @@
 'use client';
 
+import { DataSafetyNotice } from './DataSafetyNotice';
+
 import Link from 'next/link';
 import { FormEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -70,6 +72,7 @@ export interface RecheckDeltaSummary {
 }
 
 interface IncidentChatProps {
+  isSignedIn?: boolean;
   workspace: Workspace | null;
   session: IncidentSession | null;
   engineUsed?: string;
@@ -384,6 +387,7 @@ function CheckoutNextStepsBody() {
 }
 
 export function IncidentChat({
+  isSignedIn = false,
   workspace,
   session,
   engineUsed = 'local-engine',
@@ -984,6 +988,8 @@ export function IncidentChat({
                 </div>
               )}
 
+              <DataSafetyNotice isSignedIn={isSignedIn} compact className="mb-2" />
+
               <textarea
                 ref={welcomeTextareaRef}
                 value={input}
@@ -1436,7 +1442,9 @@ export function IncidentChat({
                       {keyEvidenceBullets.length > 0 && (
                         <div className="space-y-2">
                           <h4 className="font-sans text-xs font-medium uppercase tracking-[0.05em] text-[#71717a]">
-                            Key Evidence
+                            {isInitialCheckoutBrief(msg.content)
+                              ? 'Summary (written):'
+                              : 'Key Evidence'}
                           </h4>
                           <ul className="list-disc space-y-1.5 pl-5 font-sans text-sm leading-relaxed text-[#d4d4d8] marker:text-emerald-400/70">
                             {keyEvidenceBullets.map((bullet, idx) => (
@@ -1662,7 +1670,9 @@ export function IncidentChat({
                 </div>
               )}
 
-              <textarea
+                    <DataSafetyNotice isSignedIn={isSignedIn} compact />
+
+                    <textarea
                       value={recheckInput}
                       onChange={(e) => setRecheckInput(e.target.value)}
                       rows={3}
@@ -1827,6 +1837,8 @@ export function IncidentChat({
                   </button>
                 </div>
               )}
+
+              <DataSafetyNotice isSignedIn={isSignedIn} compact className="mb-1.5" />
 
               <div className="flex w-full min-w-0 items-end gap-2">
                 <button

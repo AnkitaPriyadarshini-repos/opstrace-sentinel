@@ -1385,11 +1385,13 @@ function OpsTraceDashboardInner() {
   }
 
   const isStoryActive = storyStep !== null;
+  const isSignedIn = Boolean(user && mode === 'aws' && user.provider !== 'local');
 
   return (
     <div className="flex h-dvh w-full overflow-hidden overflow-x-hidden bg-black text-[#f4f4f5]">
       {!isStoryActive && isSidebarOpen && (
         <Sidebar
+          isSignedIn={isSignedIn}
           workspaces={workspaces}
           activeWorkspaceId={activeWorkspaceId}
           documents={documents}
@@ -1445,6 +1447,7 @@ function OpsTraceDashboardInner() {
         <main className="flex min-h-0 min-w-0 flex-1 overflow-hidden overflow-x-hidden">
           {isStoryActive && storyStep ? (
             <StoryFlow
+              isSignedIn={isSignedIn}
               currentStep={storyStep}
               isRunning={isStoryRunning}
               errorMessage={storyError}
@@ -1468,6 +1471,7 @@ function OpsTraceDashboardInner() {
           ) : (
           <>
           <IncidentChat
+            isSignedIn={isSignedIn}
             workspace={activeWorkspace}
             session={activeSession}
             engineUsed={
