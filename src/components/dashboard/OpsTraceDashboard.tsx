@@ -856,7 +856,11 @@ function OpsTraceDashboardInner() {
       };
 
       const persisted = await backend.saveSession(completedSession);
-      setSessions((prev) => prev.map((s) => (s.id === sessionId ? persisted : s)));
+      setSessions((prev) =>
+        prev.some((s) => s.id === sessionId)
+          ? prev.map((s) => (s.id === sessionId ? persisted : s))
+          : [persisted, ...prev]
+      );
       setActiveSessionId(persisted.id);
 
       if (options?.isEvidenceRecheck) {
