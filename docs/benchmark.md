@@ -65,9 +65,9 @@ Observed snapshot (not a pass/fail gate). Expected labels assigned by the author
 
 ---
 
-## 3. Pre-Registered 9-Case 3-Way Evaluation (`scripts/benchmark-3way.ts`, Commit `0c1d390`)
+## 3. Historical Development Experiment on 9 Synthetic Cases (`scripts/benchmark-3way.ts`, Commit `0c1d390`)
 
-> **Live Model Note:** Run at `2026-12-28T20:59:15.118Z` using `gemini-3.5-flash-lite` via OpsTrace's OpenAI-compatible provider switch (`LLM_PROVIDER=gemini`). **Amazon Bedrock was not authorized/invoked on this AWS account (`NOT_AUTHORIZED` / account-level hold), so Bedrock produced none of these figures.** Raw results archived in [`docs/benchmark-results.md`](benchmark-results.md).
+> **Historical Experiment Note (Not a Product Feature):** Run during development at `2026-12-28T20:59:15.118Z` on 9 synthetic cases (`n=9`) using `gemini-3.5-flash-lite` via a temporary OpenAI-compatible provider switch (`LLM_PROVIDER=gemini`, later removed from the codebase). Small-`n` caveat: with only `6` grounded cases and `3` refusal cases (`Rule of Three`: up to ~33% overall error bound and up to ~100% on `n=3`), these counts do not generalize beyond this sample. **Amazon Bedrock was not authorized/invoked on this AWS account (`NOT_AUTHORIZED` / account-level hold, AWS Support case open), so Bedrock produced none of these figures.** Raw results archived in [`docs/benchmark-results.md`](benchmark-results.md).
 
 | Setup | Diagnoses | Refusals | Wrong Confident | False Refusals | Cause Match | Req Lines | Citations |
 | --- | --- | --- | --- | --- | --- | --- | --- |
