@@ -12,6 +12,9 @@ interface AxeResultSummary {
 }
 
 async function runAxeCriticalCheck(page: Page, label: string): Promise<AxeResultSummary> {
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {})))
+  );
   await page.addScriptTag({ path: axePath });
   const results = await page.evaluate(async () => {
     const axe = (window as unknown as {
