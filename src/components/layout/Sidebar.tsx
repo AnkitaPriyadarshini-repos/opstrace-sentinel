@@ -12,7 +12,12 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { cn, formatBytes } from '@/lib/utils';
+import {
+  cn,
+  formatBytes,
+  NO_FAILURE_SIGNATURE_BADGE_LABEL,
+  NO_FAILURE_SIGNATURE_MESSAGE,
+} from '@/lib/utils';
 import {
   EnvironmentTier,
   IncidentSession,
@@ -404,7 +409,17 @@ export function Sidebar({
                       <div className="truncate font-sans text-xs font-medium">{session.title}</div>
                       <div className="mt-0.5 flex items-center justify-between font-mono text-[10px] text-[#a1a1aa] tabular-nums">
                         <span>{session.severity.toUpperCase()}</span>
-                        <span>{session.verdict}</span>
+                        <span
+                          title={
+                            session.verdict === 'no_failure_signature_found'
+                              ? NO_FAILURE_SIGNATURE_MESSAGE
+                              : undefined
+                          }
+                        >
+                          {session.verdict === 'no_failure_signature_found'
+                            ? NO_FAILURE_SIGNATURE_BADGE_LABEL
+                            : session.verdict}
+                        </span>
                       </div>
                     </button>
                     {onDeleteSession && (

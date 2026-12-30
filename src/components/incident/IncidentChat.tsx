@@ -48,7 +48,7 @@ import {
   DependencyNodeStatus,
   EpisodicRecallItem,
 } from '@/lib/incident/verification';
-import { cn, formatTimeShort, resolveUiVerdictLabel } from '@/lib/utils';
+import { cn, formatTimeShort, NO_FAILURE_SIGNATURE_MESSAGE, resolveUiVerdictLabel } from '@/lib/utils';
 import {
   AnalysisVerdict,
   CitationExcerpt,
@@ -1256,9 +1256,7 @@ export function IncidentChat({
                     </p>
                     {isNoSignature && (
                       <p className="font-sans text-xs leading-relaxed text-amber-200/90">
-                        No known failure rule matched these scanned lines. Absence of a signature is
-                        not proof the system is healthy — missing logs or uncovered faults may still
-                        exist.
+                        {NO_FAILURE_SIGNATURE_MESSAGE}
                       </p>
                     )}
                   </div>

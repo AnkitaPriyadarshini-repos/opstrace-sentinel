@@ -231,4 +231,77 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
     await runAxeCriticalCheck(page, '/ (Delete workspace error fallback alert)');
     await page.getByRole('button', { name: 'Cancel' }).click();
   });
+
+  test('signs in on deployed Amplify Gen 3 backend with zero CSP violations and persists workspace + document across reload', async ({
+    page,
+  }) => {
+    const email = process.env.E2E_SIGNED_IN_EMAIL;
+    const password = process.env.E2E_SIGNED_IN_PASSWORD;
+    test.skip(
+      !email || !password,
+      'Skipped locally: runs against deployed Amplify Gen 3 backend when E2E_SIGNED_IN_EMAIL and E2E_SIGNED_IN_PASSWORD are provided.'
+    );
+
+    const cspConsoleErrors: string[] = [];
+    const pageErrors: string[] = [];
+    await page.addInitScript(() => {
+      const win = window as unknown as {
+        __cspViolations: Array<{ directive: string; blockedURI: string }>;
+      };
+      win.__cspViolations = [];
+      window.addEventListener('securitypolicyviolation', (e) => {
+        win.__cspViolations.push({
+          directive: e.violatedDirective,
+          blockedURI: e.blockedURI,
+        });
+      });
+    });
+    page.on('console', (msg) => {
+      if (msg.type() === 'error' && /content security policy|csp|refused to connect/i.test(msg.text())) {
+        cspConsoleErrors.push(msg.text());
+      }
+    });
+    page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+    await page.goto('/?scenario=checkout-502', { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: /AWS · Auth\/DB/i }).click();
+    const authDialog = page.getByRole('dialog');
+    await expect(authDialog).toBeVisible({ timeout: 10_000 });
+    await authDialog.locator('input[type="email"]').fill(email!);
+    await authDialog.locator('input[type="password"]').fill(password!);
+    await authDialog.locator('button[type="submit"]').click();
+    await expect(authDialog).toBeHidden({ timeout: 15_000 });
+
+    const wsName = `csp-persist-${Date.now()}`;
+    await page.getByTitle('New workspace').click();
+    await page.getByPlaceholder('payments-edge-prod').fill(wsName);
+    await page.getByRole('button', { name: 'Create' }).click();
+    await expect(page.getByRole('button', { name: wsName })).toBeVisible({ timeout: 15_000 });
+
+    await page.locator('aside input[type="file"]').setInputFiles({
+      name: 'csp-persist-check.log',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('2026-12-30T07:00:00Z ERROR auth-service connection timed out\n', 'utf8'),
+    });
+    await expect(page.getByText('csp-persist-check.log')).toBeVisible({ timeout: 15_000 });
+
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(page.getByRole('button', { name: wsName })).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('button', { name: wsName }).click();
+    await expect(page.getByText('csp-persist-check.log')).toBeVisible({ timeout: 15_000 });
+
+    // Clean up test workspace via UI delete confirmation dialog
+    await page.getByLabel(`Delete workspace ${wsName}`).click();
+    await page.getByRole('button', { name: /Confirm delete workspace/i }).click();
+    await expect(page.getByRole('button', { name: wsName })).toHaveCount(0, { timeout: 15_000 });
+
+    const cspViolations = await page.evaluate(
+      () =>
+        (window as unknown as { __cspViolations?: Array<{ directive: string; blockedURI: string }> })
+          .__cspViolations ?? []
+    );
+    expect(cspViolations).toEqual([]);
+    expect(cspConsoleErrors).toEqual([]);
+    expect(pageErrors).toEqual([]);
+  });
 });

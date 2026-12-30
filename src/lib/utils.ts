@@ -46,6 +46,11 @@ export function formatTimeShort(iso: string): string {
   });
 }
 
+export const NO_FAILURE_SIGNATURE_MESSAGE =
+  'No known failure signature matched. This is not evidence that the system is healthy.';
+
+export const NO_FAILURE_SIGNATURE_BADGE_LABEL = 'NO MATCHED RULE';
+
 export function getVerdictDisplayLabel(
   verdict: AnalysisVerdict,
   engineUsed = 'local-engine'
@@ -54,7 +59,7 @@ export function getVerdictDisplayLabel(
     return 'Refused — Missing Evidence';
   }
   if (verdict === 'no_failure_signature_found') {
-    return 'No Failure Signature Found (not proof of health — check other logs)';
+    return NO_FAILURE_SIGNATURE_MESSAGE;
   }
   if (verdict === 'refuted_alternative') {
     return 'Alternative Hypothesis';
@@ -92,7 +97,7 @@ export function resolveUiVerdictLabel(params: {
     return 'Refused — Missing Evidence';
   }
   if (params.verdict === 'no_failure_signature_found') {
-    return 'No Failure Signature Found (not proof of health — check other logs)';
+    return NO_FAILURE_SIGNATURE_MESSAGE;
   }
   if (params.fallbackReason) {
     return getVerdictDisplayLabel(params.verdict, 'local-engine');

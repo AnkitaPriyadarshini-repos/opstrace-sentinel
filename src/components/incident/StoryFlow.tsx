@@ -29,7 +29,7 @@ import {
 import { buildPostMortemMarkdown, downloadPostMortemMarkdown } from '@/lib/exportPostMortem';
 import { buildDependencyChain, runControlVerification } from '@/lib/incident/verification';
 import { MAX_PASTED_LOG_BYTES } from '@/lib/security/limits';
-import { cn, formatConfidence } from '@/lib/utils';
+import { cn, formatConfidence, NO_FAILURE_SIGNATURE_MESSAGE } from '@/lib/utils';
 import {
   AnalyzeIncidentResponse,
   CitationExcerpt,
@@ -752,7 +752,7 @@ export function StoryFlow({
                         {step4Result.verdict === 'grounded'
                           ? 'Likely cause, verify manually'
                           : step4Result.verdict === 'no_failure_signature_found'
-                            ? 'No Failure Signature Found (not proof of health — check other logs)'
+                            ? NO_FAILURE_SIGNATURE_MESSAGE
                             : 'Refused — Missing Evidence'}
                       </span>
                     </span>

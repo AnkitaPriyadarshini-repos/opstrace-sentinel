@@ -171,7 +171,7 @@ export function ReasoningTrace({
                   )}
                 />
                 <span>
-                  {verdict === 'grounded'
+                  {verdict === 'grounded' || verdict === 'no_failure_signature_found'
                     ? getVerdictDisplayLabel(verdict, engineUsed)
                     : 'Refused — Missing Data'}
                 </span>

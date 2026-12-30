@@ -468,16 +468,22 @@ export function BenchmarkDashboard() {
 
           <p className="rounded-lg border border-white/[0.06] bg-black/70 px-3.5 py-2.5 font-sans text-xs leading-relaxed text-[#a1a1aa]">
             <strong className="font-medium text-white">False Reassurance Computed From Data:</strong>{' '}
-            Cases with an expected failure or active incident that returned{' '}
-            <code className="font-mono text-[#e4e4e7]">no_failure_signature_found</code>:{' '}
+            False reassurance is defined as{' '}
+            <code className="font-mono text-[#e4e4e7]">
+              count(expected_verdict != &apos;no_failure_signature_found&apos; AND actual_verdict == &apos;no_failure_signature_found&apos;) / count(expected_verdict != &apos;no_failure_signature_found&apos;)
+            </code>{' '}
+            (the share of actual incident or insufficient-evidence cases that returned{' '}
+            <code className="font-mono text-[#e4e4e7]">no_failure_signature_found</code>):{' '}
             <strong>{FALSE_REASSURANCE_METRICS.heldOutV2.falseReassuranceCount}/{FALSE_REASSURANCE_METRICS.heldOutV2.atRiskTotal}</strong>{' '}
             on Held-Out v2 (<code className="font-mono text-[#e4e4e7]">hv2-02</code>),{' '}
             <strong>{FALSE_REASSURANCE_METRICS.devSetV3.falseReassuranceCount}/{FALSE_REASSURANCE_METRICS.devSetV3.atRiskTotal}</strong>{' '}
             on Dev Set v3 (fixed in v3.1 for <code className="font-mono text-[#e4e4e7]">pr12-03</code>), and{' '}
             <strong>0</strong> across the 15-case regression, 8-case snapshot, and untuned 15-case sets.
-            That is why UI and docs explicitly label{' '}
+            That is why every UI surface and doc renders{' '}
             <code className="font-mono text-[#e4e4e7]">no_failure_signature_found</code> as{' '}
-            <em>not proof of health — check other logs</em>.
+            <em>&ldquo;No known failure signature matched. This is not evidence that the system is healthy.&rdquo;</em>{' '}
+            Rule/verdict code frozen at <code className="font-mono text-[#e4e4e7]">8704d0e</code>;
+            later commits removed unused provider plumbing only.
           </p>
         </section>
 

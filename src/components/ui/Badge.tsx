@@ -1,4 +1,11 @@
-import { cn, formatConfidence, formatLatency, getVerdictDisplayLabel } from '@/lib/utils';
+import {
+  cn,
+  formatConfidence,
+  formatLatency,
+  getVerdictDisplayLabel,
+  NO_FAILURE_SIGNATURE_BADGE_LABEL,
+  NO_FAILURE_SIGNATURE_MESSAGE,
+} from '@/lib/utils';
 import {
   AnalysisVerdict,
   IncidentSeverity,
@@ -10,6 +17,7 @@ interface BadgeProps {
   children: React.ReactNode;
   variant?: 'default' | 'emerald' | 'amber' | 'red' | 'sky';
   className?: string;
+  title?: string;
 }
 
 const VARIANT_CLASSES: Record<NonNullable<BadgeProps['variant']>, string> = {
@@ -20,9 +28,10 @@ const VARIANT_CLASSES: Record<NonNullable<BadgeProps['variant']>, string> = {
   sky: 'border-[#3f3f46] bg-[#1c1c20] text-[#f4f4f5]',
 };
 
-export function Badge({ children, variant = 'default', className }: BadgeProps) {
+export function Badge({ children, variant = 'default', className, title }: BadgeProps) {
   return (
     <span
+      title={title}
       className={cn(
         'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[4px] border px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase leading-none tracking-[0.06em] tabular-nums',
         VARIANT_CLASSES[variant],
@@ -98,10 +107,17 @@ export function VerdictBadge({
     },
     refuted_alternative: { label: 'ALTERNATIVE', variant: 'default' },
     insufficient_evidence: { label: 'INSUFFICIENT', variant: 'amber' },
-    no_failure_signature_found: { label: 'NO MATCHED RULE (NOT HEALTH PROOF)', variant: 'amber' },
+    no_failure_signature_found: { label: NO_FAILURE_SIGNATURE_BADGE_LABEL, variant: 'amber' },
   };
   const cfg = map[verdict];
-  return <Badge variant={cfg.variant}>{cfg.label}</Badge>;
+  return (
+    <Badge
+      variant={cfg.variant}
+      title={verdict === 'no_failure_signature_found' ? NO_FAILURE_SIGNATURE_MESSAGE : undefined}
+    >
+      {cfg.label}
+    </Badge>
+  );
 }
 
 export function IncidentStatusBadge({ status }: { status: IncidentStatus }) {
