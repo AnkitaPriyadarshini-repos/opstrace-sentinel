@@ -472,6 +472,52 @@ function OpsTraceDashboardInner() {
     await handleSelectWorkspace(created.id);
   }
 
+  async function handleDeleteWorkspace(workspaceId: string) {
+    await backend.deleteWorkspace(workspaceId);
+    const remaining = workspaces.filter((w) => w.id !== workspaceId);
+    setWorkspaces(remaining);
+
+    if (workspaceId === activeWorkspaceId) {
+      if (remaining[0]) {
+        await handleSelectWorkspace(remaining[0].id);
+      } else {
+        setActiveWorkspaceId('');
+        setDocuments([]);
+        setSessions([]);
+        setActiveSessionId(null);
+        setInspectedDocId(null);
+        setIsTraceOpen(false);
+        setLiveSteps([]);
+        setLiveBreakdown(undefined);
+        setLiveRefuted(undefined);
+        setLiveMissing(undefined);
+        setAuditProofResult(null);
+        setRecheckOutcome(null);
+        setRecheckDelta(null);
+      }
+    }
+  }
+
+  async function handleDeleteSession(sessionId: string) {
+    if (!activeWorkspaceId) return;
+    await backend.deleteSession(activeWorkspaceId, sessionId);
+    const remaining = sessions.filter((s) => s.id !== sessionId);
+    setSessions(remaining);
+
+    if (sessionId === activeSessionId) {
+      setActiveSessionId(remaining[0]?.id ?? null);
+      setInspectedDocId(null);
+      setIsTraceOpen(false);
+      setLiveSteps([]);
+      setLiveBreakdown(undefined);
+      setLiveRefuted(undefined);
+      setLiveMissing(undefined);
+      setAuditProofResult(null);
+      setRecheckOutcome(null);
+      setRecheckDelta(null);
+    }
+  }
+
   async function handleUploadFiles(fileList: FileList) {
     if (!activeWorkspaceId) return;
     const files = Array.from(fileList);
@@ -1400,9 +1446,11 @@ function OpsTraceDashboardInner() {
           activeSessionId={activeSessionId}
           onSelectWorkspace={(id) => void handleSelectWorkspace(id)}
           onCreateWorkspace={handleCreateWorkspace}
+          onDeleteWorkspace={handleDeleteWorkspace}
           onUploadFiles={handleUploadFiles}
           onDeleteDocument={handleDeleteDocument}
           onSelectDocument={handleInspectDocument}
+          onDeleteSession={handleDeleteSession}
           onSelectSession={(id) => {
             setActiveSessionId(id);
             setInspectedDocId(null);

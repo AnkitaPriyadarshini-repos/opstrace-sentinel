@@ -58,7 +58,7 @@ npm run dev
 # 2. Static & automated verification
 npm run typecheck    # Strict TypeScript check
 npm run lint         # ESLint check
-npm test             # 141 Vitest tests across 22 suites
+npm test             # 142 Vitest tests across 22 suites
 npm run eval         # 4-scenario Golden Eval Harness
 npm run build        # Production Next.js build (required before deploy)
 ```
@@ -117,7 +117,9 @@ Detailed tables and statistical caveats live in [`docs/benchmark.md`](docs/bench
    - **Diagnosis recall (`grounded` expected):** `0 / 4` (`4` conservative false refusals: `hv2-01`, `hv2-06`, `hv2-07`, `hv2-08`)
    - **Non-grounded boundary misses:** `2` (`hv2-02` -> `no_failure_signature_found`, `hv2-05` -> `insufficient_evidence`)
    - **Wrong confident answers:** `0 / 4` (`0`)
+   - **False reassurance (`no_failure_signature_found` on expected incident):** `1 / 6` at-risk cases (`hv2-02-github-oct21-symptoms`; shows why UI/docs warn that `no_failure_signature_found` is *not proof of health*)
    - **Verified citations:** `42 / 42` (`0` stripped)
+   - **Evidence & rule check ([`docs/evidence/heldout-v2-raw-output-df90898.txt`](docs/evidence/heldout-v2-raw-output-df90898.txt)):** `hv2-01` (WAF regex rule absent), `hv2-06` (non-Auth DNS `ENOTFOUND` rule absent), `hv2-07` (`x509` cert-expiry rule absent), and `hv2-08` (`max_connections` `symptom_only` without PID/slow SQL) refused safely; `hv2-02` lacked `ERROR`/`FATAL`/rule keywords (`no_failure_signature_found`); `hv2-05` triggered symptom warnings (`insufficient_evidence`). Across datasets, computed false reassurance is `1/6` on Held-Out v2 (`hv2-02`), `2/14` on Dev Set v3 (`pr12-03`, `pr12-09`, with `pr12-03` fixed in v3.1), and `0` on the 15-case regression, 8-case snapshot, and untuned 15-case baseline.
    - **Methodology disclosure:** All 8 `hv2` cases were AI-drafted (`hv2-01`, `hv2-02` reconstructed from public postmortems; `hv2-03` illustrative/synthetic; `hv2-04`–`hv2-08` synthetic), frozen at `df90898` before running, and evaluated one-shot against unmodified engine code (`8704d0e` / `d1aa876`).
 3. **Dev Set v3 (`44786b6`) & Dev Set v3.1 (Negation Fix — Rules Frozen Post-Commit):**
    - **Rules written with knowledge of these cases; measures coverage, not generalization.** Published strictly alongside the `2/10` untuned baseline, never replacing it:
@@ -135,12 +137,14 @@ Detailed tables and statistical caveats live in [`docs/benchmark.md`](docs/bench
 ## Security & Honest Limits
 
 - **Fail-Closed Citation & Command Gate:** Every claim requires exact 1-based line ranges and matching `snippetHash` digests (`src/lib/engine/validator.ts`, `src/lib/incident/guardrail.ts`). Diagnostic commands pass a read-only allowlist (`500` fuzzed payloads + `fast-check` property tests).
-- **Three-Way Verdicts:** Outputs classify into `grounded` (**`Likely cause (pattern match) — verify manually`**), `insufficient_evidence`, or `no_failure_signature_found` (`"N lines scanned"`).
+- **Three-Way Verdicts:** Outputs classify into `grounded` (**`Likely cause (pattern match) — verify manually`**), `insufficient_evidence`, or `no_failure_signature_found` (**`No Failure Signature Found (not proof of health — check other logs)`**, `"N lines scanned"`).
+- **LLM Path Hygiene:** Non-Bedrock runtime LLM branches (`Gemini`, `Nebius`, direct `OpenAI`, `Anthropic`) are removed; only Amazon Bedrock (`amazon.nova-micro-v1:0`) remains behind `OPSTRACE_ENABLE_BEDROCK === 'true'`, quota caps, secret/PII redaction, and verified-user checks.
 - **Database Isolation, Auth & SSRF Guards:** Four PostgreSQL tables enforce RLS (`(select auth.uid()) = owner_id`) with zero `anon` grants; browser sessions use `HttpOnly`, `Secure`, `SameSite=Lax` cookies with foreign-`Origin` rejection (`403`) and strict security headers (`next.config.ts`; nonce-based CSP is a planned hardening step); `POST /api/dispatch` blocks private IP ranges/HTTP targets.
 - **IAM Least-Privilege Note:** The CLI-created `AmplifyGen3Execution` role uses `PowerUserAccess` by default and would be scoped down via `aws amplifygen3 env edit --role-arn` for production hardening.
-- **Known Limits:**
+- **Known Limits & Data Privacy:**
   - `valid citation != causal correctness`: Verified `line_id` and `snippetHash` confirm excerpt provenance only; human verification remains mandatory.
   - The local engine cannot tell whether a slow query or wait event actually caused pool exhaustion. Unrelated database activity in the same log (such as an idle `ClientRead` connection, a successful nightly report query, or a `seq_scan` on a small table) can still produce a 'likely cause' result, so verify before acting. Note: the API field still returns `verdict: "grounded"` for compatibility, so downstream automation should not treat that field as confirmed without human review.
+  - **Signed-In vs. Guest Storage & Deletion (`src/lib/backend/localAdapter.ts`, `src/lib/amplify/gen3Adapter.ts`):** Signed-in sessions store cited excerpts, uploaded file names/contents, and diagnosis text (summaries, queries, messages, and trace steps) in PostgreSQL with no automatic expiry; deleting a document deletes only that file record and does not remove past diagnoses, so use **Delete session** or **Delete workspace** in the sidebar (`ON DELETE CASCADE`) to remove stored excerpts. In guest mode, `LocalMockBackendAdapter` persists `workspaces`, `documents`, `sessions`, and the local user stub (`oncall@opstrace.local`) in browser `window.localStorage` (`opstrace:local:*`), and sends analysis payloads over HTTPS to `POST /api/analyze` for deterministic evaluation without saving them to PostgreSQL. Remove secrets and personal data before analyzing or uploading logs.
 
 ---
 

@@ -618,6 +618,14 @@ export class AmplifyGen3BackendAdapter implements OpsTraceBackendService {
     };
   }
 
+  async deleteWorkspace(workspaceId: string): Promise<void> {
+    await this.ensureConfig();
+    await this.rest<void>(
+      `/workspaces?id=eq.${encodeURIComponent(workspaceId)}`,
+      { method: 'DELETE' }
+    );
+  }
+
   async listDocuments(workspaceId: string): Promise<KnowledgeDocument[]> {
     await this.ensureConfig();
     const rows = await this.rest<Gen3DocumentRow[]>(
@@ -804,6 +812,14 @@ export class AmplifyGen3BackendAdapter implements OpsTraceBackendService {
         method: 'PATCH',
         body: JSON.stringify({ status, updated_at: new Date().toISOString() }),
       }
+    );
+  }
+
+  async deleteSession(workspaceId: string, sessionId: string): Promise<void> {
+    await this.ensureConfig();
+    await this.rest<void>(
+      `/incident_sessions?id=eq.${encodeURIComponent(sessionId)}&workspace_id=eq.${encodeURIComponent(workspaceId)}`,
+      { method: 'DELETE' }
     );
   }
 }

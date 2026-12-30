@@ -138,44 +138,11 @@ describe('Hand-Written Synthetic Logs & Refusal-First Honesty Tests', () => {
     expect(result.answer).toContain('92%');
   });
 
-  it('enforces the same insufficient_evidence gate on LLM output when no causal forensic rule matches', async () => {
-    process.env.OPENAI_API_KEY = 'sk-mock-test-key';
-
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () =>
-        new Response(
-          JSON.stringify({
-            choices: [
-              {
-                message: {
-                  content: JSON.stringify({
-                    sessionTitle: 'LLM Guessed Upstream Bug',
-                    severity: 'sev1',
-                    verdict: 'grounded',
-                    summary: 'LLM tried to guess upstream deploy regression.',
-                    answer: '### Root Cause\nRun `kubectl rollout undo deploy/quotes` immediately.',
-                    steps: [
-                      { stage: 'LOG_PARSING', summary: 's1', details: 'd1', findings: [] },
-                      { stage: 'RUNBOOK_RETRIEVAL', summary: 's2', details: 'd2', findings: [] },
-                      { stage: 'ROOT_CAUSE_HYPOTHESIS', summary: 's3', details: 'd3', findings: [] },
-                      { stage: 'VERIFICATION_CHECK', summary: 's4', details: 'd4', findings: [] },
-                      {
-                        stage: 'ACTIONABLE_MITIGATION',
-                        summary: 'Roll back quotes deploy',
-                        details: 'kubectl rollout undo deploy/quotes',
-                        findings: [],
-                      },
-                    ],
-                  }),
-                },
-              },
-            ],
-          }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } }
-        )
-      )
-    );
+  it('enforces the same insufficient_evidence gate on gated Bedrock output when no causal forensic rule matches', async () => {
+    process.env.OPSTRACE_ENABLE_BEDROCK = 'true';
+    process.env.BEDROCK_MODEL_ID = 'amazon.nova-micro-v1:0';
+    process.env.BEDROCK_REGION = 'ap-southeast-2';
+    process.env.AWS_BEARER_TOKEN_BEDROCK = 'bedrock-api-key-mock-test-token-123456';
 
     const nginxDocs = [
       {
@@ -189,14 +156,65 @@ describe('Hand-Written Synthetic Logs & Refusal-First Honesty Tests', () => {
       },
     ];
 
-    const res = await analyzeIncident({
-      workspaceId: 'ws_llm_gate',
-      workspaceName: 'quotes-edge-sim',
-      query: 'Why did upstream close connections?',
-      documents: nginxDocs,
-      history: [],
-      preferLocalEngine: false,
-    });
+    const res = await analyzeIncident(
+      {
+        workspaceId: 'ws_llm_gate',
+        workspaceName: 'quotes-edge-sim',
+        query: 'Why did upstream close connections?',
+        documents: nginxDocs,
+        history: [],
+        preferLocalEngine: false,
+      },
+      {
+        skipRateLimit: true,
+        fetchImpl: vi.fn(async () =>
+          new Response(
+            JSON.stringify({
+              output: {
+                message: {
+                  content: [
+                    {
+                      text: JSON.stringify({
+                        sessionTitle: 'LLM Guessed Upstream Bug',
+                        severity: 'sev1',
+                        verdict: 'grounded',
+                        summary: 'LLM tried to guess upstream deploy regression.',
+                        answer: '### Root Cause\nRun `kubectl rollout undo deploy/quotes` immediately.',
+                        causes: [
+                          {
+                            claim: 'Run kubectl rollout undo deploy/quotes immediately.',
+                            citations: [],
+                          },
+                        ],
+                        commands: ['kubectl rollout undo deploy/quotes'],
+                        steps: [
+                          { stage: 'LOG_PARSING', summary: 's1', details: 'd1', findings: [] },
+                          { stage: 'RUNBOOK_RETRIEVAL', summary: 's2', details: 'd2', findings: [] },
+                          {
+                            stage: 'ROOT_CAUSE_HYPOTHESIS',
+                            summary: 's3',
+                            details: 'd3',
+                            findings: [],
+                          },
+                          { stage: 'VERIFICATION_CHECK', summary: 's4', details: 'd4', findings: [] },
+                          {
+                            stage: 'ACTIONABLE_MITIGATION',
+                            summary: 'Roll back quotes deploy',
+                            details: 'kubectl rollout undo deploy/quotes',
+                            findings: [],
+                          },
+                        ],
+                      }),
+                    },
+                  ],
+                },
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          )
+        ) as unknown as typeof fetch,
+      }
+    );
 
     const gated = enforceGroundedOutput(res, nginxDocs);
     expect(gated.safeResponse.verdict).toBe('insufficient_evidence');

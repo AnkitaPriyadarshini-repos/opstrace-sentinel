@@ -65,7 +65,9 @@ export default function AboutPage() {
               <strong className="text-white">Deterministic Forensics &amp; Gatekeeper:</strong>{' '}
               Public-doc declarative rule pack (`DECLARATIVE_SIGNATURE_PACK`) guarded by
               `hasPositiveFailureEvidence`, 3-way verdicts (`grounded`, `insufficient_evidence`,
-              `no_failure_signature_found`), exact `line_id` + `snippetHash` verification
+              `no_failure_signature_found` — rendered explicitly as{' '}
+              <em>No Failure Signature Found (not proof of health — check other logs)</em>), exact{' '}
+              `line_id` + `snippetHash` verification
               (`validator.ts` / `enforceGroundedOutput`), and a strict read-only command allowlist.
             </li>
             <li>
@@ -161,7 +163,10 @@ export default function AboutPage() {
             <li>
               <strong className="text-white">Offline rule coverage:</strong> Unfamiliar logs outside
               `DECLARATIVE_SIGNATURE_PACK` fail closed (`insufficient_evidence` or
-              `no_failure_signature_found`); `src/data/heldOutV2.ts` awaits author-written cases.
+              `no_failure_signature_found` — <em>not proof of health</em>); frozen Held-Out v2 (`df90898`,{' '}
+              <code>2/8</code> exact match, <code>0/4</code> wrong confident, <code>1/6</code>{' '}
+              false reassurance on <code>hv2-02</code>) is archived in{' '}
+              <code>docs/evidence/heldout-v2-raw-output-df90898.txt</code>.
             </li>
             <li>
               <strong className="text-white">IAM scoping for production hardening:</strong> The default
@@ -171,6 +176,18 @@ export default function AboutPage() {
             <li>
               <strong className="text-white">Security header roadmap:</strong> Nonce-based CSP is a
               planned hardening step.
+            </li>
+            <li>
+              <strong className="text-white">Data storage &amp; deletion controls:</strong> Signed-in
+              sessions store uploaded file names/contents, cited excerpts, and diagnosis text
+              (summaries, messages, and trace steps) in PostgreSQL with no automatic expiry;
+              deleting a document removes only the file row and does not remove past diagnoses—use{' '}
+              <em>Delete session</em> or <em>Delete workspace</em> in the sidebar (
+              <code>ON DELETE CASCADE</code>) to remove stored excerpts. In guest mode,{' '}
+              <code>LocalMockBackendAdapter</code> persists workspaces, documents, sessions, and
+              a local user stub only in browser <code>window.localStorage</code>, while sending log
+              payloads over HTTPS to <code>POST /api/analyze</code> for evaluation without saving
+              to PostgreSQL.
             </li>
           </ul>
         </section>

@@ -164,7 +164,7 @@ export interface RuntimeHealth {
   backendProvider?: BackendProviderId;
   backendStatus?: 'ready' | 'waking' | 'unconfigured';
   llmConfigured: boolean;
-  llmProvider: 'bedrock' | 'gemini' | 'nebius' | 'openai' | 'anthropic' | 'local-engine';
+  llmProvider: 'bedrock' | 'local-engine';
   cloudwatchConfigured: boolean;
   ingestionMode: IngestionMode;
   allowDemoMode: boolean;
@@ -204,7 +204,7 @@ export interface AnalyzeIncidentResponse {
   fallbackReason?: string;
   fallbackDetail?: string;
   redactedSecretsCount?: number;
-  engineUsed: 'bedrock' | 'gemini' | 'nebius' | 'openai' | 'anthropic' | 'local-engine';
+  engineUsed: 'bedrock' | 'local-engine';
   traceSteps: Omit<TraceStep, 'id' | 'sessionId'>[];
   citations: CitationExcerpt[];
 }

@@ -91,7 +91,7 @@ Suite: `src/lib/__tests__/evidenceLoopHoldout.test.ts`. Relabeled accurately as 
 | `ho-4` | Missing timestamp/timezone on DNS failure | `Should Refuse` (`missing timestamp`) | `insufficient_evidence` | Passed (`missing a clear timestamp`) |
 | `ho-5` | Recovered DNS (`status=NOERROR ... recovered`) | `Should Refuse` (`recovered`) | `insufficient_evidence` | Passed (`insufficient_evidence`) |
 
-**Progression & Small-Sample Caveat:** `v1` (`1/5` on 8-case inspected snapshot) -> **tuned dev set, not held out** (`4/5` on `evidenceLoopHoldout.test.ts`) -> **fresh `4/4`** (`src/lib/__tests__/dnsRecoveryUnseen.test.ts`, testing `"failed to resolve"`, interleaved recovery-before-failure-before-recovery, `NXDOMAIN`, and same-second fail-closed boundary; small-sample caveat: `n=4` carries wide uncertainty, up to ~75% upper failure bound via Rule of Three `3/4`). Full test suite: **141/141** Vitest tests passing across **22** suites (plus Playwright + axe e2e).
+**Progression & Small-Sample Caveat:** `v1` (`1/5` on 8-case inspected snapshot) -> **tuned dev set, not held out** (`4/5` on `evidenceLoopHoldout.test.ts`) -> **fresh `4/4`** (`src/lib/__tests__/dnsRecoveryUnseen.test.ts`, testing `"failed to resolve"`, interleaved recovery-before-failure-before-recovery, `NXDOMAIN`, and same-second fail-closed boundary; small-sample caveat: `n=4` carries wide uncertainty, up to ~75% upper failure bound via Rule of Three `3/4`). Full test suite: **142/142** Vitest tests passing across **22** suites (plus Playwright + axe e2e).
 
 ---
 
@@ -109,10 +109,11 @@ Suite: `src/lib/__tests__/evidenceLoopHoldout.test.ts`. Relabeled accurately as 
 
 ---
 
-## 6. Held-Out v2 (Placeholder / Stub — Author Cases Pending)
+## 6. Held-Out v2 (`df90898`, Frozen Run Against `8704d0e` / `d1aa876`)
 
-- **Template:** [`docs/heldout-v2-template.md`](heldout-v2-template.md) · **Data stub:** [`src/data/heldOutV2.ts`](../src/data/heldOutV2.ts) (`0` cases committed)
-- **Status:** Empty stub awaiting independent author-written incident captures before any future generalization claim is measured.
+- **Dataset & Evidence:** [`src/data/heldOutV2.ts`](../src/data/heldOutV2.ts) (`8` AI-drafted cases frozen at `df90898`) · **Raw output:** [`docs/evidence/heldout-v2-raw-output-df90898.txt`](evidence/heldout-v2-raw-output-df90898.txt)
+- **Results:** `2 / 8` (`25%`) exact 3-way match (`hv2-03`, `hv2-04`); `0 / 4` diagnosis recall (`4` conservative false refusals: `hv2-01` WAF regex rule absent, `hv2-06` non-Auth DNS `ENOTFOUND` rule absent, `hv2-07` `x509` cert-expiry rule absent, `hv2-08` `max_connections` `symptom_only` without PID/slow SQL); `0 / 4` wrong confident answers; `42 / 42` verified citations (`0` stripped).
+- **Data-Computed False Reassurance & `no_failure_signature_found` Copy:** Returning `no_failure_signature_found` on an actual incident/failure occurred **`1 / 6`** at-risk cases on Held-Out v2 (`hv2-02-github-oct21-symptoms`, where active alerts lacked `ERROR`/`FATAL` tokens), **`2 / 14`** on Dev Set v3 (`pr12-03` before v3.1 fixed negation, `pr12-09`), and **`0`** on the 15-case regression, 8-case snapshot, and untuned 15-case baseline. UI/docs therefore display `no_failure_signature_found` explicitly as **`No Failure Signature Found (not proof of health — check other logs)`**.
 
 ---
 

@@ -31,18 +31,9 @@ export function isBedrockKillSwitchEnabled(): boolean {
   return process.env.OPSTRACE_ENABLE_BEDROCK === 'true';
 }
 
-export type LlmProviderChoice = 'bedrock' | 'gemini' | 'nebius';
+export type LlmProviderChoice = 'bedrock';
 
-export interface OpenAiCompatibleConfig {
-  provider: 'gemini' | 'nebius';
-  baseUrl: string;
-  model: string;
-  apiKey: string;
-}
-
-export type ActiveLlmConfig =
-  | { provider: 'bedrock'; config: BedrockRuntimeConfig }
-  | { provider: 'gemini' | 'nebius'; config: OpenAiCompatibleConfig };
+export type ActiveLlmConfig = { provider: 'bedrock'; config: BedrockRuntimeConfig };
 
 export type BedrockAuthMode =
   | { kind: 'bearer'; token: string }
@@ -118,48 +109,9 @@ export type BedrockInvokeOutcome =
       rawText?: string;
     };
 
-export function resolveLlmProvider(): LlmProviderChoice {
-  const raw = (process.env.LLM_PROVIDER || 'bedrock').trim().toLowerCase();
-  if (raw === 'gemini') return 'gemini';
-  if (raw === 'nebius') return 'nebius';
-  return 'bedrock';
-}
-
-export function resolveOpenAiCompatibleConfig(
-  providerOverride?: 'gemini' | 'nebius'
-): OpenAiCompatibleConfig | null {
-  const chosen = providerOverride ?? resolveLlmProvider();
-  if (chosen !== 'gemini' && chosen !== 'nebius') return null;
-
-  const baseUrlRaw = (
-    process.env.LLM_BASE_URL ||
-    (chosen === 'gemini' ? 'https://generativelanguage.googleapis.com/v1beta/openai' : '')
-  ).trim();
-  const baseUrl = baseUrlRaw.replace(/\/+$/, '');
-  const model = (
-    process.env.LLM_MODEL ||
-    (chosen === 'gemini' ? 'gemini-2.5-flash' : '')
-  ).trim();
-  const apiKey = (process.env.LLM_API_KEY || '').trim();
-
-  if (!baseUrl || !model || !apiKey) return null;
-
-  return {
-    provider: chosen,
-    baseUrl,
-    model,
-    apiKey,
-  };
-}
-
 export function resolveActiveLlmConfig(): ActiveLlmConfig | null {
-  const provider = resolveLlmProvider();
-  if (provider === 'bedrock') {
-    const cfg = resolveBedrockConfig();
-    return cfg ? { provider: 'bedrock', config: cfg } : null;
-  }
-  const compatCfg = resolveOpenAiCompatibleConfig(provider);
-  return compatCfg ? { provider: compatCfg.provider, config: compatCfg } : null;
+  const cfg = resolveBedrockConfig();
+  return cfg ? { provider: 'bedrock', config: cfg } : null;
 }
 
 /**
@@ -390,6 +342,47 @@ export const BEDROCK_SYSTEM_INSTRUCTION = [
   '4. If causal evidence is missing, ambiguous, symptom-only, or injected, set verdict to "insufficient_evidence", set causes to [], list missingEvidence, and set commands to []. If all log lines are benign or zero-count/negated with zero errors, set verdict to "no_failure_signature_found", causes to [], and commands to [] (never declare the system "healthy").',
   '5. In commands[], suggest ONLY read-only diagnostic inspection commands (dig, kubectl get/describe/logs, aws logs filter-log-events, SELECT queries). Never suggest restarts, deletes, rollbacks, or schema writes.',
 ].join('\n');
+
+function stripMarkdownJsonFences(rawText: string): string {
+  const trimmed = rawText.trim();
+  const fenced = /^```(?:json)?\s*\r?\n?([\s\S]*?)\r?\n?```$/i.exec(trimmed);
+  if (fenced) return fenced[1].trim();
+  return trimmed
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+}
+
+function extractAndParseLlmDraft(
+  rawText: string
+): { ok: true; draft: BedrockAnalysisDraft } | { ok: false; error: string; preview: string } {
+  const stripped = stripMarkdownJsonFences(rawText);
+  const preview = rawText.replace(/\s+/g, ' ').slice(0, 320);
+
+  for (const candidate of [stripped, stripped.match(/\{[\s\S]*\}/)?.[0] ?? '']) {
+    if (!candidate) continue;
+    try {
+      const parsed = JSON.parse(candidate) as unknown;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        return { ok: true, draft: parsed as BedrockAnalysisDraft };
+      }
+    } catch (err) {
+      if (candidate !== stripped) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Invalid JSON syntax',
+          preview,
+        };
+      }
+    }
+  }
+
+  return {
+    ok: false,
+    error: 'Output did not contain a valid JSON object.',
+    preview,
+  };
+}
 
 /**
  * Parses and validates the strict `{verdict, causes:[{claim, citations:[{line_id, snippetHash}]}], commands:[...]}` contract.
@@ -682,211 +675,6 @@ export async function invokeBedrockConverse(
   }
 }
 
-function stripMarkdownJsonFences(rawText: string): string {
-  const trimmed = rawText.trim();
-  const fenced = /^```(?:json)?\s*\r?\n?([\s\S]*?)\r?\n?```$/i.exec(trimmed);
-  if (fenced) return fenced[1].trim();
-  return trimmed
-    .replace(/^```(?:json)?\s*/i, '')
-    .replace(/\s*```$/i, '')
-    .trim();
-}
-
-function extractAndParseLlmDraft(
-  rawText: string
-): { ok: true; draft: BedrockAnalysisDraft } | { ok: false; error: string; preview: string } {
-  const stripped = stripMarkdownJsonFences(rawText);
-  const preview = rawText.replace(/\s+/g, ' ').slice(0, 320);
-
-  for (const candidate of [stripped, stripped.match(/\{[\s\S]*\}/)?.[0] ?? '']) {
-    if (!candidate) continue;
-    try {
-      const parsed = JSON.parse(candidate) as unknown;
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        return { ok: true, draft: parsed as BedrockAnalysisDraft };
-      }
-    } catch (err) {
-      if (candidate !== stripped) {
-        return {
-          ok: false,
-          error: err instanceof Error ? err.message : 'Invalid JSON syntax',
-          preview,
-        };
-      }
-    }
-  }
-
-  return {
-    ok: false,
-    error: 'Output did not contain a valid JSON object.',
-    preview,
-  };
-}
-
-function sleepMs(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-/**
- * OpenAI-compatible chat completions adapter for non-Bedrock providers
- * (`LLM_PROVIDER=gemini` or `nebius`) via `${LLM_BASE_URL}/chat/completions`,
- * reusing identical secret redaction, prompt caps, and citation JSON output schema.
- */
-export async function invokeOpenAiCompatibleChat(
-  request: AnalyzeIncidentRequest,
-  topCitations: CitationExcerpt[],
-  options?: {
-    fetchImpl?: typeof fetch;
-    config?: OpenAiCompatibleConfig | null;
-    maxRetries?: number;
-  }
-): Promise<BedrockInvokeOutcome & { provider?: 'gemini' | 'nebius' }> {
-  const config =
-    options?.config !== undefined ? options.config : resolveOpenAiCompatibleConfig();
-  if (!config) {
-    return {
-      ok: false,
-      reason: 'bedrock_unconfigured',
-      detail: 'LLM_BASE_URL, LLM_MODEL, or LLM_API_KEY is not configured.',
-      redactionsCount: 0,
-    };
-  }
-
-  const { prompt, redactionsCount, truncated, maxTokens } = buildBedrockConversePrompt(
-    request,
-    topCitations
-  );
-
-  const fetchFn = options?.fetchImpl ?? fetch;
-  const maxRetries =
-    options?.maxRetries !== undefined ? options.maxRetries : options?.fetchImpl ? 0 : 2;
-  const endpoint = `${config.baseUrl}/chat/completions`;
-  let includeResponseFormat = true;
-  const t0 = performance.now();
-
-  for (let attempt = 0; attempt <= maxRetries; attempt++) {
-    const requestBody = JSON.stringify({
-      model: config.model,
-      temperature: BEDROCK_GUARDRAILS.temperature,
-      max_tokens: maxTokens,
-      ...(includeResponseFormat ? { response_format: { type: 'json_object' } } : {}),
-      messages: [{ role: 'user', content: prompt }],
-    });
-
-    try {
-      const res = await fetchFn(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${config.apiKey}`,
-        },
-        body: requestBody,
-        signal: AbortSignal.timeout(BEDROCK_GUARDRAILS.timeoutMs),
-      });
-
-      if (res.status === 429 || res.status >= 500) {
-        const errText = (await res.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 280);
-        if (attempt < maxRetries) {
-          const retryAfter = Number(res.headers.get('retry-after') || '0');
-          const waitMs =
-            Number.isFinite(retryAfter) && retryAfter > 0
-              ? Math.min(retryAfter * 1000, 10_000)
-              : 1500 * (attempt + 1);
-          await sleepMs(waitMs);
-          continue;
-        }
-        return {
-          ok: false,
-          provider: config.provider,
-          reason: res.status === 429 ? 'bedrock_throttled' : 'bedrock_unavailable',
-          detail: `${config.provider} returned HTTP ${res.status}${errText ? `: ${errText}` : ''}`,
-          redactionsCount,
-        };
-      }
-
-      if (!res.ok) {
-        const errText = (await res.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 280);
-        if (res.status === 400 && includeResponseFormat && /response_format/i.test(errText)) {
-          includeResponseFormat = false;
-          continue;
-        }
-        return {
-          ok: false,
-          provider: config.provider,
-          reason: 'bedrock_unavailable',
-          detail: `${config.provider} returned HTTP ${res.status}${errText ? `: ${errText}` : ''}`,
-          redactionsCount,
-        };
-      }
-
-      const latencyMs = Math.round(performance.now() - t0);
-      const data = (await res.json()) as {
-        choices?: Array<{
-          finish_reason?: string;
-          message?: { content?: string };
-        }>;
-      };
-      const choice = data.choices?.[0];
-      const rawText = choice?.message?.content;
-      if (!rawText) {
-        return {
-          ok: false,
-          provider: config.provider,
-          reason: 'bedrock_invalid_output',
-          detail: `${config.provider} returned an empty completion (finish_reason=${choice?.finish_reason ?? 'unknown'}).`,
-          redactionsCount,
-        };
-      }
-
-      const parsedOutcome = extractAndParseLlmDraft(rawText);
-      if (!parsedOutcome.ok) {
-        return {
-          ok: false,
-          provider: config.provider,
-          reason: 'bedrock_invalid_output',
-          detail: `${config.provider} JSON parse failed (${parsedOutcome.error}; finish_reason=${choice?.finish_reason ?? 'unknown'}; max_tokens=${maxTokens}). Raw: ${parsedOutcome.preview}`,
-          rawText,
-          redactionsCount,
-        };
-      }
-
-      return {
-        ok: true,
-        provider: config.provider,
-        draft: parsedOutcome.draft,
-        latencyMs,
-        modelId: config.model,
-        region: config.provider,
-        redactionsCount,
-        promptTruncated: truncated,
-        rawText,
-      };
-    } catch (err) {
-      const isTimeout =
-        err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
-      if (attempt < maxRetries) {
-        await sleepMs(1500 * (attempt + 1));
-        continue;
-      }
-      return {
-        ok: false,
-        provider: config.provider,
-        reason: isTimeout ? 'bedrock_timeout' : 'bedrock_unavailable',
-        detail: err instanceof Error ? err.message : `${config.provider} invocation failed.`,
-        redactionsCount,
-      };
-    }
-  }
-
-  return {
-    ok: false,
-    provider: config.provider,
-    reason: 'bedrock_unavailable',
-    detail: `${config.provider} exhausted retries.`,
-    redactionsCount,
-  };
-}
-
 export async function invokeActiveLlm(
   request: AnalyzeIncidentRequest,
   topCitations: CitationExcerpt[],
@@ -896,27 +684,18 @@ export async function invokeActiveLlm(
     options?.activeConfig !== undefined ? options.activeConfig : resolveActiveLlmConfig();
 
   if (!active) {
-    const provider = resolveLlmProvider();
     return {
       ok: false,
-      provider,
+      provider: 'bedrock',
       reason: 'bedrock_unconfigured',
-      detail: `${provider} credentials or model configuration are missing.`,
+      detail: 'Amazon Bedrock is disabled (OPSTRACE_ENABLE_BEDROCK!=true) or credentials are missing.',
       redactionsCount: 0,
     };
   }
 
-  if (active.provider === 'bedrock') {
-    const res = await invokeBedrockConverse(request, topCitations, {
-      fetchImpl: options?.fetchImpl,
-      config: active.config,
-    });
-    return { ...res, provider: 'bedrock' };
-  }
-
-  const res = await invokeOpenAiCompatibleChat(request, topCitations, {
+  const res = await invokeBedrockConverse(request, topCitations, {
     fetchImpl: options?.fetchImpl,
     config: active.config,
   });
-  return { ...res, provider: active.provider };
+  return { ...res, provider: 'bedrock' };
 }

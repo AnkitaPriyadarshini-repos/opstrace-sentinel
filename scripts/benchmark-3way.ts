@@ -229,12 +229,7 @@ export async function runBedrockUngatedMode(options?: {
 
   const delayMs = options?.delayMs ?? 2500;
   const debug = Boolean(options?.debug || process.env.LLM_DEBUG === '1');
-  const providerLabel =
-    active.provider === 'bedrock'
-      ? 'Bedrock'
-      : active.provider === 'gemini'
-        ? `Gemini (${active.config.model})`
-        : `Nebius (${active.config.model})`;
+  const providerLabel = 'Bedrock';
 
   const results: ThreeWayCaseResult[] = [];
   for (let i = 0; i < PRE_REGISTERED_BENCHMARK_CASES.length; i++) {
@@ -349,12 +344,7 @@ export async function runBedrockGatedMode(options?: {
 
   const delayMs = options?.delayMs ?? 2500;
   const debug = Boolean(options?.debug || process.env.LLM_DEBUG === '1');
-  const providerLabel =
-    active.provider === 'bedrock'
-      ? 'Bedrock'
-      : active.provider === 'gemini'
-        ? `Gemini (${active.config.model})`
-        : `Nebius (${active.config.model})`;
+  const providerLabel = 'Bedrock';
 
   const results: ThreeWayCaseResult[] = [];
   for (let i = 0; i < PRE_REGISTERED_BENCHMARK_CASES.length; i++) {
@@ -417,16 +407,8 @@ export async function runThreeWayBenchmark(options?: {
   const cfg = active?.provider === 'bedrock' ? active.config : resolveBedrockConfig();
   const runLive = Boolean(options?.includeLiveBedrock && active);
 
-  const activeModelId = active
-    ? active.provider === 'bedrock'
-      ? active.config.modelId
-      : active.config.model
-    : null;
-  const activeRegionOrProvider = active
-    ? active.provider === 'bedrock'
-      ? active.config.region
-      : active.provider
-    : null;
+  const activeModelId = active ? active.config.modelId : null;
+  const activeRegionOrProvider = active ? active.config.region : null;
 
   const rulesOnly = await runRulesOnlyMode();
   const bedrockUngated = runLive
@@ -507,49 +489,23 @@ export async function pingActiveLlm(): Promise<{
     };
   }
 
-  if (active.provider === 'bedrock') {
-    const res = await invokeActiveLlm(
-      {
-        workspaceId: 'ping',
-        workspaceName: 'ping',
-        query: 'Reply with OK',
-        documents: [],
-        history: [],
-      },
-      [],
-      { activeConfig: active }
-    );
-    return {
-      ok: res.ok,
-      provider: 'bedrock',
-      model: active.config.modelId,
-      status: res.ok ? 200 : null,
-      reply: res.ok ? 'OK' : res.detail,
-    };
-  }
-
-  const endpoint = `${active.config.baseUrl}/chat/completions`;
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${active.config.apiKey}`,
+  const res = await invokeActiveLlm(
+    {
+      workspaceId: 'ping',
+      workspaceName: 'ping',
+      query: 'Reply with OK',
+      documents: [],
+      history: [],
     },
-    body: JSON.stringify({
-      model: active.config.model,
-      max_tokens: 16,
-      temperature: 0,
-      messages: [{ role: 'user', content: 'Reply with OK' }],
-    }),
-    signal: AbortSignal.timeout(8000),
-  });
-  const text = await res.text().catch(() => '');
+    [],
+    { activeConfig: active }
+  );
   return {
     ok: res.ok,
-    provider: active.provider,
-    model: active.config.model,
-    status: res.status,
-    reply: text.slice(0, 300),
+    provider: 'bedrock',
+    model: active.config.modelId,
+    status: res.ok ? 200 : null,
+    reply: res.ok ? 'OK' : res.detail,
   };
 }
 

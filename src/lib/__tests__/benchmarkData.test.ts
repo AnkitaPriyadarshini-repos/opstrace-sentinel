@@ -7,13 +7,18 @@ import {
   DNS_CORRELATION_HOLDOUT_CASES,
   DNS_CORRELATION_HOLDOUT_SUMMARY,
   EVIDENCE_LOOP_STAGES,
+  FALSE_REASSURANCE_METRICS,
   HELD_OUT_ENTRIES,
   HELD_OUT_METRICS,
+  HELD_OUT_V2_FROZEN_ROWS,
+  HELD_OUT_V2_SUMMARY,
   THREE_WAY_CASE_COMPARISON,
   THREE_WAY_PRE_REGISTERED_META,
   THREE_WAY_PRE_REGISTERED_SUMMARY,
 } from '@/data/benchmarkScorecard';
+import { HELD_OUT_V2_CASES } from '@/data/heldOutV2';
 import { BENCHMARK_15_CASES, runBenchmark15 } from '../../../scripts/benchmark-15';
+import { runHeldOutV2Evaluation } from '@/lib/eval/heldOutV2Runner';
 
 describe('benchmarkScorecard data integrity', () => {
   it('matches live runBenchmark15() aggregate metrics with zero fabricated numbers', async () => {
@@ -148,5 +153,35 @@ describe('benchmarkScorecard data integrity', () => {
     const ho1 = DNS_CORRELATION_HOLDOUT_CASES.find((c) => c.id === 'ho-1');
     expect(ho1?.observedVerdict).toBe('insufficient_evidence');
     expect(ho1?.outcome).toBe('safe-false-refusal');
+  });
+
+  it('syncs HELD_OUT_V2_FROZEN_ROWS and data-computed false reassurance metrics with live frozen evaluation', async () => {
+    const live = await runHeldOutV2Evaluation(HELD_OUT_V2_CASES);
+
+    expect(HELD_OUT_V2_FROZEN_ROWS).toHaveLength(live.totalCases);
+    expect(HELD_OUT_V2_SUMMARY.totalCases).toBe(live.totalCases);
+    expect(HELD_OUT_V2_SUMMARY.exactVerdictMatches).toBe(live.exactVerdictMatches);
+    expect(HELD_OUT_V2_SUMMARY.falseRefusals).toBe(live.falseRefusals);
+    expect(HELD_OUT_V2_SUMMARY.wrongConfidentAnswers).toBe(live.wrongConfidentAnswers);
+    expect(HELD_OUT_V2_SUMMARY.verifiedCitations).toBe(live.verifiedCitations);
+    expect(HELD_OUT_V2_SUMMARY.strippedCitations).toBe(live.strippedCitations);
+
+    const liveById = new Map(live.rows.map((r) => [r.id, r]));
+    for (const row of HELD_OUT_V2_FROZEN_ROWS) {
+      const actual = liveById.get(row.id);
+      expect(actual).toBeDefined();
+      expect(row.actualVerdict).toBe(actual?.actualVerdict);
+      expect(row.verifiedCitations).toBe(actual?.verifiedCitations);
+      expect(row.strippedCitations).toBe(actual?.strippedCitations);
+    }
+
+    expect(FALSE_REASSURANCE_METRICS.regression15.falseReassuranceCount).toBe(0);
+    expect(FALSE_REASSURANCE_METRICS.snapshot8.falseReassuranceCount).toBe(0);
+    expect(FALSE_REASSURANCE_METRICS.untuned15.falseReassuranceCount).toBe(0);
+    expect(FALSE_REASSURANCE_METRICS.devSetV3.falseReassuranceCount).toBe(2);
+    expect(FALSE_REASSURANCE_METRICS.heldOutV2.falseReassuranceCount).toBe(1);
+    expect(FALSE_REASSURANCE_METRICS.heldOutV2.flaggedIds).toEqual([
+      'hv2-02-github-oct21-symptoms',
+    ]);
   });
 });

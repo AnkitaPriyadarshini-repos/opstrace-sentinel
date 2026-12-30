@@ -116,4 +116,119 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
     ).toBeVisible();
     await runAxeCriticalCheck(page, '/ (Step 5: Report)');
   });
+
+  test('supports Delete session and Delete workspace confirmation dialogs, fallback error UI, and passes axe', async ({
+    page,
+  }) => {
+    await page.goto('/?scenario=checkout-502', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByLabel('Delete workspace checkout-core-prod')).toBeVisible({
+      timeout: 15_000,
+    });
+
+    // ?scenario=checkout-502 auto-runs the starter incident so History renders a Delete session control
+    const deleteSessBtn = page.getByLabel(/Delete session/i).first();
+    await expect(deleteSessBtn).toBeVisible({ timeout: 15_000 });
+
+    // Open Delete session confirmation dialog -> Cancel keeps session -> Confirm removes it
+    await deleteSessBtn.click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Delete incident session\?/i })).toBeVisible();
+    await runAxeCriticalCheck(page, '/ (Delete session dialog)');
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(deleteSessBtn).toBeVisible();
+
+    await deleteSessBtn.click();
+    await page.getByRole('button', { name: /Confirm delete session/i }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByLabel(/Delete session/i)).toHaveCount(0);
+
+    // Open Delete workspace confirmation dialog and verify Cancel & Confirm
+    const deleteWsBtn = page.getByLabel('Delete workspace auth-edge-prod');
+    await expect(deleteWsBtn).toBeVisible();
+    await deleteWsBtn.click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Delete workspace\?/i })).toBeVisible();
+    await runAxeCriticalCheck(page, '/ (Delete workspace dialog)');
+    await page.getByRole('button', { name: /Confirm delete workspace/i }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    // Verify fallback error UI (role="alert") when backend DELETE fails in AWS mode
+    await page.route('**/api/health**', async (route) => {
+      const origin = new URL(route.request().url()).origin;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          amplifyConfigured: false,
+          gen3Configured: true,
+          backendProvider: 'amplify-gen3',
+          backendStatus: 'ready',
+          llmConfigured: false,
+          llmProvider: 'local-engine',
+          cloudwatchConfigured: false,
+          ingestionMode: 'SIMULATED',
+          allowDemoMode: true,
+          forceLocalMode: false,
+          recommendedMode: 'aws',
+          gen3Config: { url: `${origin}/mock-gen3`, publishableKey: 'pk_test' },
+        }),
+      });
+    });
+    await page.route('**/api/gen3/auth', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          user: {
+            id: 'usr_e2e_1',
+            email: 'e2e@example.org',
+            displayName: 'e2e',
+            provider: 'amplify-gen3',
+          },
+          jwt: 'eyJhbGciOiJIUzI1NiJ9.e30.sig',
+        }),
+      });
+    });
+    await page.route('**/mock-gen3/rest/**', async (route) => {
+      const req = route.request();
+      const url = req.url();
+      if (req.method() === 'DELETE') {
+        await route.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({ message: 'Simulated RLS/network delete failure' }),
+        });
+        return;
+      }
+      if (url.includes('/workspaces')) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify([
+            {
+              id: 'ws_aws_err_1',
+              owner_id: 'usr_e2e_1',
+              name: 'aws-err-ws',
+              slug: 'aws-err-ws',
+              description: 'Test',
+              environment: 'production',
+              created_at: '2026-12-30T00:00:00Z',
+              updated_at: '2026-12-30T00:00:00Z',
+            },
+          ]),
+        });
+        return;
+      }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+    });
+
+    await page.goto('/?scenario=checkout-502', { waitUntil: 'domcontentloaded' });
+    const awsDeleteWs = page.getByLabel('Delete workspace aws-err-ws').first();
+    await expect(awsDeleteWs).toBeVisible({ timeout: 15_000 });
+    await awsDeleteWs.click();
+    await page.getByRole('button', { name: /Confirm delete workspace/i }).click();
+    await expect(page.getByRole('dialog').getByRole('alert')).toContainText(/Data API error/i);
+    await runAxeCriticalCheck(page, '/ (Delete workspace error fallback alert)');
+    await page.getByRole('button', { name: 'Cancel' }).click();
+  });
 });

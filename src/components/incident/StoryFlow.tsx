@@ -751,7 +751,9 @@ export function StoryFlow({
                       <span>
                         {step4Result.verdict === 'grounded'
                           ? 'Likely cause, verify manually'
-                          : 'Refused — Missing Evidence'}
+                          : step4Result.verdict === 'no_failure_signature_found'
+                            ? 'No Failure Signature Found (not proof of health — check other logs)'
+                            : 'Refused — Missing Evidence'}
                       </span>
                     </span>
 

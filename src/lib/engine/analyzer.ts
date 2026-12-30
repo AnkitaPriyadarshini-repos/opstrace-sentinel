@@ -2076,7 +2076,7 @@ function resolveStrictCausesAndCommands(
 
 function mergeLlmAnalysis(
   parsed: BedrockAnalysisDraft,
-  engineUsed: 'openai' | 'bedrock' | 'gemini' | 'nebius',
+  engineUsed: 'bedrock',
   totalElapsed: number,
   request: AnalyzeIncidentRequest,
   localBaseline: AnalyzeIncidentResponse,
@@ -2381,74 +2381,6 @@ function mergeLlmAnalysis(
   );
 }
 
-async function tryOpenAiAnalysis(
-  request: AnalyzeIncidentRequest,
-  localBaseline: AnalyzeIncidentResponse
-): Promise<AnalyzeIncidentResponse | null> {
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) return null;
-
-  const model = process.env.OPENAI_MODEL || 'gpt-4o-mini';
-  const topCitations = retrieveRelevantCitations(request.query, request.documents, {
-    ensureDocumentDiversity: true,
-    limit: 6,
-  });
-
-  const systemPrompt = [
-    'You are OpsTrace, an SRE AI Incident & Knowledge Copilot.',
-    'Analyze the incident query using ONLY the provided workspace excerpts.',
-    'If evidence is insufficient to prove a causal root cause, set verdict to "insufficient_evidence", list missingEvidence, and do NOT suggest production-changing mitigation commands.',
-    'Return valid JSON matching this exact shape:',
-    '{',
-    '  "sessionTitle": string,',
-    '  "severity": "sev1" | "sev2" | "sev3",',
-    '  "verdict": "grounded" | "refuted_alternative" | "insufficient_evidence",',
-    '  "answer": string (concise markdown),',
-    '  "summary": string (1-2 sentences),',
-    '  "missingEvidence": string[],',
-    '  "steps": [',
-    '    { "stage": "LOG_PARSING"|"RUNBOOK_RETRIEVAL"|"ROOT_CAUSE_HYPOTHESIS"|"VERIFICATION_CHECK"|"ACTIONABLE_MITIGATION", "summary": string, "details": string, "findings": string[] }',
-    '  ]',
-    '}',
-  ].join('\n');
-
-  const contextBlock = topCitations
-    .map((c) => `[${c.fileName} L${c.startLine}-${c.endLine} (${c.category})]\n${c.excerpt}`)
-    .join('\n\n---\n\n');
-
-  const t0 = performance.now();
-  const res = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model,
-      temperature: 0.1,
-      response_format: { type: 'json_object' },
-      messages: [
-        { role: 'system', content: systemPrompt },
-        {
-          role: 'user',
-          content: `Workspace: ${request.workspaceName}\nQuery: ${request.query}\n\nWorkspace Excerpts:\n${contextBlock}`,
-        },
-      ],
-    }),
-  });
-
-  if (!res.ok) return null;
-  const totalElapsed = Math.round(performance.now() - t0);
-  const data = (await res.json()) as {
-    choices?: Array<{ message?: { content?: string } }>;
-  };
-  const rawContent = data.choices?.[0]?.message?.content;
-  if (!rawContent) return null;
-
-  const parsed = JSON.parse(rawContent) as BedrockAnalysisDraft;
-  return mergeLlmAnalysis(parsed, 'openai', totalElapsed, request, localBaseline);
-}
-
 export interface AnalyzeIncidentOptions {
   clientKeys?: ClientRateKeys;
   fetchImpl?: typeof fetch;
@@ -2520,15 +2452,6 @@ export async function analyzeIncident(
       fallbackDetail: outcome.detail,
       ...(outcome.redactionsCount > 0 ? { redactedSecretsCount: outcome.redactionsCount } : {}),
     };
-  }
-
-  if (process.env.OPENAI_API_KEY) {
-    try {
-      const llmResult = await tryOpenAiAnalysis(request, localBaseline);
-      if (llmResult) return llmResult;
-    } catch {
-      // Fall back seamlessly to local deterministic engine
-    }
   }
 
   return localBaseline;

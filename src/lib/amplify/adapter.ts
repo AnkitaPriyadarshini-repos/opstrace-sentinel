@@ -142,6 +142,12 @@ export class AmplifyGen2BackendAdapter implements OpsTraceBackendService {
     };
   }
 
+  async deleteWorkspace(workspaceId: string): Promise<void> {
+    await this.requireConfigured();
+    const client = getAmplifyDataClient();
+    await client.models.Workspace.delete({ id: workspaceId });
+  }
+
   async listDocuments(workspaceId: string): Promise<KnowledgeDocument[]> {
     await this.requireConfigured();
     const client = getAmplifyDataClient();
@@ -378,5 +384,11 @@ export class AmplifyGen2BackendAdapter implements OpsTraceBackendService {
       id: sessionId,
       status,
     });
+  }
+
+  async deleteSession(_workspaceId: string, sessionId: string): Promise<void> {
+    await this.requireConfigured();
+    const client = getAmplifyDataClient();
+    await client.models.IncidentSession.delete({ id: sessionId });
   }
 }

@@ -20,15 +20,7 @@ export async function GET(request: NextRequest) {
   const gen3Config = gen3Configured ? getGen3PublicClientConfig() : null;
 
   const activeLlm = resolveActiveLlmConfig();
-  const hasOpenAi = Boolean(process.env.OPENAI_API_KEY);
-  const hasAnthropic = Boolean(process.env.ANTHROPIC_API_KEY);
-  const llmProvider: RuntimeHealth['llmProvider'] = activeLlm
-    ? activeLlm.provider
-    : hasOpenAi
-      ? 'openai'
-      : hasAnthropic
-        ? 'anthropic'
-        : 'local-engine';
+  const llmProvider: RuntimeHealth['llmProvider'] = activeLlm ? 'bedrock' : 'local-engine';
 
   const { cloudwatchConfigured, ingestionMode } = getLogIngestionStatus();
   const allowDemoMode = isDemoModeAllowed();
@@ -60,7 +52,7 @@ export async function GET(request: NextRequest) {
     gen3Configured,
     backendProvider,
     backendStatus,
-    llmConfigured: Boolean(activeLlm) || hasOpenAi || hasAnthropic,
+    llmConfigured: Boolean(activeLlm),
     llmProvider,
     cloudwatchConfigured,
     ingestionMode,

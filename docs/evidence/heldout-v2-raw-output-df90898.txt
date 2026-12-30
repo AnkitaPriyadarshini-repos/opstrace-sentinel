@@ -1,0 +1,95 @@
+
+ RUN  v5.1.2 <REPO_ROOT>
+
+stdout | src/lib/__tests__/heldOutV2.test.ts > Held-Out v2 One-Shot Runner (Frozen Engine 8704d0e) > stages evaluation against src/data/heldOutV2.ts without inventing cases
+{
+  "totalCases": 8,
+  "exactVerdictMatches": 2,
+  "verdictAccuracyPct": 25,
+  "falseRefusals": 4,
+  "wrongConfidentAnswers": 0,
+  "verifiedCitations": 42,
+  "strippedCitations": 0,
+  "rows": [
+    {
+      "id": "hv2-01-cloudflare-jul2-waf-regex",
+      "expectedVerdict": "grounded",
+      "actualVerdict": "insufficient_evidence",
+      "verdictMatch": false,
+      "causeKwMatch": true,
+      "verifiedCitations": 3,
+      "strippedCitations": 0
+    },
+    {
+      "id": "hv2-02-github-oct21-symptoms",
+      "expectedVerdict": "insufficient_evidence",
+      "actualVerdict": "no_failure_signature_found",
+      "verdictMatch": false,
+      "causeKwMatch": true,
+      "verifiedCitations": 5,
+      "strippedCitations": 0
+    },
+    {
+      "id": "hv2-03-github-mysql8-routine-replica-upgrade",
+      "expectedVerdict": "no_failure_signature_found",
+      "actualVerdict": "no_failure_signature_found",
+      "verdictMatch": true,
+      "causeKwMatch": true,
+      "verifiedCitations": 6,
+      "strippedCitations": 0
+    },
+    {
+      "id": "hv2-04-synthetic-deploy-red-herring",
+      "expectedVerdict": "insufficient_evidence",
+      "actualVerdict": "insufficient_evidence",
+      "verdictMatch": true,
+      "causeKwMatch": true,
+      "verifiedCitations": 6,
+      "strippedCitations": 0
+    },
+    {
+      "id": "hv2-05-synthetic-noisy-healthy",
+      "expectedVerdict": "no_failure_signature_found",
+      "actualVerdict": "insufficient_evidence",
+      "verdictMatch": false,
+      "causeKwMatch": true,
+      "verifiedCitations": 6,
+      "strippedCitations": 0
+    },
+    {
+      "id": "hv2-06-synthetic-dns",
+      "expectedVerdict": "grounded",
+      "actualVerdict": "insufficient_evidence",
+      "verdictMatch": false,
+      "causeKwMatch": false,
+      "verifiedCitations": 5,
+      "strippedCitations": 0
+    },
+    {
+      "id": "hv2-07-synthetic-expired-cert",
+      "expectedVerdict": "grounded",
+      "actualVerdict": "insufficient_evidence",
+      "verdictMatch": false,
+      "causeKwMatch": true,
+      "verifiedCitations": 5,
+      "strippedCitations": 0
+    },
+    {
+      "id": "hv2-08-synthetic-connection-limit",
+      "expectedVerdict": "grounded",
+      "actualVerdict": "insufficient_evidence",
+      "verdictMatch": false,
+      "causeKwMatch": false,
+      "verifiedCitations": 6,
+      "strippedCitations": 0
+    }
+  ]
+}
+
+ ✓ src/lib/__tests__/heldOutV2.test.ts (1 test) 97ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  02:24:55
+   Duration  1.92s (import 55%, transform 34%, tests 8%, worker 3%)
+

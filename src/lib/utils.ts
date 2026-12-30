@@ -54,7 +54,7 @@ export function getVerdictDisplayLabel(
     return 'Refused — Missing Evidence';
   }
   if (verdict === 'no_failure_signature_found') {
-    return 'No Failure Signature Found';
+    return 'No Failure Signature Found (not proof of health — check other logs)';
   }
   if (verdict === 'refuted_alternative') {
     return 'Alternative Hypothesis';
@@ -64,12 +64,6 @@ export function getVerdictDisplayLabel(
   }
   if (engineUsed === 'bedrock') {
     return 'Model-assisted (Bedrock) + verified by deterministic gate';
-  }
-  if (engineUsed === 'gemini') {
-    return 'Likely cause (Gemini synthesis) — verify manually';
-  }
-  if (engineUsed === 'nebius') {
-    return 'Likely cause (Nebius synthesis) — verify manually';
   }
   return 'Grounded candidate — verify manually';
 }
@@ -98,7 +92,7 @@ export function resolveUiVerdictLabel(params: {
     return 'Refused — Missing Evidence';
   }
   if (params.verdict === 'no_failure_signature_found') {
-    return 'No Failure Signature Found';
+    return 'No Failure Signature Found (not proof of health — check other logs)';
   }
   if (params.fallbackReason) {
     return getVerdictDisplayLabel(params.verdict, 'local-engine');

@@ -916,154 +916,150 @@ describe('Phase 2: Bedrock Rate Caps (5/hr IP, 20/day User, 200/day Global) & Gu
     expect(bedrockCalls).toBe(2);
   });
 
-  it('routes non-Bedrock LLM_PROVIDER=gemini and nebius to /chat/completions behind identical citation & refusal gates', async () => {
+  it('makes zero outbound fetch calls during POST /api/analyze for a signed-in verified user when all 4 provider keys are set and OPSTRACE_ENABLE_BEDROCK is unset', async () => {
+    delete process.env.OPSTRACE_ENABLE_BEDROCK;
+    process.env.OPENAI_API_KEY = 'sk-proj-test-openai-key-placeholder';
+    process.env.ANTHROPIC_API_KEY = 'sk-ant-test-anthropic-key-placeholder';
     process.env.LLM_PROVIDER = 'gemini';
     process.env.LLM_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/openai';
     process.env.LLM_MODEL = 'gemini-2.5-flash';
     process.env.LLM_API_KEY = 'test-gemini-key-placeholder';
+    process.env.AWS_BEARER_TOKEN_BEDROCK = 'bedrock-api-key-test-token-1234567890';
+    process.env.NEXT_PUBLIC_ALLOW_DEMO_MODE = 'true';
 
-    const resolved = resolveActiveLlmConfig();
-    expect(resolved?.provider).toBe('gemini');
+    expect(resolveActiveLlmConfig()).toBeNull();
 
-    const docs = [
-      {
-        id: 'doc_gem',
-        title: 'TLS Log',
-        fileName: 'tls.log',
-        fileType: 'log' as const,
-        category: 'log' as const,
-        content: '2026-12-28T09:14:00Z ERROR webhook x509: certificate has expired',
-      },
-    ];
+    const healthRes = await healthGet(new NextRequest('http://localhost/api/health'));
+    const healthJson = (await healthRes.json()) as {
+      llmConfigured: boolean;
+      llmProvider: string;
+    };
+    expect(healthRes.status).toBe(200);
+    expect(healthJson.llmConfigured).toBe(false);
+    expect(healthJson.llmProvider).toBe('local-engine');
 
-    const geminiFetch = vi.fn(async (url, init) => {
-      expect(String(url)).toBe(
-        'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'
-      );
-      expect((init?.headers as Record<string, string>)?.Authorization).toBe(
-        'Bearer test-gemini-key-placeholder'
-      );
-      return new Response(
-        JSON.stringify({
-          choices: [
-            {
-              message: {
-                content: JSON.stringify({
-                  sessionTitle: 'Expired TLS Certificate',
-                  severity: 'sev2',
-                  verdict: 'grounded',
-                  summary: 'x509 certificate expired.',
-                  answer: 'x509 certificate expired; verify manually.',
-                  missingEvidence: [],
-                  citedEvidence: [
-                    {
-                      documentId: 'doc_gem',
-                      startLine: 1,
-                      endLine: 1,
-                      excerpt: '2026-12-28T09:14:00Z ERROR webhook x509: certificate has expired',
-                      reason: 'Expired x509 cert',
-                    },
-                  ],
-                  steps: [
-                    { stage: 'LOG_PARSING', summary: 's1', details: 'd1', findings: [] },
-                    { stage: 'RUNBOOK_RETRIEVAL', summary: 's2', details: 'd2', findings: [] },
-                    { stage: 'ROOT_CAUSE_HYPOTHESIS', summary: 's3', details: 'd3', findings: [] },
-                    { stage: 'VERIFICATION_CHECK', summary: 's4', details: 'd4', findings: [] },
-                    { stage: 'ACTIONABLE_MITIGATION', summary: 's5', details: 'd5', findings: [] },
-                  ],
-                }),
-              },
-            },
-          ],
-        }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
-      );
-    }) as unknown as typeof fetch;
+    const poolId = 'ap-southeast-2_NOOUTBOUND';
+    const clientId = 'client_no_outbound';
+    const issuer = `https://cognito-idp.ap-southeast-2.amazonaws.com/${poolId}`;
+    const kid = 'kid-no-outbound';
+    const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const jwk = publicKey.export({ format: 'jwk' });
 
-    const raw = await analyzeIncident(
-      {
-        workspaceId: 'ws_gem',
-        workspaceName: 'webhook-prod',
-        query: 'Diagnose TLS error',
-        documents: docs,
-        history: [],
-      },
-      { fetchImpl: geminiFetch, skipRateLimit: true }
-    );
-    const gated = enforceGroundedOutput(raw, docs);
-
-    expect(gated.safeResponse.engineUsed).toBe('gemini');
-    expect(gated.safeResponse.verdict).toBe('grounded');
-    expect(gated.verifiedCount).toBe(1);
-    expect(gated.safeResponse.causalityWarning?.toLowerCase()).toContain('verify manually');
-    expect(getVerdictDisplayLabel('grounded', 'gemini')).toContain('Gemini synthesis');
-  });
-
-  it('strips markdown json fences and retries HTTP 429 cleanly for OpenAI-compatible providers', async () => {
-    process.env.LLM_PROVIDER = 'gemini';
-    process.env.LLM_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/openai';
-    process.env.LLM_MODEL = 'gemini-2.5-flash';
-    process.env.LLM_API_KEY = 'test-gemini-key-retry';
-
-    const docs = [
-      {
-        id: 'doc_fence',
-        title: 'Kafka Log',
-        fileName: 'kafka.log',
-        fileType: 'log' as const,
-        category: 'log' as const,
-        content: '2026-12-28T07:42:19Z ERROR Failed to flush log segment: No space left on device (ENOSPC)',
-      },
-    ];
-
-    const payloadJson = JSON.stringify({
-      sessionTitle: 'Kafka ENOSPC',
-      severity: 'sev1',
-      verdict: 'grounded',
-      summary: 'Kafka disk full (ENOSPC).',
-      answer: 'Disk full; verify manually.',
-      missingEvidence: [],
-      citedEvidence: [
+    process.env.AMPLIFY_OUTPUTS_JSON = JSON.stringify({
+      auth: { user_pool_id: poolId, user_pool_client_id: clientId },
+    });
+    const verifier = getCognitoJwtVerifier(poolId, clientId);
+    verifier.cacheJwks({
+      keys: [
         {
-          documentId: 'doc_fence',
-          startLine: 1,
-          endLine: 1,
-          excerpt:
-            '2026-12-28T07:42:19Z ERROR Failed to flush log segment: No space left on device (ENOSPC)',
-          reason: 'ENOSPC error',
-        },
-      ],
-      steps: [
-        { stage: 'LOG_PARSING', summary: 's1', details: 'd1', findings: [] },
-        { stage: 'RUNBOOK_RETRIEVAL', summary: 's2', details: 'd2', findings: [] },
-        { stage: 'ROOT_CAUSE_HYPOTHESIS', summary: 's3', details: 'd3', findings: [] },
-        { stage: 'VERIFICATION_CHECK', summary: 's4', details: 'd4', findings: [] },
-        { stage: 'ACTIONABLE_MITIGATION', summary: 's5', details: 'd5', findings: [] },
+          ...jwk,
+          kty: 'RSA',
+          kid,
+          use: 'sig',
+          alg: 'RS256',
+        } as Parameters<typeof verifier.cacheJwks>[0]['keys'][number],
       ],
     });
 
-    const fencedFetch = vi.fn(async () =>
-      new Response(
-        JSON.stringify({
-          choices: [{ message: { content: `\`\`\`json\n${payloadJson}\n\`\`\`` } }],
-        }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
-      )
-    ) as unknown as typeof fetch;
-
-    const raw = await analyzeIncident(
-      {
-        workspaceId: 'ws_fence',
-        workspaceName: 'kafka-prod',
-        query: 'Why did Kafka halt?',
-        documents: docs,
-        history: [],
-      },
-      { fetchImpl: fencedFetch, skipRateLimit: true }
+    const headerSeg = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid })).toString(
+      'base64url'
     );
-    expect(raw.engineUsed).toBe('gemini');
-    expect(raw.verdict).toBe('grounded');
-    expect(raw.citations).toHaveLength(1);
+    const payloadSeg = Buffer.from(
+      JSON.stringify({
+        sub: 'usr_verified_no_outbound',
+        iss: issuer,
+        aud: clientId,
+        token_use: 'id',
+        exp: Math.floor(Date.now() / 1000) + 3600,
+      })
+    ).toString('base64url');
+    const sigSeg = crypto
+      .sign('RSA-SHA256', Buffer.from(`${headerSeg}.${payloadSeg}`), privateKey)
+      .toString('base64url');
+    const verifiedJwt = `${headerSeg}.${payloadSeg}.${sigSeg}`;
+
+    const fetchStub = vi.fn(async () => new Response('unexpected outbound fetch', { status: 500 }));
+    vi.stubGlobal('fetch', fetchStub);
+
+    const customFreeDoc = {
+      id: 'doc_no_outbound',
+      title: 'Prod OOM Log',
+      fileName: 'prod-oom.log',
+      fileType: 'log' as const,
+      category: 'log' as const,
+      content: '2026-12-28T03:00:00Z CRITICAL kubelet OOMKilled (Exit Code 137) pod=worker-1',
+    };
+
+    const res = await analyzePost(
+      new NextRequest('http://localhost/api/analyze', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-forwarded-for': '203.0.113.200',
+          Authorization: `Bearer ${verifiedJwt}`,
+        },
+        body: JSON.stringify({ query: 'Why did worker-1 crash?', documents: [customFreeDoc] }),
+      })
+    );
+    const body = (await res.json()) as { engineUsed: string; verdict: string };
+
+    expect(res.status).toBe(200);
+    expect(body.engineUsed).toBe('local-engine');
+    expect(fetchStub).not.toHaveBeenCalled();
+  });
+
+  it('never reaches external LLM hosts over Better Auth session when OPSTRACE_ENABLE_BEDROCK is unset', async () => {
+    delete process.env.OPSTRACE_ENABLE_BEDROCK;
+    process.env.OPENAI_API_KEY = 'sk-proj-test-openai-key-placeholder';
+    process.env.LLM_PROVIDER = 'nebius';
+    process.env.LLM_BASE_URL = 'https://api.studio.nebius.ai/v1';
+    process.env.LLM_API_KEY = 'test-nebius-key-placeholder';
+    process.env.AWS_BEARER_TOKEN_BEDROCK = 'bedrock-api-key-test-token-1234567890';
+    process.env.AMPLIFY_BACKEND_URL = 'https://backend.example.invalid';
+    process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY = 'pk_test_123';
+
+    const calledUrls: string[] = [];
+    const fetchStub = vi.fn(async (url: string | URL | Request) => {
+      const target = String(url);
+      calledUrls.push(target);
+      if (target === 'https://backend.example.invalid/auth/get-session') {
+        return new Response(
+          JSON.stringify({ user: { id: 'usr_gen3_verified_2', emailVerified: true } }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      throw new Error(`Unexpected outbound fetch to external host: ${target}`);
+    });
+    vi.stubGlobal('fetch', fetchStub);
+
+    const encodedSession = Buffer.from('better-auth.session_token=tok_no_llm', 'utf8').toString(
+      'base64url'
+    );
+    const customFreeDoc = {
+      id: 'doc_no_ext_llm',
+      title: 'Prod OOM Log',
+      fileName: 'prod-oom.log',
+      fileType: 'log' as const,
+      category: 'log' as const,
+      content: '2026-12-28T03:00:00Z CRITICAL kubelet OOMKilled (Exit Code 137) pod=worker-2',
+    };
+
+    const res = await analyzePost(
+      new NextRequest('http://localhost/api/analyze', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-forwarded-for': '203.0.113.201',
+          Cookie: `opstrace_gen3_session=${encodedSession}`,
+        },
+        body: JSON.stringify({ query: 'Why did worker-2 crash?', documents: [customFreeDoc] }),
+      })
+    );
+    const body = (await res.json()) as { engineUsed: string };
+
+    expect(res.status).toBe(200);
+    expect(body.engineUsed).toBe('local-engine');
+    expect(calledUrls).toEqual(['https://backend.example.invalid/auth/get-session']);
   });
 
   it('keeps a one-character edit of a bundled sample on local-engine for guests (content hash, not filename)', async () => {

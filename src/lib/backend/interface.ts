@@ -55,6 +55,7 @@ export interface OpsTraceBackendService {
   // Workspaces
   listWorkspaces(): Promise<Workspace[]>;
   createWorkspace(input: CreateWorkspaceInput): Promise<Workspace>;
+  deleteWorkspace(workspaceId: string): Promise<void>;
 
   // Documents & Storage
   listDocuments(workspaceId: string): Promise<KnowledgeDocument[]>;
@@ -65,4 +66,5 @@ export interface OpsTraceBackendService {
   listSessions(workspaceId: string): Promise<IncidentSession[]>;
   saveSession(session: IncidentSession): Promise<IncidentSession>;
   updateSessionStatus(sessionId: string, status: IncidentStatus): Promise<void>;
+  deleteSession(workspaceId: string, sessionId: string): Promise<void>;
 }

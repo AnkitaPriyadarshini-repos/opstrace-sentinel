@@ -98,7 +98,7 @@ export function VerdictBadge({
     },
     refuted_alternative: { label: 'ALTERNATIVE', variant: 'default' },
     insufficient_evidence: { label: 'INSUFFICIENT', variant: 'amber' },
-    no_failure_signature_found: { label: 'NO SIGNATURE', variant: 'default' },
+    no_failure_signature_found: { label: 'NO MATCHED RULE (NOT HEALTH PROOF)', variant: 'amber' },
   };
   const cfg = map[verdict];
   return <Badge variant={cfg.variant}>{cfg.label}</Badge>;

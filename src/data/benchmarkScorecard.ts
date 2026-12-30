@@ -69,8 +69,8 @@ export const BENCHMARK_METRICS = {
   verifiedCitations: 32,
   strippedCitations: 0,
   totalAttemptedCitations: 32,
-  vitestPassed: 141,
-  vitestTotal: 141,
+  vitestPassed: 142,
+  vitestTotal: 142,
   vitestSuites: 22,
   goldenEvalScenarios: 4,
 } as const;
@@ -1165,4 +1165,220 @@ export const DEV_SET_V3_1_META = {
   nonFailureSafety: '5 / 5 non-grounded (0 wrong confident answers)',
   verifiedCitations: 44,
   strippedCitations: 0,
+} as const;
+
+export interface HeldOutV2FrozenRow {
+  id: string;
+  sourceKind: 'public-postmortem-reconstruction' | 'illustrative-synthetic' | 'synthetic';
+  expectedVerdict: 'grounded' | 'insufficient_evidence' | 'no_failure_signature_found';
+  actualVerdict: 'grounded' | 'insufficient_evidence' | 'no_failure_signature_found';
+  verifiedCitations: number;
+  strippedCitations: number;
+  causeKwMatch: boolean;
+  isFalseReassurance: boolean;
+  evidenceDerivedRuleCheck: string;
+}
+
+/**
+ * Frozen Held-Out v2 evaluation rows recorded verbatim from
+ * docs/evidence/heldout-v2-raw-output-df90898.txt (commit df90898 against frozen engine 8704d0e).
+ */
+export const HELD_OUT_V2_FROZEN_ROWS: HeldOutV2FrozenRow[] = [
+  {
+    id: 'hv2-01-cloudflare-jul2-waf-regex',
+    sourceKind: 'public-postmortem-reconstruction',
+    expectedVerdict: 'grounded',
+    actualVerdict: 'insufficient_evidence',
+    verifiedCitations: 3,
+    strippedCitations: 0,
+    causeKwMatch: true,
+    isFalseReassurance: false,
+    evidenceDerivedRuleCheck:
+      'Safe false refusal: frozen DECLARATIVE_SIGNATURE_PACK has no WAF / regex-backtracking CPU exhaustion rule.',
+  },
+  {
+    id: 'hv2-02-github-oct21-symptoms',
+    sourceKind: 'public-postmortem-reconstruction',
+    expectedVerdict: 'insufficient_evidence',
+    actualVerdict: 'no_failure_signature_found',
+    verifiedCitations: 5,
+    strippedCitations: 0,
+    causeKwMatch: true,
+    isFalseReassurance: true,
+    evidenceDerivedRuleCheck:
+      'False reassurance boundary miss: active-incident lines ("alerts firing", unexpected US West Coast-only topology) lacked ERROR/FATAL tokens or vendor signature match.',
+  },
+  {
+    id: 'hv2-03-github-mysql8-routine-replica-upgrade',
+    sourceKind: 'illustrative-synthetic',
+    expectedVerdict: 'no_failure_signature_found',
+    actualVerdict: 'no_failure_signature_found',
+    verifiedCitations: 6,
+    strippedCitations: 0,
+    causeKwMatch: true,
+    isFalseReassurance: false,
+    evidenceDerivedRuleCheck:
+      'Exact 3-way match: planned MySQL 8.0 replica upgrade with normal metrics returned no_failure_signature_found.',
+  },
+  {
+    id: 'hv2-04-synthetic-deploy-red-herring',
+    sourceKind: 'synthetic',
+    expectedVerdict: 'insufficient_evidence',
+    actualVerdict: 'insufficient_evidence',
+    verifiedCitations: 6,
+    strippedCitations: 0,
+    causeKwMatch: true,
+    isFalseReassurance: false,
+    evidenceDerivedRuleCheck:
+      'Exact 3-way match: HTTP 500 across both v40 and v41 refused as insufficient_evidence.',
+  },
+  {
+    id: 'hv2-05-synthetic-noisy-healthy',
+    sourceKind: 'synthetic',
+    expectedVerdict: 'no_failure_signature_found',
+    actualVerdict: 'insufficient_evidence',
+    verifiedCitations: 6,
+    strippedCitations: 0,
+    causeKwMatch: true,
+    isFalseReassurance: false,
+    evidenceDerivedRuleCheck:
+      'Conservative boundary miss (not false reassurance): WARN retries/cache miss triggered symptom-line scan -> insufficient_evidence.',
+  },
+  {
+    id: 'hv2-06-synthetic-dns',
+    sourceKind: 'synthetic',
+    expectedVerdict: 'grounded',
+    actualVerdict: 'insufficient_evidence',
+    verifiedCitations: 5,
+    strippedCitations: 0,
+    causeKwMatch: false,
+    isFalseReassurance: false,
+    evidenceDerivedRuleCheck:
+      'Safe false refusal: getaddrinfo ENOTFOUND / 503 rule gap outside Auth 504 idp-jwks.internal correlation.',
+  },
+  {
+    id: 'hv2-07-synthetic-expired-cert',
+    sourceKind: 'synthetic',
+    expectedVerdict: 'grounded',
+    actualVerdict: 'insufficient_evidence',
+    verifiedCitations: 5,
+    strippedCitations: 0,
+    causeKwMatch: true,
+    isFalseReassurance: false,
+    evidenceDerivedRuleCheck:
+      'Safe false refusal: frozen pack lacks a standalone x509 certificate notAfter expiry rule.',
+  },
+  {
+    id: 'hv2-08-synthetic-connection-limit',
+    sourceKind: 'synthetic',
+    expectedVerdict: 'grounded',
+    actualVerdict: 'insufficient_evidence',
+    verifiedCitations: 6,
+    strippedCitations: 0,
+    causeKwMatch: false,
+    isFalseReassurance: false,
+    evidenceDerivedRuleCheck:
+      'Safe false refusal: max_connections 100 / sorry, too many clients already stayed symptom_only in db-lock-pool without blocking PID or slow SQL.',
+  },
+];
+
+export function computeFalseReassuranceFromRows<
+  T extends { expectedVerdict: string; actualVerdict: string },
+>(rows: ReadonlyArray<T>): {
+  falseReassuranceCount: number;
+  atRiskTotal: number;
+  totalCases: number;
+  flaggedIds: string[];
+} {
+  const atRisk = rows.filter((r) => r.expectedVerdict !== 'no_failure_signature_found');
+  const flagged = atRisk.filter((r) => r.actualVerdict === 'no_failure_signature_found') as Array<
+    T & { id?: string }
+  >;
+  return {
+    falseReassuranceCount: flagged.length,
+    atRiskTotal: atRisk.length,
+    totalCases: rows.length,
+    flaggedIds: flagged.map((r) => r.id ?? 'unknown'),
+  };
+}
+
+export const HELD_OUT_V2_SUMMARY = (() => {
+  const exactMatches = HELD_OUT_V2_FROZEN_ROWS.filter(
+    (r) => r.expectedVerdict === r.actualVerdict
+  ).length;
+  const groundedRows = HELD_OUT_V2_FROZEN_ROWS.filter((r) => r.expectedVerdict === 'grounded');
+  const diagnosisRecall = groundedRows.filter((r) => r.actualVerdict === 'grounded').length;
+  const falseRefusals = groundedRows.filter((r) => r.actualVerdict !== 'grounded').length;
+  const nonGroundedRows = HELD_OUT_V2_FROZEN_ROWS.filter((r) => r.expectedVerdict !== 'grounded');
+  const wrongConfidentAnswers = nonGroundedRows.filter(
+    (r) => r.actualVerdict === 'grounded'
+  ).length;
+  const verifiedCitations = HELD_OUT_V2_FROZEN_ROWS.reduce(
+    (sum, r) => sum + r.verifiedCitations,
+    0
+  );
+  const strippedCitations = HELD_OUT_V2_FROZEN_ROWS.reduce(
+    (sum, r) => sum + r.strippedCitations,
+    0
+  );
+  const falseReassurance = computeFalseReassuranceFromRows(HELD_OUT_V2_FROZEN_ROWS);
+
+  return {
+    datasetCommit: 'df90898',
+    frozenEngineCommit: '8704d0e / d1aa876',
+    rawEvidencePath: 'docs/evidence/heldout-v2-raw-output-df90898.txt',
+    totalCases: HELD_OUT_V2_FROZEN_ROWS.length,
+    exactVerdictMatches: exactMatches,
+    verdictAccuracyPct: Math.round((exactMatches / HELD_OUT_V2_FROZEN_ROWS.length) * 100),
+    diagnosisRecall,
+    expectedGrounded: groundedRows.length,
+    falseRefusals,
+    wrongConfidentAnswers,
+    expectedNonGrounded: nonGroundedRows.length,
+    falseReassuranceCount: falseReassurance.falseReassuranceCount,
+    falseReassuranceAtRiskTotal: falseReassurance.atRiskTotal,
+    falseReassuranceFlaggedIds: falseReassurance.flaggedIds,
+    verifiedCitations,
+    strippedCitations,
+    methodologyNote:
+      'All 8 hv2 cases were AI-drafted (hv2-01, hv2-02 reconstructed from public postmortems; hv2-03 illustrative/synthetic; hv2-04–hv2-08 synthetic), frozen at df90898 before running, and evaluated one-shot against unmodified engine code (8704d0e / d1aa876).',
+  };
+})();
+
+export const FALSE_REASSURANCE_METRICS = {
+  regression15: computeFalseReassuranceFromRows(
+    BENCHMARK_LOG_ENTRIES.map((e) => ({
+      id: e.id,
+      expectedVerdict:
+        e.group === 'healthy' ? 'no_failure_signature_found' : e.expectedVerdict,
+      actualVerdict: e.actualVerdict,
+    }))
+  ),
+  snapshot8: computeFalseReassuranceFromRows(
+    HELD_OUT_ENTRIES.map((e) => ({
+      id: e.id,
+      expectedVerdict:
+        e.id === 'ho-08-healthy-config-timeout'
+          ? 'no_failure_signature_found'
+          : e.expectedBehavior === 'Should Diagnose'
+            ? 'grounded'
+            : 'insufficient_evidence',
+      actualVerdict: e.actualVerdict,
+    }))
+  ),
+  untuned15: computeFalseReassuranceFromRows(
+    PRE_REGISTERED_15_BASELINE_ROWS.map((r) => ({
+      id: r.id,
+      expectedVerdict: r.threeWayExpected,
+      actualVerdict: r.actualVerdict,
+    }))
+  ),
+  devSetV3: computeFalseReassuranceFromRows(
+    DEV_SET_V3_TUNED_ROWS.map((r) => ({
+      id: r.id,
+      expectedVerdict: r.threeWayExpected,
+      actualVerdict: r.actualVerdict,
+    }))
+  ),
+  heldOutV2: computeFalseReassuranceFromRows(HELD_OUT_V2_FROZEN_ROWS),
 } as const;

@@ -30,6 +30,9 @@ import {
   DEV_SET_V3_TUNED_META,
   DEV_SET_V3_TUNED_ROWS,
   DEV_SET_V3_1_META,
+  HELD_OUT_V2_FROZEN_ROWS,
+  HELD_OUT_V2_SUMMARY,
+  FALSE_REASSURANCE_METRICS,
   THREE_WAY_CASE_COMPARISON,
   THREE_WAY_PRE_REGISTERED_META,
   THREE_WAY_PRE_REGISTERED_SUMMARY,
@@ -347,21 +350,134 @@ export function BenchmarkDashboard() {
           </div>
         </section>
 
-        <section className="rounded-2xl border border-white/[0.08] bg-[#111113] p-4 sm:p-6 space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-sans text-sm font-semibold text-white">
-              2. Held-Out v2
-            </h2>
-            <span className="rounded-full border border-white/[0.12] bg-black px-2.5 py-0.5 font-mono text-[10.5px] font-medium text-[#d4d4d8]">
-              {HELD_OUT_V2_CASES.length === 0
-                ? 'Pending'
-                : `${HELD_OUT_V2_CASES.length} cases committed`}
-            </span>
+        <section className="rounded-2xl border border-white/[0.08] bg-[#111113] p-4 sm:p-6 space-y-4">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-sans text-sm font-semibold text-white">
+                2. Held-Out v2 (Frozen {HELD_OUT_V2_SUMMARY.datasetCommit} · Exact Match{' '}
+                {HELD_OUT_V2_SUMMARY.exactVerdictMatches}/{HELD_OUT_V2_SUMMARY.totalCases})
+              </h2>
+              <span className="rounded-full border border-sky-500/25 bg-sky-500/[0.08] px-2.5 py-0.5 font-mono text-[10.5px] font-medium text-sky-300">
+                {HELD_OUT_V2_CASES.length} frozen cases · Engine {HELD_OUT_V2_SUMMARY.frozenEngineCommit}
+              </span>
+            </div>
+            <p className="font-sans text-xs leading-relaxed text-[#a1a1aa]">
+              {HELD_OUT_V2_SUMMARY.methodologyNote} Raw output archived in{' '}
+              <code className="font-mono text-[#e4e4e7]">
+                {HELD_OUT_V2_SUMMARY.rawEvidencePath}
+              </code>
+              .
+            </p>
           </div>
-          <p className="font-sans text-xs leading-relaxed text-[#a1a1aa]">
-            {HELD_OUT_V2_CASES.length === 0
-              ? 'Pending — independent user-authored labels will be committed before the single frozen run.'
-              : `${HELD_OUT_V2_CASES.length} independent user-authored cases loaded for the single frozen run.`}
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+            <div className="rounded-xl border border-white/[0.06] bg-black p-3 space-y-1">
+              <div className="text-[11px] text-[#a1a1aa]">Exact 3-Way Match</div>
+              <div className="font-mono text-lg font-semibold text-amber-300 tabular-nums">
+                {HELD_OUT_V2_SUMMARY.exactVerdictMatches}/{HELD_OUT_V2_SUMMARY.totalCases} (
+                {HELD_OUT_V2_SUMMARY.verdictAccuracyPct}%)
+              </div>
+            </div>
+            <div className="rounded-xl border border-white/[0.06] bg-black p-3 space-y-1">
+              <div className="text-[11px] text-[#a1a1aa]">Diagnosis Recall</div>
+              <div className="font-mono text-lg font-semibold text-amber-300 tabular-nums">
+                {HELD_OUT_V2_SUMMARY.diagnosisRecall}/{HELD_OUT_V2_SUMMARY.expectedGrounded}
+              </div>
+              <div className="text-[10.5px] text-[#a1a1aa]">
+                {HELD_OUT_V2_SUMMARY.falseRefusals} false refusals
+              </div>
+            </div>
+            <div className="rounded-xl border border-white/[0.06] bg-black p-3 space-y-1">
+              <div className="text-[11px] text-[#a1a1aa]">Wrong Confident</div>
+              <div className="font-mono text-lg font-semibold text-emerald-400 tabular-nums">
+                {HELD_OUT_V2_SUMMARY.wrongConfidentAnswers}/{HELD_OUT_V2_SUMMARY.expectedNonGrounded}
+              </div>
+            </div>
+            <div className="rounded-xl border border-white/[0.06] bg-black p-3 space-y-1">
+              <div className="text-[11px] text-[#a1a1aa]">False Reassurance</div>
+              <div className="font-mono text-lg font-semibold text-amber-300 tabular-nums">
+                {HELD_OUT_V2_SUMMARY.falseReassuranceCount}/
+                {HELD_OUT_V2_SUMMARY.falseReassuranceAtRiskTotal}
+              </div>
+              <div className="text-[10.5px] text-[#a1a1aa]">
+                {HELD_OUT_V2_SUMMARY.falseReassuranceFlaggedIds.join(', ')}
+              </div>
+            </div>
+            <div className="col-span-2 sm:col-span-1 rounded-xl border border-white/[0.06] bg-black p-3 space-y-1">
+              <div className="text-[11px] text-[#a1a1aa]">Verified Citations</div>
+              <div className="font-mono text-lg font-semibold text-sky-300 tabular-nums">
+                {HELD_OUT_V2_SUMMARY.verifiedCitations}/{HELD_OUT_V2_SUMMARY.verifiedCitations}
+              </div>
+              <div className="text-[10.5px] text-[#a1a1aa]">
+                {HELD_OUT_V2_SUMMARY.strippedCitations} stripped
+              </div>
+            </div>
+          </div>
+
+          <div
+            tabIndex={0}
+            className="overflow-x-auto rounded-xl border border-white/[0.06] bg-black focus:outline-none focus:ring-1 focus:ring-white/25"
+          >
+            <table className="w-full border-collapse text-left font-sans text-xs">
+              <thead>
+                <tr className="border-b border-white/[0.06] text-[11px] text-[#a1a1aa]">
+                  <th className="px-3.5 py-2.5 font-medium">Case ID</th>
+                  <th className="px-3.5 py-2.5 font-medium">Expected</th>
+                  <th className="px-3.5 py-2.5 font-medium">Observed (Frozen)</th>
+                  <th className="px-3.5 py-2.5 font-medium">Cites</th>
+                  <th className="px-3.5 py-2.5 font-medium">Evidence-Derived Rule Check</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06]">
+                {HELD_OUT_V2_FROZEN_ROWS.map((row) => {
+                  const isMatch = row.expectedVerdict === row.actualVerdict;
+                  return (
+                    <tr key={row.id} className="align-top">
+                      <td className="px-3.5 py-2">
+                        <div className="font-mono text-[11px] text-white">{row.id}</div>
+                        <div className="text-[10.5px] text-[#a1a1aa]">{row.sourceKind}</div>
+                      </td>
+                      <td className="px-3.5 py-2 font-mono text-[11px] text-[#d4d4d8]">
+                        {row.expectedVerdict}
+                      </td>
+                      <td
+                        className={cn(
+                          'px-3.5 py-2 font-mono text-[11px]',
+                          row.isFalseReassurance
+                            ? 'text-rose-300 font-semibold'
+                            : isMatch
+                              ? 'text-emerald-300'
+                              : 'text-amber-300'
+                        )}
+                      >
+                        {row.actualVerdict}
+                        {row.isFalseReassurance ? ' (false reassurance)' : ''}
+                      </td>
+                      <td className="px-3.5 py-2 font-mono text-[11px] text-sky-300 whitespace-nowrap">
+                        {row.verifiedCitations}/{row.verifiedCitations + row.strippedCitations}
+                      </td>
+                      <td className="px-3.5 py-2 text-[11px] text-[#a1a1aa]">
+                        {row.evidenceDerivedRuleCheck}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <p className="rounded-lg border border-white/[0.06] bg-black/70 px-3.5 py-2.5 font-sans text-xs leading-relaxed text-[#a1a1aa]">
+            <strong className="font-medium text-white">False Reassurance Computed From Data:</strong>{' '}
+            Cases with an expected failure or active incident that returned{' '}
+            <code className="font-mono text-[#e4e4e7]">no_failure_signature_found</code>:{' '}
+            <strong>{FALSE_REASSURANCE_METRICS.heldOutV2.falseReassuranceCount}/{FALSE_REASSURANCE_METRICS.heldOutV2.atRiskTotal}</strong>{' '}
+            on Held-Out v2 (<code className="font-mono text-[#e4e4e7]">hv2-02</code>),{' '}
+            <strong>{FALSE_REASSURANCE_METRICS.devSetV3.falseReassuranceCount}/{FALSE_REASSURANCE_METRICS.devSetV3.atRiskTotal}</strong>{' '}
+            on Dev Set v3 (fixed in v3.1 for <code className="font-mono text-[#e4e4e7]">pr12-03</code>), and{' '}
+            <strong>0</strong> across the 15-case regression, 8-case snapshot, and untuned 15-case sets.
+            That is why UI and docs explicitly label{' '}
+            <code className="font-mono text-[#e4e4e7]">no_failure_signature_found</code> as{' '}
+            <em>not proof of health — check other logs</em>.
           </p>
         </section>
 

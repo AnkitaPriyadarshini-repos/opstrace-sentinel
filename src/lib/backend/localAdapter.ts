@@ -178,6 +178,29 @@ export class LocalMockBackendAdapter implements OpsTraceBackendService {
     return workspace;
   }
 
+  async deleteWorkspace(workspaceId: string): Promise<void> {
+    const current = isBrowser()
+      ? readJson<Workspace[]>(STORAGE_KEYS.workspaces, [])
+      : memoryFallback.workspaces;
+    const updatedWorkspaces = current.filter((w) => w.id !== workspaceId);
+    memoryFallback.workspaces = updatedWorkspaces;
+    writeJson(STORAGE_KEYS.workspaces, updatedWorkspaces);
+
+    const currentDocs = isBrowser()
+      ? readJson<KnowledgeDocument[]>(STORAGE_KEYS.documents, [])
+      : memoryFallback.documents;
+    const updatedDocs = currentDocs.filter((d) => d.workspaceId !== workspaceId);
+    memoryFallback.documents = updatedDocs;
+    writeJson(STORAGE_KEYS.documents, updatedDocs);
+
+    const currentSessions = isBrowser()
+      ? readJson<IncidentSession[]>(STORAGE_KEYS.sessions, [])
+      : memoryFallback.sessions;
+    const updatedSessions = currentSessions.filter((s) => s.workspaceId !== workspaceId);
+    memoryFallback.sessions = updatedSessions;
+    writeJson(STORAGE_KEYS.sessions, updatedSessions);
+  }
+
   async listDocuments(workspaceId: string): Promise<KnowledgeDocument[]> {
     const all = isBrowser() ? ensureSeededDocuments() : memoryFallback.documents;
     return all.filter((doc) => doc.workspaceId === workspaceId);
@@ -245,6 +268,17 @@ export class LocalMockBackendAdapter implements OpsTraceBackendService {
       session.id === sessionId
         ? { ...session, status, updatedAt: new Date().toISOString() }
         : session
+    );
+    memoryFallback.sessions = updated;
+    writeJson(STORAGE_KEYS.sessions, updated);
+  }
+
+  async deleteSession(workspaceId: string, sessionId: string): Promise<void> {
+    const all = isBrowser()
+      ? readJson<IncidentSession[]>(STORAGE_KEYS.sessions, [])
+      : memoryFallback.sessions;
+    const updated = all.filter(
+      (session) => !(session.workspaceId === workspaceId && session.id === sessionId)
     );
     memoryFallback.sessions = updated;
     writeJson(STORAGE_KEYS.sessions, updated);
