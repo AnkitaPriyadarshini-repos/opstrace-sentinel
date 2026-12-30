@@ -1,6 +1,24 @@
 import { ControlVerificationResult, DependencyNode } from '@/lib/incident/verification';
-import { formatConfidence, formatLatency, slugify } from '@/lib/utils';
-import { CitationExcerpt, IncidentSession, Workspace } from '@/types/opstrace';
+import { formatConfidence, formatLatency, getVerdictDisplayLabel, slugify } from '@/lib/utils';
+import { CitationExcerpt, IncidentSession, TraceStepStatus, Workspace } from '@/types/opstrace';
+
+function formatPlainStepStatus(status: TraceStepStatus): string {
+  switch (status) {
+    case 'insufficient_evidence':
+      return 'not enough evidence';
+    case 'completed':
+      return 'completed';
+    case 'refuted':
+      return 'ruled out';
+    case 'running':
+      return 'running';
+    case 'failed':
+      return 'failed';
+    case 'pending':
+    default:
+      return 'pending';
+  }
+}
 
 export interface PostMortemExportOptions {
   dependencyChain?: DependencyNode[];
@@ -30,7 +48,7 @@ export function buildPostMortemMarkdown(
     `| **Workspace** | \`${workspace?.name ?? session.workspaceId}\` (${workspace?.environment ?? 'production'}) |`,
     `| **Severity** | ${session.severity.toUpperCase()} |`,
     `| **Triage Status** | ${session.status} |`,
-    `| **Verdict** | \`${session.verdict}\` |`,
+    `| **Verdict** | ${getVerdictDisplayLabel(session.verdict)} |`,
     `| **Timestamp (UTC)** | ${session.createdAt} |`,
     `| **Trace Latency** | ${formatLatency(session.totalLatencyMs)} |`,
     `| **Confidence Score** | ${formatConfidence(session.overallConfidence)} |`,
@@ -110,7 +128,7 @@ export function buildPostMortemMarkdown(
   lines.push('## 3. Detection & Trace Timeline');
   for (const step of session.traceSteps) {
     lines.push(
-      `### 0${step.stepOrder}. ${step.title} [${step.status}] (${formatLatency(step.latencyMs)}, ${formatConfidence(step.confidence)} confidence)`
+      `### 0${step.stepOrder}. ${step.title} [${formatPlainStepStatus(step.status)}] (${formatLatency(step.latencyMs)}, ${formatConfidence(step.confidence)} confidence)`
     );
     lines.push(step.summary);
     if (step.findings.length > 0) {

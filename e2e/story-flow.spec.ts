@@ -91,18 +91,24 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
   test('completes full 5-step guided incident story with zero critical axe violations', async ({
     page,
   }) => {
+    const internalEnumRe = /\b(insufficient_evidence|no_failure_signature_found|refuted_alternative)\b/;
+
     await page.goto('/', { waitUntil: 'networkidle' });
     await expect(page.getByRole('heading', { name: /Logins are timing out/i })).toBeVisible();
+    await expect(page.locator('body')).not.toHaveText(internalEnumRe);
     await runAxeCriticalCheck(page, '/ (Step 1: Alert)');
 
     await page.getByRole('button', { name: /Start the 3 a\.m\. incident/i }).click();
     await expect(page.getByRole('button', { name: /Restart DB pool/i })).toBeVisible({ timeout: 25_000 });
+    await expect(page.getByRole('button', { name: /Show details/i })).toBeVisible();
     await page.getByRole('button', { name: /Restart DB pool/i }).click();
     await expect(page.getByText(/Not supported by cited evidence/i)).toBeVisible();
+    await expect(page.locator('body')).not.toHaveText(internalEnumRe);
     await runAxeCriticalCheck(page, '/ (Step 2: Investigate)');
 
     await page.getByRole('button', { name: /Continue to Add evidence/i }).click();
     await expect(page.getByRole('button', { name: /Load DNS timeout sample/i })).toBeVisible();
+    await expect(page.locator('body')).not.toHaveText(internalEnumRe);
     await runAxeCriticalCheck(page, '/ (Step 3: Add evidence)');
 
     await page.getByRole('button', { name: /Load DNS timeout sample/i }).click();
@@ -113,12 +119,18 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
     });
     await expect(page.getByRole('heading', { name: /How this answer was reached/i })).toBeVisible();
     await expect(page.getByText(/What changed compared to Step 2/i)).toHaveCount(0);
+    await page.getByRole('button', { name: /Show details/i }).click();
+    await expect(page.getByText(/Dependency Path/i)).toBeVisible();
+    await expect(page.locator('body')).not.toHaveText(internalEnumRe);
     await runAxeCriticalCheck(page, '/ (Step 4: Verdict)');
 
     await page.getByRole('button', { name: /Continue to Report/i }).click();
     await expect(
       page.getByRole('heading', { name: /Correction of Errors \(COE\) Report Ready/i })
     ).toBeVisible();
+    await page.getByRole('button', { name: /Show details/i }).click();
+    await expect(page.getByLabel(/Correction of Errors report markdown preview/i)).toBeVisible();
+    await expect(page.locator('body')).not.toHaveText(internalEnumRe);
     await runAxeCriticalCheck(page, '/ (Step 5: Report)');
   });
 
@@ -312,5 +324,66 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
     expect(cspViolations).toEqual([]);
     expect(cspConsoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);
+  });
+
+  test('shows bounded cold-start waking state and Retry error without silent local fallback', async ({
+    page,
+  }) => {
+    let probeShouldWake = true;
+    let probeCalls = 0;
+
+    await page.route('**/api/health*', async (route) => {
+      const url = route.request().url();
+      if (url.includes('probe=1')) {
+        probeCalls += 1;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          amplifyConfigured: false,
+          gen3Configured: true,
+          backendProvider: 'amplify-gen3',
+          backendStatus: probeShouldWake ? 'waking' : 'ready',
+          llmConfigured: false,
+          llmProvider: 'local-engine',
+          cloudwatchConfigured: false,
+          ingestionMode: 'SIMULATED',
+          allowDemoMode: true,
+          forceLocalMode: false,
+          recommendedMode: 'aws',
+        }),
+      });
+    });
+
+    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: /Skip story/i }).click();
+    await page.evaluate(() => window.localStorage.clear());
+
+    await page.getByRole('button', { name: /AWS · Auth\/DB/i }).click();
+
+    await expect(
+      page.getByRole('status').filter({ hasText: /Waking the database, a few seconds/i })
+    ).toBeVisible({ timeout: 5_000 });
+
+    const errorBanner = page
+      .getByRole('alert')
+      .filter({ hasText: /did not wake up|after 4 attempts/i });
+    await expect(errorBanner).toBeVisible({ timeout: 15_000 });
+    await expect(errorBanner.getByRole('button', { name: /^Retry$/i })).toBeVisible();
+    expect(probeCalls).toBe(4);
+
+    // Must not silently write localStorage demo fallback when AWS retries exhaust
+    const localKeys = await page.evaluate(() =>
+      Object.keys(window.localStorage).filter((k) => k.startsWith('opstrace:local:'))
+    );
+    expect(localKeys).toEqual([]);
+
+    // Explicit Retry succeeds once backend wakes and opens auth dialog cleanly
+    probeShouldWake = false;
+    await errorBanner.getByRole('button', { name: /^Retry$/i }).click();
+    await expect(page.getByRole('dialog', { name: /AWS Amplify Authentication/i })).toBeVisible({
+      timeout: 10_000,
+    });
   });
 });

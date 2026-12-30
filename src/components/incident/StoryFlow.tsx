@@ -73,6 +73,13 @@ function formatLineRange(startLine: number, endLine: number): string {
   return startLine === endLine ? `L${startLine}` : `L${startLine}–${endLine}`;
 }
 
+function sanitizePlainStoryText(text: string): string {
+  return text
+    .replace(/\binsufficient_evidence\b/gi, 'not enough evidence')
+    .replace(/\bno_failure_signature_found\b/gi, 'no known failure pattern matched')
+    .replace(/\brefuted_alternative\b/gi, 'ruled-out alternative');
+}
+
 export function StoryFlow({
   isSignedIn = false,
   currentStep,
@@ -97,7 +104,10 @@ export function StoryFlow({
     'simulated-dns' | 'simulated-noisy' | 'custom-paste'
   >('custom-paste');
   const [selectedCitationId, setSelectedCitationId] = useState<string | null>(null);
-  const [reportPreviewVisible, setReportPreviewVisible] = useState(true);
+  const [step2DetailsOpen, setStep2DetailsOpen] = useState(false);
+  const [step3DetailsOpen, setStep3DetailsOpen] = useState(false);
+  const [step4DetailsOpen, setStep4DetailsOpen] = useState(false);
+  const [reportPreviewVisible, setReportPreviewVisible] = useState(false);
   const [coeCopied, setCoeCopied] = useState(false);
   const customFileRef = useRef<HTMLInputElement | null>(null);
 
@@ -459,29 +469,12 @@ export function StoryFlow({
 
                 <div className="space-y-1.5">
                   <h2 className="font-sans text-lg font-medium text-[#f4f4f5]">
-                    Why OpsTrace refused to name a root cause yet
+                    Why OpsTrace stopped before naming a cause
                   </h2>
                   <p className="font-sans text-sm leading-relaxed text-[#d4d4d8]">
-                    {step2Result.summary}
+                    Healthy database pool and cache metrics ruled out a database-pool outage, and
+                    upstream DNS/VPC logs are still missing.
                   </p>
-                </div>
-
-                {/* Telemetry-refuted hypotheses */}
-                <div className="rounded-xl border border-white/[0.06] bg-black/70 p-4 space-y-2">
-                  <span className="block font-sans text-xs font-semibold uppercase tracking-[0.05em] text-emerald-300">
-                    Ruled out by uploaded telemetry
-                  </span>
-                  <ul className="space-y-1.5 font-sans text-xs leading-relaxed text-[#d4d4d8]">
-                    {step2Result.refutedHypotheses.map((item, idx) => (
-                      <li key={idx} className="flex items-start gap-2">
-                        <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
-                        <span>
-                          <strong className="font-medium text-[#f4f4f5]">{item.hypothesis}:</strong>{' '}
-                          {item.counterEvidence}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
                 </div>
 
                 {/* Missing evidence */}
@@ -499,6 +492,42 @@ export function StoryFlow({
                       </code>
                     ))}
                   </div>
+                </div>
+
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setStep2DetailsOpen((v) => !v)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-black px-3 py-1.5 font-sans text-xs text-[#d4d4d8] transition-colors hover:border-white/[0.2] hover:text-white"
+                  >
+                    <span>{step2DetailsOpen ? 'Hide details' : 'Show details'}</span>
+                  </button>
+
+                  {step2DetailsOpen && (
+                    <div className="mt-3 space-y-3 rounded-xl border border-white/[0.06] bg-black/70 p-4">
+                      <p className="font-sans text-xs leading-relaxed text-[#d4d4d8]">
+                        {sanitizePlainStoryText(step2Result.summary)}
+                      </p>
+                      <div className="space-y-2 border-t border-white/[0.06] pt-3">
+                        <span className="block font-sans text-xs font-semibold uppercase tracking-[0.05em] text-emerald-300">
+                          Ruled out by uploaded telemetry
+                        </span>
+                        <ul className="space-y-1.5 font-sans text-xs leading-relaxed text-[#d4d4d8]">
+                          {step2Result.refutedHypotheses.map((item, idx) => (
+                            <li key={idx} className="flex items-start gap-2">
+                              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
+                              <span>
+                                <strong className="font-medium text-[#f4f4f5]">
+                                  {item.hypothesis}:
+                                </strong>{' '}
+                                {sanitizePlainStoryText(item.counterEvidence)}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Tempting wrong action test: Restart DB pool */}
@@ -622,7 +651,16 @@ export function StoryFlow({
                 <pre className="whitespace-pre-wrap break-all font-mono text-xs leading-relaxed text-[#f4f4f5]">
                   <code>{dnsCommand.command}</code>
                 </pre>
-                <p className="font-sans text-[11px] text-[#a1a1aa]">{dnsCommand.note}</p>
+                <button
+                  type="button"
+                  onClick={() => setStep3DetailsOpen((v) => !v)}
+                  className="font-sans text-[11px] text-[#a1a1aa] underline decoration-white/20 underline-offset-4 hover:text-[#f4f4f5]"
+                >
+                  {step3DetailsOpen ? 'Hide details' : 'Show details'}
+                </button>
+                {step3DetailsOpen && (
+                  <p className="font-sans text-[11px] text-[#a1a1aa]">{dnsCommand.note}</p>
+                )}
               </div>
 
               {/* Simulated sample data loader + custom paste textarea */}
@@ -780,105 +818,123 @@ export function StoryFlow({
                   newlyAddedCitations={newlyAddedCitations}
                 />
 
-                {/* Diagnosis summary */}
-                <div className="space-y-1.5">
+                {/* Diagnosis headline + expandable long details */}
+                <div className="space-y-2">
                   <h2 className="font-sans text-lg font-medium text-[#f4f4f5]">
                     {step4Result.verdict === 'grounded'
                       ? 'Combined telemetry points to a likely cause (verify manually)'
                       : 'Engine stayed refused — evidence still insufficient'}
                   </h2>
-                  <p className="font-sans text-sm leading-relaxed text-[#d4d4d8]">
-                    {step4Result.summary}
-                  </p>
+
+                  <button
+                    type="button"
+                    onClick={() => setStep4DetailsOpen((v) => !v)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-black px-3 py-1.5 font-sans text-xs text-[#d4d4d8] transition-colors hover:border-white/[0.2] hover:text-white"
+                  >
+                    <span>{step4DetailsOpen ? 'Hide details' : 'Show details'}</span>
+                  </button>
                 </div>
 
-                {/* Dependency chain */}
-                {dependencyChain.length > 0 && (
-                  <div className="space-y-2">
-                    <span className="block font-sans text-xs font-medium uppercase tracking-[0.05em] text-[#a1a1aa]">
-                      Dependency Path
-                    </span>
-                    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/[0.06] bg-black/75 p-3">
-                      {dependencyChain.map((node, idx) => (
-                        <div key={`${node.name}-${idx}`} className="inline-flex items-center gap-2">
-                          <span
-                            className={cn(
-                              'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-[11.5px]',
-                              node.status === 'healthy'
-                                ? 'border-emerald-500/30 bg-emerald-500/[0.08] text-emerald-200'
-                                : node.status === 'saturated'
-                                  ? 'border-rose-500/35 bg-rose-500/[0.1] text-rose-200'
-                                  : 'border-amber-500/30 bg-amber-500/[0.08] text-amber-200'
-                            )}
-                          >
-                            <span>{node.name}</span>
-                            <span className="text-[10px] opacity-80">({node.status})</span>
-                          </span>
-                          {idx < dependencyChain.length - 1 && (
-                            <span className="font-mono text-xs text-[#a1a1aa]">→</span>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                {step4DetailsOpen && (
+                  <div className="space-y-4 border-t border-white/[0.06] pt-4">
+                    <p className="font-sans text-sm leading-relaxed text-[#d4d4d8]">
+                      {sanitizePlainStoryText(step4Result.summary)}
+                    </p>
 
-                {/* Clickable Citations */}
-                {step4Result.citations.length > 0 && (
-                  <div className="space-y-2.5">
-                    <span className="block font-sans text-xs font-medium text-[#a1a1aa]">
-                      Verified Citations (click to inspect exact lines)
-                    </span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {step4Result.citations.map((cit, idx) => {
-                        const isNew = newlyAddedCitations.some((n) => n.id === cit.id);
-                        return (
-                          <button
-                            key={cit.id}
-                            type="button"
-                            onClick={() =>
-                              setSelectedCitationId((curr) => (curr === cit.id ? null : cit.id))
-                            }
-                            className={cn(
-                              'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-sans text-xs transition-colors',
-                              selectedCitationId === cit.id
-                                ? 'border-white/[0.28] bg-white/[0.12] text-white'
-                                : isNew
-                                  ? 'border-emerald-500/35 bg-emerald-500/[0.08] text-emerald-200 hover:border-emerald-400'
-                                  : 'border-white/[0.08] bg-black text-[#a1a1aa] hover:text-[#f4f4f5]'
-                            )}
-                          >
-                            <span className="font-mono text-[11px] text-[#d4d4d8]">[{idx + 1}]</span>
-                            <span>
-                              {cit.fileName} · {formatLineRange(cit.startLine, cit.endLine)}
-                            </span>
-                            {isNew && (
-                              <span className="rounded bg-emerald-500/20 px-1 text-[10px] text-emerald-300">
-                                NEW
+                    {/* Dependency chain */}
+                    {dependencyChain.length > 0 && (
+                      <div className="space-y-2">
+                        <span className="block font-sans text-xs font-medium uppercase tracking-[0.05em] text-[#a1a1aa]">
+                          Dependency Path
+                        </span>
+                        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/[0.06] bg-black/75 p-3">
+                          {dependencyChain.map((node, idx) => (
+                            <div key={`${node.name}-${idx}`} className="inline-flex items-center gap-2">
+                              <span
+                                className={cn(
+                                  'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-[11.5px]',
+                                  node.status === 'healthy'
+                                    ? 'border-emerald-500/30 bg-emerald-500/[0.08] text-emerald-200'
+                                    : node.status === 'saturated'
+                                      ? 'border-rose-500/35 bg-rose-500/[0.1] text-rose-200'
+                                      : 'border-amber-500/30 bg-amber-500/[0.08] text-amber-200'
+                                )}
+                              >
+                                <span>{node.name}</span>
+                                <span className="text-[10px] opacity-80">({node.status})</span>
                               </span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {inspectedCitation && (
-                      <div className="rounded-xl border border-white/[0.08] bg-black p-3 space-y-1.5">
-                        <div className="flex items-center justify-between gap-2 text-xs">
-                          <span className="font-mono text-[#e4e4e7]">
-                            {inspectedCitation.fileName}:
-                            {formatLineRange(
-                              inspectedCitation.startLine,
-                              inspectedCitation.endLine
-                            )}
-                          </span>
-                          <span className="font-sans text-[#a1a1aa]">
-                            {inspectedCitation.reason}
-                          </span>
+                              {idx < dependencyChain.length - 1 && (
+                                <span className="font-mono text-xs text-[#a1a1aa]">→</span>
+                              )}
+                            </div>
+                          ))}
                         </div>
-                        <pre tabIndex={0} className="overflow-x-auto rounded-lg bg-[#0d0d0f] px-3 py-2 font-mono text-[11.5px] leading-relaxed text-[#f4f4f5] focus:outline-none focus:ring-1 focus:ring-white/25">
-                          {inspectedCitation.excerpt}
-                        </pre>
+                      </div>
+                    )}
+
+                    {/* Clickable Citations */}
+                    {step4Result.citations.length > 0 && (
+                      <div className="space-y-2.5">
+                        <span className="block font-sans text-xs font-medium text-[#a1a1aa]">
+                          Verified Citations (click to inspect exact lines)
+                        </span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {step4Result.citations.map((cit, idx) => {
+                            const isNew = newlyAddedCitations.some((n) => n.id === cit.id);
+                            return (
+                              <button
+                                key={cit.id}
+                                type="button"
+                                onClick={() =>
+                                  setSelectedCitationId((curr) => (curr === cit.id ? null : cit.id))
+                                }
+                                className={cn(
+                                  'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-sans text-xs transition-colors',
+                                  selectedCitationId === cit.id
+                                    ? 'border-white/[0.28] bg-white/[0.12] text-white'
+                                    : isNew
+                                      ? 'border-emerald-500/35 bg-emerald-500/[0.08] text-emerald-200 hover:border-emerald-400'
+                                      : 'border-white/[0.08] bg-black text-[#a1a1aa] hover:text-[#f4f4f5]'
+                                )}
+                              >
+                                <span className="font-mono text-[11px] text-[#d4d4d8]">
+                                  [{idx + 1}]
+                                </span>
+                                <span>
+                                  {cit.fileName} · {formatLineRange(cit.startLine, cit.endLine)}
+                                </span>
+                                {isNew && (
+                                  <span className="rounded bg-emerald-500/20 px-1 text-[10px] text-emerald-300">
+                                    NEW
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {inspectedCitation && (
+                          <div className="rounded-xl border border-white/[0.08] bg-black p-3 space-y-1.5">
+                            <div className="flex items-center justify-between gap-2 text-xs">
+                              <span className="font-mono text-[#e4e4e7]">
+                                {inspectedCitation.fileName}:
+                                {formatLineRange(
+                                  inspectedCitation.startLine,
+                                  inspectedCitation.endLine
+                                )}
+                              </span>
+                              <span className="font-sans text-[#a1a1aa]">
+                                {inspectedCitation.reason}
+                              </span>
+                            </div>
+                            <pre
+                              tabIndex={0}
+                              className="overflow-x-auto rounded-lg bg-[#0d0d0f] px-3 py-2 font-mono text-[11.5px] leading-relaxed text-[#f4f4f5] focus:outline-none focus:ring-1 focus:ring-white/25"
+                            >
+                              {inspectedCitation.excerpt}
+                            </pre>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
@@ -930,13 +986,13 @@ export function StoryFlow({
                     className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.1] bg-black px-2.5 py-1.5 font-sans text-xs text-[#e4e4e7] hover:border-white/[0.2]"
                   >
                     <FileCode2 className="h-3.5 w-3.5 text-[#a1a1aa]" />
-                    <span>{reportPreviewVisible ? 'Hide Preview' : 'Preview COE'}</span>
+                    <span>{reportPreviewVisible ? 'Hide details' : 'Show details'}</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() =>
-                      void handleCopyText(coeMarkdown, () => {
+                      void handleCopyText(sanitizePlainStoryText(coeMarkdown), () => {
                         setCoeCopied(true);
                         window.setTimeout(() => setCoeCopied(false), 1800);
                       })
@@ -969,9 +1025,9 @@ export function StoryFlow({
                         }
                       )
                     }
-                    className="inline-flex items-center gap-1.5 rounded-md bg-[#f4f4f5] px-3 py-1.5 font-sans text-xs font-medium text-black hover:bg-white"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.1] bg-white/[0.06] px-3 py-1.5 font-sans text-xs font-medium text-[#f4f4f5] hover:bg-white/[0.1]"
                   >
-                    <Download className="h-3.5 w-3.5" />
+                    <Download className="h-3.5 w-3.5 text-[#a1a1aa]" />
                     <span>Download .md</span>
                   </button>
                 </div>
@@ -984,7 +1040,7 @@ export function StoryFlow({
                   className="max-h-[420px] overflow-y-auto rounded-xl border border-white/[0.08] bg-black p-4 focus:outline-none focus:ring-1 focus:ring-white/25"
                 >
                   <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-[#d4d4d8]">
-                    {coeMarkdown}
+                    {sanitizePlainStoryText(coeMarkdown)}
                   </pre>
                 </div>
               )}
