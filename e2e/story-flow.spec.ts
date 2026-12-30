@@ -111,6 +111,8 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
     await expect(page.getByText(/likely cause, verify manually/i).first()).toBeVisible({
       timeout: 15_000,
     });
+    await expect(page.getByRole('heading', { name: /How this answer was reached/i })).toBeVisible();
+    await expect(page.getByText(/What changed compared to Step 2/i)).toHaveCount(0);
     await runAxeCriticalCheck(page, '/ (Step 4: Verdict)');
 
     await page.getByRole('button', { name: /Continue to Report/i }).click();

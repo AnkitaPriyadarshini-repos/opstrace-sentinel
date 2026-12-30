@@ -1,6 +1,7 @@
 'use client';
 
 import { DataSafetyNotice } from './DataSafetyNotice';
+import { AnswerTrail } from './AnswerTrail';
 
 import { useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -771,50 +772,13 @@ export function StoryFlow({
                   </span>
                 </div>
 
-                {/* Comparison card: Step 2 vs Step 4 */}
-                <div className="rounded-xl border border-white/[0.08] bg-black/75 p-4 space-y-3">
-                  <span className="block font-sans text-xs font-semibold uppercase tracking-[0.05em] text-[#a1a1aa]">
-                    What changed compared to Step 2
-                  </span>
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                    <div className="min-w-0 rounded-lg border border-white/[0.06] bg-[#111113] p-3">
-                      <span className="block font-sans text-[11px] text-[#a1a1aa]">Verdict</span>
-                      <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-mono text-[11.5px] leading-snug text-[#f4f4f5]">
-                        <span className="text-amber-300">{step2Result.verdict}</span>
-                        <span className="text-[#52525b]">→</span>
-                        <span
-                          className={
-                            step4Result.verdict === 'grounded'
-                              ? 'text-sky-300'
-                              : 'text-amber-300'
-                          }
-                        >
-                          {step4Result.verdict}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="min-w-0 rounded-lg border border-white/[0.06] bg-[#111113] p-3">
-                      <span className="block font-sans text-[11px] text-[#a1a1aa]">
-                        Evidence Score
-                      </span>
-                      <div className="mt-1 font-mono text-xs text-[#f4f4f5] tabular-nums">
-                        {formatConfidence(step2Result.overallConfidence)} →{' '}
-                        {formatConfidence(step4Result.overallConfidence)}
-                      </div>
-                    </div>
-
-                    <div className="min-w-0 rounded-lg border border-white/[0.06] bg-[#111113] p-3">
-                      <span className="block font-sans text-[11px] text-[#a1a1aa]">
-                        New Citations
-                      </span>
-                      <div className="mt-1 font-mono text-xs text-[#f4f4f5] tabular-nums">
-                        +{newlyAddedCitations.length} verified line
-                        {newlyAddedCitations.length === 1 ? '' : 's'}
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                {/* Real-engine numbered answer trail */}
+                <AnswerTrail
+                  combinedDocs={combinedDocs}
+                  step2Result={step2Result}
+                  step4Result={step4Result}
+                  newlyAddedCitations={newlyAddedCitations}
+                />
 
                 {/* Diagnosis summary */}
                 <div className="space-y-1.5">
