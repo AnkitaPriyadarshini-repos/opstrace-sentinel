@@ -135,7 +135,7 @@ test.describe('Two-user RLS isolation (UI + Data API)', () => {
 
       const composerA = pageA
         .locator(
-          'textarea[placeholder*="paste raw error logs"], textarea[placeholder*="Ask a follow-up question"]'
+          'textarea[placeholder*="Paste raw error logs"], textarea[placeholder*="Ask a follow-up question"]'
         )
         .first();
       await expect(composerA).toBeVisible({ timeout: 10_000 });
@@ -146,7 +146,7 @@ test.describe('Two-user RLS isolation (UI + Data API)', () => {
           resp.url().includes('/rest/incident_sessions') && resp.request().method() === 'POST',
         { timeout: 45_000 }
       );
-      await pageA.getByRole('button', { name: 'Run incident query' }).click();
+      await pageA.getByRole('button', { name: 'Analyze logs' }).click();
       const saveSessionResp = await saveSessionPromise;
       expect(saveSessionResp.ok()).toBe(true);
       await pageA.waitForLoadState('networkidle', { timeout: 15_000 });
