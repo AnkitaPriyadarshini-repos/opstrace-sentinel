@@ -109,12 +109,12 @@ OpsTrace Sentinel deploys on **AWS Amplify Gen 3** using [`amplify.jsonc`](ampli
 
 ### Evidence & Verified Cost
 
-- **AWS Agent Toolkit & `aws-amplify` v3 Skill Proof:** [`docs/evidence/aws-agent-toolkit-amplify-skill-proof.md`](docs/evidence/aws-agent-toolkit-amplify-skill-proof.md) records verified `aws agent-toolkit list-installed-skills` and `aws agent-toolkit get-skill-metadata --skill-name aws-amplify --region us-east-1` outputs plus exact `aws-amplify` v3 skill files read on `2026-12-30` for two-user RLS isolation testing, bounded cold-start database waking retries, and exact backend CSP origin allowlisting (noting that earlier commits prior to `2026-12-30`, logged in [`docs/amplify-gen3-provisioning-log.md`](docs/amplify-gen3-provisioning-log.md), have no AWS Agent Toolkit MCP log).
+- **AWS Agent Toolkit & `aws-amplify` v3 Skill Provenance:** The `aws-amplify` skill (`v3`) was loaded in coding-agent session transcripts from `2026-12-28` onward (`SKILL.md` and `references/*.md`), alongside manual CLI verification captured in [`docs/evidence/aws-agent-toolkit-amplify-skill-proof.md`](docs/evidence/aws-agent-toolkit-amplify-skill-proof.md) and [`docs/amplify-gen3-provisioning-log.md`](docs/amplify-gen3-provisioning-log.md) (no active AWS Agent Toolkit MCP server execution log exists).
 - **Live Console Proof (Redacted):** ![AWS Amplify Gen 3 Console showing opstrace-sentinel live](docs/assets/amplify-gen3-console-redacted.png)
 - **Measured Run Cost (`2026-12-01` – `2026-12-31`):**
-  - **AWS Cost Explorer (`aws ce get-cost-and-usage`, `Estimated: true`):** **`$0.00 USD`** net (`-0.0000000108 USD`) under the **AWS Amplify Gen 3 Basic free tier** (`100` BCU-hours/backend and `1 GB` PostgreSQL storage/backend monthly allowances).
+  - **AWS Cost Explorer (`aws ce get-cost-and-usage`):** **`$0.00 at demo traffic (Cost Explorer estimate)`** under the **AWS Amplify Gen 3 Basic free tier** (`100` BCU-hours/backend, `1 GB` PostgreSQL storage/backend, and `5` vCPU-hours / `400` GB-hours hosting monthly allowances).
   - **AWS Budgets (`opstrace-sentinel-monthly-5usd`):** `$0.00` actual spend against a `$5.00 USD` limit (`$1` / `$3` actual and `$5` forecast alerts configured).
-  - **Production Postgres Usage (`aws amplifygen3 branch get --name production -e production`, sampled `2026-12-30T23:15+05:30`):** **`9,831,667` bytes (~`9.38 MiB`)** of `1 GB`, **`2.79` BCU-hours (`2.7880`)** of `100` BCU-hours, `2` active connections. Optional **Amazon Bedrock** tokens bill separately when enabled.
+  - **Production Postgres Usage (`aws amplifygen3 branch get --name production -e production`, sampled `2026-12-30T23:15+05:30`):** **`9,831,667` bytes (~`9.38 MiB`)** of `1 GB`, **`2.79` BCU-hours (`2.7880`)** of `100` BCU-hours, `2` active connections. Costs would rise above Basic free-tier ceilings (`100` BCU-hours, `1 GB` DB storage, or hosting compute limits) or when enabling billed optional **Amazon Bedrock** inference tokens.
 
 ---
 
