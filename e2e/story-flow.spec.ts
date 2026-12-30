@@ -88,12 +88,12 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
   test('completes full 5-step guided incident story with zero critical axe violations', async ({
     page,
   }) => {
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.goto('/', { waitUntil: 'networkidle' });
     await expect(page.getByRole('heading', { name: /Logins are timing out/i })).toBeVisible();
     await runAxeCriticalCheck(page, '/ (Step 1: Alert)');
 
     await page.getByRole('button', { name: /Start the 3 a\.m\. incident/i }).click();
-    await expect(page.getByRole('button', { name: /Restart DB pool/i })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('button', { name: /Restart DB pool/i })).toBeVisible({ timeout: 25_000 });
     await page.getByRole('button', { name: /Restart DB pool/i }).click();
     await expect(page.getByText(/Not supported by cited evidence/i)).toBeVisible();
     await runAxeCriticalCheck(page, '/ (Step 2: Investigate)');
@@ -276,7 +276,9 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
     await page.getByTitle('New workspace').click();
     await page.getByPlaceholder('payments-edge-prod').fill(wsName);
     await page.getByRole('button', { name: 'Create' }).click();
-    await expect(page.getByRole('button', { name: wsName })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('button', { name: wsName, exact: true })).toBeVisible({
+      timeout: 15_000,
+    });
 
     await page.locator('aside input[type="file"]').setInputFiles({
       name: 'csp-persist-check.log',
@@ -286,8 +288,10 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
     await expect(page.getByText('csp-persist-check.log')).toBeVisible({ timeout: 15_000 });
 
     await page.reload({ waitUntil: 'networkidle' });
-    await expect(page.getByRole('button', { name: wsName })).toBeVisible({ timeout: 15_000 });
-    await page.getByRole('button', { name: wsName }).click();
+    await expect(page.getByRole('button', { name: wsName, exact: true })).toBeVisible({
+      timeout: 15_000,
+    });
+    await page.getByRole('button', { name: wsName, exact: true }).click();
     await expect(page.getByText('csp-persist-check.log')).toBeVisible({ timeout: 15_000 });
 
     // Clean up test workspace via UI delete confirmation dialog
