@@ -64,7 +64,7 @@ The `aws-amplify` skill (`v3`, installed in the local user universal skills stor
 
 ## Known Limits, Field Notes & Next Steps
 
-- **Limits:** No LLM in production (`1/5` snapshot recall); verified `line_id` + `snippetHash` proves excerpt accuracy, not causal truth (`ClientRead` or small-table scans still need human verification); signed-in Postgres sessions keep excerpts until **Delete session** / **Delete workspace** (`guest` uses `window.localStorage` + HTTPS `/api/analyze`); nonce CSP and least-privilege IAM remain roadmap items.
+- **Limits:** No LLM in production (`1/5` snapshot recall); during development, a hosted model (`gemini-3.5-flash-lite`) was called on the 9 synthetic benchmark cases and a connectivity prompt with zero user data or production logs sent, after which the integration was removed and production runs with no model configured. Verified `line_id` + `snippetHash` proves excerpt accuracy, not causal truth (`ClientRead` or small-table scans still need human verification); signed-in Postgres sessions keep excerpts until **Delete session** / **Delete workspace** (`guest` uses `window.localStorage` + HTTPS `/api/analyze`); nonce CSP and least-privilege IAM remain roadmap items.
 - **Unedited Peer / Stranger Notes:**
 
 [STRANGER TEST NOTES]

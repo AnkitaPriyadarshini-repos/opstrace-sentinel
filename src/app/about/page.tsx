@@ -161,9 +161,8 @@ export default function AboutPage() {
               template.)
             </li>
             <li>
-              <strong className="text-white">Offline rule coverage:</strong> Rule/verdict code frozen
-              at <code>8704d0e</code>; later commits removed unused provider plumbing only. Unfamiliar
-              logs outside `DECLARATIVE_SIGNATURE_PACK` fail closed (`insufficient_evidence` or
+              <strong className="text-white">Offline rule coverage &amp; model history:</strong> Rule/verdict code frozen
+              at <code>8704d0e</code>; later commits removed unused provider plumbing only. During development, a hosted model (<code>gemini-3.5-flash-lite</code>) was called on the 9 synthetic benchmark cases and a connectivity prompt; zero user data or production logs were sent, the integration was removed, and live production has no external model configured. Unfamiliar logs outside `DECLARATIVE_SIGNATURE_PACK` fail closed (`insufficient_evidence` or
               `no_failure_signature_found` — <em>not evidence that the system is healthy</em>);
               frozen Held-Out v2 (`df90898`, <code>2/8</code> exact match, <code>0/4</code> wrong
               confident, <code>1/6</code> false reassurance on <code>hv2-02</code>) is archived in{' '}
