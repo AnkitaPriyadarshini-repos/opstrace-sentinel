@@ -62,12 +62,6 @@ import {
   Workspace,
 } from '@/types/opstrace';
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-const STREAM_DELAYS_MS = [280, 320, 360, 300, 340] as const;
-
 function OpsTraceDashboardInner() {
   const [isBootstrapping, setIsBootstrapping] = useState(true);
   const [mode, setMode] = useState<ExecutionMode>('local');
@@ -767,79 +761,7 @@ function OpsTraceDashboardInner() {
     });
     setActiveSessionId(sessionId);
 
-    const stageSkeleton: TraceStep[] = [
-      {
-        id: createId('step'),
-        sessionId,
-        stepOrder: 1,
-        stage: 'LOG_PARSING',
-        title: 'Log Parsing',
-        status: 'running',
-        latencyMs: 0,
-        confidence: 0,
-        summary: 'Parsing service logs & telemetry spikes...',
-        details: '',
-        findings: [],
-        citations: [],
-      },
-      {
-        id: createId('step'),
-        sessionId,
-        stepOrder: 2,
-        stage: 'RUNBOOK_RETRIEVAL',
-        title: 'Runbook Retrieval',
-        status: 'pending',
-        latencyMs: 0,
-        confidence: 0,
-        summary: 'Queued: waiting for parsed error signatures...',
-        details: '',
-        findings: [],
-        citations: [],
-      },
-      {
-        id: createId('step'),
-        sessionId,
-        stepOrder: 3,
-        stage: 'ROOT_CAUSE_HYPOTHESIS',
-        title: 'Root Cause Hypothesis',
-        status: 'pending',
-        latencyMs: 0,
-        confidence: 0,
-        summary: 'Queued: correlating logs, deploy diff, and runbook...',
-        details: '',
-        findings: [],
-        citations: [],
-      },
-      {
-        id: createId('step'),
-        sessionId,
-        stepOrder: 4,
-        stage: 'VERIFICATION_CHECK',
-        title: 'Verification Check',
-        status: 'pending',
-        latencyMs: 0,
-        confidence: 0,
-        summary: 'Queued: running rule-out and verification checks...',
-        details: '',
-        findings: [],
-        citations: [],
-      },
-      {
-        id: createId('step'),
-        sessionId,
-        stepOrder: 5,
-        stage: 'ACTIONABLE_MITIGATION',
-        title: 'Actionable Mitigation Plan',
-        status: 'pending',
-        latencyMs: 0,
-        confidence: 0,
-        summary: 'Queued: preparing evidence-gated next actions...',
-        details: '',
-        findings: [],
-        citations: [],
-      },
-    ];
-    setLiveSteps(stageSkeleton);
+    setLiveSteps([]);
     setLiveConfidence(0);
 
     try {
@@ -892,24 +814,7 @@ function OpsTraceDashboardInner() {
         sessionId,
       }));
 
-      for (let i = 0; i < finalizedSteps.length; i++) {
-        await sleep(STREAM_DELAYS_MS[i] ?? 300);
-        const completedSlice = finalizedSteps.slice(0, i + 1);
-        const rollup =
-          completedSlice.reduce((sum, item) => sum + item.confidence, 0) / completedSlice.length;
-        setLiveConfidence(Number(rollup.toFixed(2)));
-
-        setLiveSteps(
-          finalizedSteps.map((step, idx) => {
-            if (idx <= i) return step;
-            if (idx === i + 1) {
-              return { ...stageSkeleton[idx], status: 'running' };
-            }
-            return stageSkeleton[idx];
-          })
-        );
-      }
-
+      setLiveSteps(finalizedSteps);
       setLiveLatencyMs(result.totalLatencyMs);
       setLiveConfidence(result.overallConfidence);
       setLiveBreakdown(result.confidenceBreakdown);
@@ -1550,6 +1455,16 @@ function OpsTraceDashboardInner() {
           onDeleteDocument={handleDeleteDocument}
           onSelectDocument={handleInspectDocument}
           onDeleteSession={handleDeleteSession}
+          onNewInvestigation={() => {
+            setActiveSessionId(null);
+            setInspectedDocId(null);
+            setLiveSteps([]);
+            setIsTraceOpen(false);
+            setIsDrawerOpen(false);
+            setRecheckOutcome(null);
+            setRecheckDelta(null);
+          }}
+          onCloseMobileDrawer={() => setIsSidebarOpen(false)}
           onSelectSession={(id) => {
             setActiveSessionId(id);
             setInspectedDocId(null);

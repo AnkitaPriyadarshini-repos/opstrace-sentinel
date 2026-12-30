@@ -9,7 +9,7 @@ import {
 
 interface AnswerTrailProps {
   combinedDocs: KnowledgeDocument[];
-  step2Result: AnalyzeIncidentResponse;
+  step2Result?: AnalyzeIncidentResponse | null;
   step4Result: AnalyzeIncidentResponse;
   newlyAddedCitations: CitationExcerpt[];
 }
@@ -47,12 +47,14 @@ export function AnswerTrail({
   newlyAddedCitations,
 }: AnswerTrailProps) {
   const docNames = combinedDocs.map((d) => d.fileName);
-  const firstPassMissing = step2Result.missingEvidence ?? [];
+  const firstPassResult = step2Result ?? step4Result;
+  const firstPassMissing = firstPassResult.missingEvidence ?? [];
   const ruledOut = step4Result.refutedHypotheses ?? [];
   const keptCount = step4Result.citations.length;
   const removedCount = step4Result.rejectedCitations.length;
   const checkedCount = keptCount + removedCount;
   const remainingMissing = step4Result.missingEvidence ?? [];
+  const citedList = step2Result ? newlyAddedCitations : step4Result.citations;
 
   const nextStepText =
     step4Result.verdict === 'grounded'
@@ -73,14 +75,16 @@ export function AnswerTrail({
     },
     {
       key: 'first-pass',
-      title: 'What the first pass found & what was missing',
+      title: step2Result
+        ? 'What the first pass found & what was missing'
+        : 'What this check found & what was missing',
       body: (
         <div className="space-y-1 font-sans text-xs leading-relaxed text-[#d4d4d8] [overflow-wrap:anywhere]">
           <p>
             <span className="font-medium text-[#f4f4f5]">
-              {toPlainOutcome(step2Result.verdict)}:
+              {toPlainOutcome(firstPassResult.verdict)}:
             </span>{' '}
-            {sanitizePlainText(step2Result.summary)}
+            {sanitizePlainText(firstPassResult.summary)}
           </p>
           <p className="text-[#a1a1aa]">
             Missing evidence:{' '}
@@ -93,23 +97,25 @@ export function AnswerTrail({
     },
     {
       key: 'new-citations',
-      title: 'New cited lines added',
+      title: step2Result ? 'New cited lines added' : 'Cited lines matched',
       body: (
         <p className="font-sans text-xs leading-relaxed text-[#d4d4d8] [overflow-wrap:anywhere]">
-          {newlyAddedCitations.length > 0 ? (
+          {citedList.length > 0 ? (
             <>
               <span className="font-medium text-[#f4f4f5]">
-                {newlyAddedCitations.length} new line
-                {newlyAddedCitations.length === 1 ? '' : 's'}
+                {citedList.length} {step2Result ? 'new ' : ''}line
+                {citedList.length === 1 ? '' : 's'}
               </span>{' '}
               (
-              {newlyAddedCitations
+              {citedList
                 .map((c) => `${c.fileName} ${formatRange(c.startLine, c.endLine)}`)
                 .join(', ')}
               )
             </>
-          ) : (
+          ) : step2Result ? (
             '0 new cited lines added from the follow-up output.'
+          ) : (
+            '0 cited lines matched from uploaded files.'
           )}
         </p>
       ),

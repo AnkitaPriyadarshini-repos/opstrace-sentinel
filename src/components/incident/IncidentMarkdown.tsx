@@ -35,13 +35,13 @@ function CopyableCodeBlock({
   return (
     <div className="my-3 w-full min-w-0 max-w-full overflow-hidden rounded-lg border border-white/[0.06] bg-[#09090b]">
       <div className="flex items-center justify-between border-b border-white/[0.06] px-3.5 py-1.5">
-        <span className="font-sans text-[11px] font-medium uppercase tracking-[0.04em] text-[#71717a]">
+        <span className="font-sans text-[11px] font-medium uppercase tracking-[0.04em] text-[#a1a1aa]">
           {language || 'command'}
         </span>
         <button
           type="button"
           onClick={() => void handleCopy()}
-          className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-sans text-[11px] text-[#a1a1aa] transition-colors hover:bg-white/[0.06] hover:text-[#f4f4f5]"
+          className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-sans text-[11px] text-[#a1a1aa] transition-colors hover:bg-white/[0.06] hover:text-[#f4f4f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
         >
           {copied ? (
             <>

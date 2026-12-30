@@ -55,7 +55,7 @@ export function TopBar({
             onClick={onToggleSidebar}
             aria-label={isSidebarOpen ? 'Collapse workspace sidebar' : 'Expand workspace sidebar'}
             title={isSidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[#a1a1aa] transition-colors hover:bg-white/[0.06] hover:text-[#f4f4f5]"
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[#a1a1aa] transition-colors hover:bg-white/[0.06] hover:text-[#f4f4f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
           >
             <PanelLeft className="h-3.5 w-3.5" />
           </button>
@@ -73,7 +73,7 @@ export function TopBar({
         <Link
           href="/about"
           title="Architecture, verification proof, cost breakdown, and honest limits"
-          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-white/[0.06] bg-[#111113] px-2 py-0.5 font-sans text-[11px] font-medium text-[#d4d4d8] transition-colors hover:border-white/[0.16] hover:text-white"
+          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-white/[0.06] bg-[#111113] px-2 py-0.5 font-sans text-[11px] font-medium text-[#d4d4d8] transition-colors hover:border-white/[0.16] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
         >
           <span>About</span>
         </Link>
@@ -81,7 +81,7 @@ export function TopBar({
         <Link
           href="/benchmark"
           title="View 15-log evaluation & reliability scorecard"
-          className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-white/[0.06] bg-[#111113] px-2 py-0.5 font-sans text-[11px] font-medium text-[#d4d4d8] transition-colors hover:border-white/[0.16] hover:text-white"
+          className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-white/[0.06] bg-[#111113] px-2 py-0.5 font-sans text-[11px] font-medium text-[#d4d4d8] transition-colors hover:border-white/[0.16] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
         >
           <BarChart3 className="h-3 w-3 text-emerald-400" />
           <span>Benchmark</span>
