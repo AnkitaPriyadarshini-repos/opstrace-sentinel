@@ -93,5 +93,8 @@ describe('no_failure_signature_found shared wording & CSP origin guard', () => {
     expect(csp).toContain('connect-src');
     expect(csp).toContain('https://opstrace-sentinel.backend.amplify.app');
     expect(csp).not.toContain('*.amplify.app');
+    expect(csp).not.toContain('*.amazonaws.com');
+    expect(csp).not.toContain('*.amplifyapp.com');
+    expect(csp).not.toContain('*.amplify.aws');
   });
 });

@@ -1,8 +1,9 @@
-export function resolveExactBackendOrigin(
+export function resolveExactConnectOrigins(
   env: Record<string, string | undefined> = process.env
-): string | null {
+): string[] {
   const candidates = [
     env.AMPLIFY_BACKEND_URL,
+    env.AMPLIFY_BACKEND_PUBLIC_URL,
     env.NEXT_PUBLIC_AMPLIFY_BACKEND_URL,
     env.AMPLIFY_GEN3_API_URL,
     env.NEXT_PUBLIC_AMPLIFY_GEN3_API_URL,
@@ -10,6 +11,7 @@ export function resolveExactBackendOrigin(
     env.NEXT_PUBLIC_AMPLIFY_GEN3_AUTH_URL,
   ];
 
+  const origins = new Set<string>();
   for (const raw of candidates) {
     const trimmed = raw?.trim();
     if (!trimmed) continue;
@@ -19,14 +21,20 @@ export function resolveExactBackendOrigin(
         parsed.protocol === 'https:' ||
         (env.NODE_ENV !== 'production' && parsed.protocol === 'http:')
       ) {
-        return parsed.origin;
+        origins.add(parsed.origin);
       }
     } catch {
       // Ignore malformed URLs cleanly
     }
   }
 
-  return null;
+  return Array.from(origins);
+}
+
+export function resolveExactBackendOrigin(
+  env: Record<string, string | undefined> = process.env
+): string | null {
+  return resolveExactConnectOrigins(env)[0] ?? null;
 }
 
 export function buildContentSecurityPolicy(options?: {
@@ -37,14 +45,8 @@ export function buildContentSecurityPolicy(options?: {
   const scriptSrc = isProd
     ? "script-src 'self' 'unsafe-inline'"
     : "script-src 'self' 'unsafe-inline' 'unsafe-eval'";
-  const backendOrigin = resolveExactBackendOrigin(options?.env);
-  const connectSources = [
-    "'self'",
-    ...(backendOrigin ? [backendOrigin] : []),
-    'https://*.amplify.aws',
-    'https://*.amplifyapp.com',
-    'https://*.amazonaws.com',
-  ].join(' ');
+  const exactConnectOrigins = resolveExactConnectOrigins(options?.env);
+  const connectSources = ["'self'", ...exactConnectOrigins].join(' ');
 
   return [
     "default-src 'self'",
