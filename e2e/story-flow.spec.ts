@@ -258,6 +258,7 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
   test('signs in on deployed Amplify Gen 3 backend with zero CSP violations and persists workspace + document across reload', async ({
     page,
   }) => {
+    test.setTimeout(90_000);
     const email = process.env.E2E_SIGNED_IN_EMAIL;
     const password = process.env.E2E_SIGNED_IN_PASSWORD;
     test.skip(
@@ -296,7 +297,9 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
     await expect(authDialog).toBeHidden({ timeout: 15_000 });
 
     const wsName = `csp-persist-${Date.now()}`;
-    await page.getByTitle('New workspace').click();
+    const newWorkspaceBtn = page.getByTitle('New workspace');
+    await expect(newWorkspaceBtn).toBeEnabled({ timeout: 25_000 });
+    await newWorkspaceBtn.click();
     await page.getByPlaceholder('payments-edge-prod').fill(wsName);
     await page.getByRole('button', { name: 'Create' }).click();
     await expect(page.getByRole('button', { name: wsName, exact: true })).toBeVisible({
@@ -391,5 +394,167 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
     await expect(page.getByRole('dialog', { name: /AWS Amplify Authentication/i })).toBeVisible({
       timeout: 10_000,
     });
+  });
+
+  test('prevents workspace creation race during delayed workspace list hydration', async ({
+    page,
+  }) => {
+    let releaseWorkspaceList: (() => void) | null = null;
+    let workspaceListGate = new Promise<void>((resolve) => {
+      releaseWorkspaceList = resolve;
+    });
+    let getWorkspacesCount = 0;
+    let failNextWorkspaceList = false;
+    let isAuthed = false;
+
+    await page.route('**/api/health**', async (route) => {
+      const origin = new URL(route.request().url()).origin;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          amplifyConfigured: false,
+          gen3Configured: true,
+          backendProvider: 'amplify-gen3',
+          backendStatus: 'ready',
+          llmConfigured: false,
+          llmProvider: 'local-engine',
+          cloudwatchConfigured: false,
+          ingestionMode: 'SIMULATED',
+          allowDemoMode: true,
+          forceLocalMode: false,
+          recommendedMode: 'aws',
+          gen3Config: { url: `${origin}/mock-gen3`, publishableKey: 'pk_test' },
+        }),
+      });
+    });
+
+    await page.route('**/api/gen3/auth', async (route) => {
+      if (route.request().method() === 'POST') {
+        isAuthed = true;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          isAuthed
+            ? {
+                user: {
+                  id: 'usr_race_1',
+                  email: 'race@example.org',
+                  displayName: 'race',
+                  provider: 'amplify-gen3',
+                },
+                jwt: 'eyJhbGciOiJIUzI1NiJ9.e30.sig',
+              }
+            : { user: null }
+        ),
+      });
+    });
+
+    await page.route('**/mock-gen3/rest/**', async (route) => {
+      const req = route.request();
+      const url = req.url();
+      if (url.includes('/workspaces') && req.method() === 'GET') {
+        getWorkspacesCount += 1;
+        await workspaceListGate;
+        if (failNextWorkspaceList) {
+          failNextWorkspaceList = false;
+          await route.fulfill({
+            status: 400,
+            contentType: 'application/json',
+            body: JSON.stringify({ message: 'Transient backend failure' }),
+          });
+          return;
+        }
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify([
+            {
+              id: 'ws_existing_1',
+              owner_id: 'usr_race_1',
+              name: 'checkout-core-prod',
+              slug: 'checkout-core-prod',
+              description: 'Existing',
+              environment: 'production',
+              created_at: '2026-12-30T00:00:00Z',
+              updated_at: '2026-12-30T00:00:00Z',
+            },
+          ]),
+        });
+        return;
+      }
+      if (url.includes('/workspaces') && req.method() === 'POST') {
+        await route.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify([
+            {
+              id: 'ws_race_new',
+              owner_id: 'usr_race_1',
+              name: 'race-ws',
+              slug: 'race-ws',
+              description: 'Race WS',
+              environment: 'production',
+              created_at: '2026-12-31T00:00:00Z',
+              updated_at: '2026-12-31T00:00:00Z',
+            },
+          ]),
+        });
+        return;
+      }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+    });
+
+    await page.goto('/?scenario=checkout-502', { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: /AWS · Auth\/DB/i }).click();
+    const authDialog = page.getByRole('dialog');
+    await expect(authDialog).toBeVisible({ timeout: 10_000 });
+    await authDialog.locator('input[type="email"]').fill('race@example.org');
+    await authDialog.locator('input[type="password"]').fill('SyntheticPass123!');
+    await authDialog.locator('button[type="submit"]').click();
+    await expect(authDialog).toBeHidden({ timeout: 10_000 });
+
+    await expect.poll(() => getWorkspacesCount).toBeGreaterThanOrEqual(1);
+
+    // During delayed workspace loading: visible "Loading workspaces" state + disabled controls
+    const loadingBanner = page.getByRole('status').filter({ hasText: 'Loading workspaces' });
+    await expect(loadingBanner).toBeVisible();
+    await expect(page.getByTitle('New workspace')).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Upload logs / docs' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Attach file' })).toBeDisabled();
+
+    // Error completion must also re-enable controls and clear the loading state
+    failNextWorkspaceList = true;
+    releaseWorkspaceList!();
+    await expect(loadingBanner).toBeHidden({ timeout: 10_000 });
+    await expect(page.getByTitle('New workspace')).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Upload logs / docs' })).toBeEnabled();
+
+    // Re-trigger delayed load via Retry, verify disabled state again, then resolve with data
+    workspaceListGate = new Promise<void>((resolve) => {
+      releaseWorkspaceList = resolve;
+    });
+    const retryBtn = page.getByRole('button', { name: /^Retry$/i });
+    await expect(retryBtn).toBeVisible();
+    await retryBtn.click();
+    await expect(loadingBanner).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTitle('New workspace')).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Upload logs / docs' })).toBeDisabled();
+
+    releaseWorkspaceList!();
+    await expect(loadingBanner).toBeHidden({ timeout: 10_000 });
+    await expect(page.getByRole('button', { name: 'checkout-core-prod', exact: true })).toBeEnabled();
+    await expect(page.getByLabel('Delete workspace checkout-core-prod')).toBeEnabled();
+    await expect(page.getByTitle('New workspace')).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Upload logs / docs' })).toBeEnabled();
+
+    // Creating a workspace after loading finishes works and persists cleanly
+    await page.getByTitle('New workspace').click();
+    await page.getByPlaceholder('payments-edge-prod').fill('race-ws');
+    await page.getByRole('button', { name: 'Create' }).click();
+    await expect(page.getByRole('button', { name: 'race-ws', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'checkout-core-prod', exact: true })).toBeVisible();
   });
 });

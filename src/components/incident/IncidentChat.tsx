@@ -594,7 +594,7 @@ export function IncidentChat({
   }
 
   async function handleComposerFileUpload(files: FileList | null) {
-    if (!files || files.length === 0 || !onUploadFiles) return;
+    if (isAnalyzing || !files || files.length === 0 || !onUploadFiles) return;
     setAttachFeedback(null);
     try {
       await onUploadFiles(files);
@@ -888,12 +888,14 @@ export function IncidentChat({
               onSubmit={handleSubmit}
               onDragOver={(e) => {
                 e.preventDefault();
+                if (isAnalyzing) return;
                 setIsDraggingOverComposer(true);
               }}
               onDragLeave={() => setIsDraggingOverComposer(false)}
               onDrop={(e) => {
                 e.preventDefault();
                 setIsDraggingOverComposer(false);
+                if (isAnalyzing) return;
                 void handleComposerFileUpload(e.dataTransfer.files);
               }}
               className={cn(
@@ -1693,12 +1695,14 @@ export function IncidentChat({
               onSubmit={handleSubmit}
               onDragOver={(e) => {
                 e.preventDefault();
+                if (isAnalyzing) return;
                 setIsDraggingOverComposer(true);
               }}
               onDragLeave={() => setIsDraggingOverComposer(false)}
               onDrop={(e) => {
                 e.preventDefault();
                 setIsDraggingOverComposer(false);
+                if (isAnalyzing) return;
                 void handleComposerFileUpload(e.dataTransfer.files);
               }}
               className={cn(

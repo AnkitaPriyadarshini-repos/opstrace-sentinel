@@ -8,6 +8,7 @@ import {
   FileJson,
   FileText,
   FolderGit2,
+  Loader2,
   Plus,
   Trash2,
   Upload,
@@ -44,6 +45,7 @@ interface SidebarProps {
   onNewInvestigation?: () => void;
   onCloseMobileDrawer?: () => void;
   isSignedIn?: boolean;
+  isLoadingWorkspaces?: boolean;
 }
 
 function getFileIcon(ext: KnowledgeDocument['fileType']) {
@@ -75,6 +77,7 @@ export function Sidebar({
   onNewInvestigation,
   onCloseMobileDrawer,
   isSignedIn = false,
+  isLoadingWorkspaces = false,
 }: SidebarProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [isCreatingWs, setIsCreatingWs] = useState(false);
@@ -134,14 +137,14 @@ export function Sidebar({
 
   async function handleCreateSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!newWsName.trim()) return;
+    if (isLoadingWorkspaces || !newWsName.trim()) return;
     await onCreateWorkspace(newWsName.trim(), newWsEnv);
     setNewWsName('');
     setIsCreatingWs(false);
   }
 
   async function handleFiles(files: FileList | null) {
-    if (!files || files.length === 0) return;
+    if (isLoadingWorkspaces || !files || files.length === 0) return;
     setUploadNotice(null);
     try {
       await onUploadFiles(files);
@@ -294,32 +297,46 @@ export function Sidebar({
               </span>
               <button
                 type="button"
+                disabled={isLoadingWorkspaces}
                 onClick={() => setIsCreatingWs((v) => !v)}
-                className="rounded-[4px] p-0.5 text-[#a1a1aa] transition-colors duration-150 hover:bg-[#1c1c20] hover:text-[#f4f4f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                className="rounded-[4px] p-0.5 text-[#a1a1aa] transition-colors duration-150 hover:bg-[#1c1c20] hover:text-[#f4f4f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-40"
                 title="New workspace"
               >
                 <Plus className="h-3.5 w-3.5" />
               </button>
             </div>
 
-            {isCreatingWs && (
+            {isLoadingWorkspaces && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="mb-2 flex items-center gap-2 rounded-md border border-white/[0.08] bg-[#111113] px-2.5 py-1.5 font-sans text-[11px] text-[#d4d4d8]"
+              >
+                <Loader2 className="h-3 w-3 shrink-0 animate-spin text-[#a1a1aa]" />
+                <span>Loading workspaces</span>
+              </div>
+            )}
+
+            {isCreatingWs && !isLoadingWorkspaces && (
               <form
                 onSubmit={handleCreateSubmit}
                 className="mb-2 space-y-2 rounded-md border border-white/[0.06] bg-[#111113] p-2"
               >
                 <input
                   type="text"
+                  disabled={isLoadingWorkspaces}
                   value={newWsName}
                   onChange={(e) => setNewWsName(e.target.value)}
                   placeholder="payments-edge-prod"
-                  className="w-full rounded-[4px] border border-white/[0.06] bg-black px-2 py-1 font-mono text-xs text-[#f4f4f5] placeholder:text-[#a1a1aa] focus-visible:border-white/[0.25] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
+                  className="w-full rounded-[4px] border border-white/[0.06] bg-black px-2 py-1 font-mono text-xs text-[#f4f4f5] placeholder:text-[#a1a1aa] focus-visible:border-white/[0.25] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 disabled:opacity-50"
                   autoFocus
                 />
                 <div className="flex items-center justify-between gap-2">
                   <select
+                    disabled={isLoadingWorkspaces}
                     value={newWsEnv}
                     onChange={(e) => setNewWsEnv(e.target.value as EnvironmentTier)}
-                    className="rounded-[4px] border border-white/[0.06] bg-black px-2 py-1 font-mono text-[11px] text-[#a1a1aa] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
+                    className="rounded-[4px] border border-white/[0.06] bg-black px-2 py-1 font-mono text-[11px] text-[#a1a1aa] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 disabled:opacity-50"
                   >
                     <option value="production">production</option>
                     <option value="staging">staging</option>
@@ -327,7 +344,8 @@ export function Sidebar({
                   </select>
                   <button
                     type="submit"
-                    className="rounded-[4px] bg-[#f4f4f5] px-2.5 py-1 font-sans text-[11px] font-medium text-black hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+                    disabled={isLoadingWorkspaces}
+                    className="rounded-[4px] bg-[#f4f4f5] px-2.5 py-1 font-sans text-[11px] font-medium text-black hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     Create
                   </button>
@@ -350,13 +368,14 @@ export function Sidebar({
                   >
                     <button
                       type="button"
+                      disabled={isLoadingWorkspaces}
                       onClick={() => {
                         onSelectWorkspace(ws.id);
                         if (typeof window !== 'undefined' && window.innerWidth < 768) {
                           onCloseMobileDrawer?.();
                         }
                       }}
-                      className="flex min-w-0 flex-1 items-center gap-2 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                      className="flex min-w-0 flex-1 items-center gap-2 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <FolderGit2 className="h-3.5 w-3.5 shrink-0 text-[#a1a1aa]" />
                       <span className="truncate font-mono text-[11.5px] font-medium">{ws.name}</span>
@@ -364,11 +383,12 @@ export function Sidebar({
                     {onDeleteWorkspace && (
                       <button
                         type="button"
+                        disabled={isLoadingWorkspaces}
                         onClick={() => {
                           setDeleteError(null);
                           setPendingDelete({ kind: 'workspace', id: ws.id, label: ws.name });
                         }}
-                        className="shrink-0 rounded-[4px] p-1 text-[#a1a1aa] opacity-75 transition-opacity hover:bg-[#26262a] hover:text-rose-400 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                        className="shrink-0 rounded-[4px] p-1 text-[#a1a1aa] opacity-75 transition-opacity hover:bg-[#26262a] hover:text-rose-400 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-40"
                         title="Delete workspace"
                         aria-label={`Delete workspace ${ws.name}`}
                       >
@@ -397,25 +417,30 @@ export function Sidebar({
             <div
               onDragOver={(e) => {
                 e.preventDefault();
+                if (isLoadingWorkspaces) return;
                 setIsDragging(true);
               }}
               onDragLeave={() => setIsDragging(false)}
               onDrop={(e) => {
                 e.preventDefault();
                 setIsDragging(false);
+                if (isLoadingWorkspaces) return;
                 void handleFiles(e.dataTransfer.files);
               }}
               className={cn(
                 'mb-2.5 rounded-md border border-dashed p-2 text-center transition-colors duration-150',
-                isDragging
-                  ? 'border-white/[0.25] bg-[#111113]'
-                  : 'border-white/[0.08] bg-[#111113]/60 hover:border-white/[0.16] hover:bg-[#111113]'
+                isLoadingWorkspaces
+                  ? 'border-white/[0.06] bg-[#111113]/40 opacity-50'
+                  : isDragging
+                    ? 'border-white/[0.25] bg-[#111113]'
+                    : 'border-white/[0.08] bg-[#111113]/60 hover:border-white/[0.16] hover:bg-[#111113]'
               )}
             >
               <input
                 ref={fileInputRef}
                 type="file"
                 multiple
+                disabled={isLoadingWorkspaces}
                 accept=".md,.txt,.json,.log"
                 onChange={(e) => {
                   void handleFiles(e.target.files);
@@ -425,8 +450,9 @@ export function Sidebar({
               />
               <button
                 type="button"
+                disabled={isLoadingWorkspaces}
                 onClick={() => fileInputRef.current?.click()}
-                className="flex w-full items-center justify-center gap-1.5 rounded py-0.5 text-[#a1a1aa] hover:text-[#f4f4f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                className="flex w-full items-center justify-center gap-1.5 rounded py-0.5 text-[#a1a1aa] hover:text-[#f4f4f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Upload className="h-3.5 w-3.5 shrink-0 text-[#a1a1aa]" />
                 <span className="font-sans text-[11.5px] font-medium">Upload logs / docs</span>
@@ -519,7 +545,7 @@ export function Sidebar({
           </section>
         </div>
 
-        {pendingDelete && (
+        {pendingDelete && (!isLoadingWorkspaces || isDeleting) && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 px-4"
           onKeyDown={(e) => {

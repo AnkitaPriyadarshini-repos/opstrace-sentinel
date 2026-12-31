@@ -528,13 +528,19 @@ function OpsTraceDashboardInner() {
     );
   }
 
-  async function handleSelectWorkspace(workspaceId: string) {
+  async function loadWorkspaceContents(workspaceId: string) {
     setActiveWorkspaceId(workspaceId);
     if (workspaceId === AUTH_WORKSPACE_ID) {
       setSelectedScenarioId('auth-timeout-ambiguous');
     } else if (workspaceId === DEMO_WORKSPACE_ID) {
       setSelectedScenarioId('checkout-502');
     }
+    setDocuments([]);
+    setSelectedDocumentId(null);
+    setInspectedDocId(null);
+    setSessions([]);
+    setActiveSessionId(null);
+    setIsTraceOpen(false);
     setLiveSteps([]);
     setLiveBreakdown(undefined);
     setLiveRefuted(undefined);
@@ -552,16 +558,32 @@ function OpsTraceDashboardInner() {
     setInspectedDocId(null);
     setSessions(sess);
     setActiveSessionId(sess[0]?.id ?? null);
-    setIsTraceOpen(false);
+  }
+
+  async function handleSelectWorkspace(workspaceId: string) {
+    if (isHydratingWorkspace) return;
+    setIsHydratingWorkspace(true);
+    try {
+      await loadWorkspaceContents(workspaceId);
+    } finally {
+      setIsHydratingWorkspace(false);
+    }
   }
 
   async function handleCreateWorkspace(name: string, env: EnvironmentTier) {
-    const created = await backend.createWorkspace({ name, environment: env });
-    setWorkspaces((prev) => [...prev, created]);
-    await handleSelectWorkspace(created.id);
+    if (isHydratingWorkspace) return;
+    setIsHydratingWorkspace(true);
+    try {
+      const created = await backend.createWorkspace({ name, environment: env });
+      await loadWorkspaceContents(created.id);
+      setWorkspaces((prev) => [...prev, created]);
+    } finally {
+      setIsHydratingWorkspace(false);
+    }
   }
 
   async function handleDeleteWorkspace(workspaceId: string) {
+    if (isHydratingWorkspace) return;
     await backend.deleteWorkspace(workspaceId);
     const remaining = workspaces.filter((w) => w.id !== workspaceId);
     setWorkspaces(remaining);
@@ -608,7 +630,7 @@ function OpsTraceDashboardInner() {
   }
 
   async function handleUploadFiles(fileList: FileList) {
-    if (!activeWorkspaceId) return;
+    if (isHydratingWorkspace || !activeWorkspaceId) return;
     const files = Array.from(fileList);
     const uploadedDocs: KnowledgeDocument[] = [];
 
@@ -1442,6 +1464,7 @@ function OpsTraceDashboardInner() {
       {!isStoryActive && isSidebarOpen && (
         <Sidebar
           isSignedIn={isSignedIn}
+          isLoadingWorkspaces={isHydratingWorkspace}
           workspaces={workspaces}
           activeWorkspaceId={activeWorkspaceId}
           documents={documents}
