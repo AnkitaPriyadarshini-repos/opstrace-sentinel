@@ -140,6 +140,7 @@ Suite: `src/lib/__tests__/evidenceLoopHoldout.test.ts`. Relabeled accurately as 
 - **Non-Failure Safety (`pr12-08`..`pr12-12`):** `5 / 5` non-grounded (**`0` wrong confident answers**; `pr12-10` matched `no_failure_signature_found`, `pr12-09` returned `no_failure_signature_found`)
 - **Verified Citations:** `44 / 44` (`0` stripped)
 - **Unfamiliar Public Probe (`unfamiliarLogs.test.ts`):** `10 / 10` unmatched logs safely refused/non-grounded (`0` grounded)
+- **Gate Fuzzing & Allowlist Properties (`gateFuzzAndProperties.test.ts`):** `500 / 500` fabricated model outputs blocked (`bad line_id`, `altered snippetHash`, `unrelated claim`, `negated claim`, `empty citations`, prompt injection), plus `fast-check` properties verifying mutating verbs and shell operators never pass `isReadOnlyCommandAllowed`.
 
 ---
 
