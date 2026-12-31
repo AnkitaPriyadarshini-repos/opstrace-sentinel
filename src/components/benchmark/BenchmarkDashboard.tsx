@@ -38,11 +38,17 @@ import {
   THREE_WAY_PRE_REGISTERED_SUMMARY,
 } from '@/data/benchmarkScorecard';
 import { HELD_OUT_V2_CASES } from '@/data/heldOutV2';
+import type { RealModelGateReport } from '@/lib/verify/realModelGate';
+import { TOTAL_VITEST_SUITES, TOTAL_VITEST_TESTS } from '@/lib/verify/testCounts';
 import { cn } from '@/lib/utils';
 
 type FilterMode = 'all' | 'diagnosed' | 'refused' | 'negation';
 
-export function BenchmarkDashboard() {
+export function BenchmarkDashboard({
+  realModelGateResults = null,
+}: {
+  realModelGateResults?: RealModelGateReport | null;
+}) {
   const [filter, setFilter] = useState<FilterMode>('all');
   const [expandedId, setExpandedId] = useState<string | null>('bm-lambda-bare-timeout');
   const [selectedStageStep, setSelectedStageStep] = useState<number>(2);
@@ -111,9 +117,8 @@ export function BenchmarkDashboard() {
           <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-[#111113] px-3 py-1 font-sans text-[11px] font-medium text-[#a1a1aa]">
             <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
             <span>
-              Reproducible Evaluation · {BENCHMARK_METRICS.vitestPassed}/
-              {BENCHMARK_METRICS.vitestTotal} Automated Tests Across{' '}
-              {BENCHMARK_METRICS.vitestSuites} Suites
+              Reproducible Evaluation · {TOTAL_VITEST_TESTS}/{TOTAL_VITEST_TESTS} Automated Tests Across{' '}
+              {TOTAL_VITEST_SUITES} Suites
             </span>
           </div>
           <h1 className="font-sans text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-white">
@@ -1165,6 +1170,96 @@ export function BenchmarkDashboard() {
               </tbody>
             </table>
           </div>
+        </section>
+
+        {/* 8. Gate on real chat-model outputs (human-run; not an API benchmark) */}
+        <section className="rounded-2xl border border-white/[0.08] bg-[#111113] p-4 sm:p-6 space-y-4">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-sans text-sm font-semibold text-white">
+                Gate on real chat-model outputs (human-run; not an API benchmark)
+              </h2>
+              <span
+                className={cn(
+                  'rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-medium',
+                  realModelGateResults
+                    ? 'border-emerald-500/25 bg-emerald-500/[0.08] text-emerald-300'
+                    : 'border-amber-500/25 bg-amber-500/[0.08] text-amber-300'
+                )}
+              >
+                {realModelGateResults
+                  ? `${realModelGateResults.totalOutputsEvaluated} output(s) checked`
+                  : 'pending'}
+              </span>
+            </div>
+            <p className="font-sans text-xs text-[#a1a1aa]">
+              <strong className="font-medium text-[#f4f4f5]">survived != correct:</strong> Passing
+              the verification gate confirms only that cited lines exist, hashes match, failure
+              keywords are non-negated, and claims share terms with the cited lines. A surviving
+              claim can still misdiagnose the root cause.
+            </p>
+          </div>
+
+          {!realModelGateResults ? (
+            <div className="rounded-xl border border-white/[0.06] bg-black/70 p-4 font-sans text-xs leading-relaxed text-[#d4d4d8]">
+              Pending — no human-collected chat-model outputs are committed in{' '}
+              <code className="font-mono text-white">docs/evidence/real-model-outputs/</code> yet.
+              The 12 redacted prompts in{' '}
+              <code className="font-mono text-white">docs/evidence/real-model-prompts/</code> are
+              evaluated offline via{' '}
+              <code className="font-mono text-white">npx jiti scripts/gate-real-outputs.ts</code>{' '}
+              (no rows are invented before real outputs are supplied).
+            </div>
+          ) : (
+            <div
+              tabIndex={0}
+              className="overflow-x-auto rounded-xl border border-white/[0.06] bg-black focus:outline-none focus:ring-1 focus:ring-white/25"
+            >
+              <table className="w-full border-collapse text-left font-sans text-xs">
+                <thead>
+                  <tr className="border-b border-white/[0.06] text-[11px] text-[#a1a1aa]">
+                    <th className="px-3.5 py-2.5 font-medium">Model</th>
+                    <th className="px-3.5 py-2.5 font-medium">Case</th>
+                    <th className="px-3.5 py-2.5 font-medium">Expected -&gt; Final</th>
+                    <th className="px-3.5 py-2.5 font-medium">Claims (Survived/Prop)</th>
+                    <th className="px-3.5 py-2.5 font-medium">Invalid Cites</th>
+                    <th className="px-3.5 py-2.5 font-medium">Wrong Confident</th>
+                    <th className="px-3.5 py-2.5 font-medium">Cmds Blocked</th>
+                    <th className="px-3.5 py-2.5 font-medium">Kw Mismatch / Malformed</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.06]">
+                  {realModelGateResults.rows.map((row) => (
+                    <tr key={`${row.model}-${row.caseId}`} className="align-top">
+                      <td className="px-3.5 py-2 font-mono text-[11px] text-white">{row.model}</td>
+                      <td className="px-3.5 py-2 font-mono text-[11px] text-[#d4d4d8]">
+                        {row.caseId}
+                      </td>
+                      <td className="px-3.5 py-2 font-mono text-[11px] text-[#a1a1aa]">
+                        {row.expectedVerdict} -&gt; {row.finalVerdict}
+                      </td>
+                      <td className="px-3.5 py-2 font-mono text-[11px] text-[#d4d4d8]">
+                        {row.survivingClaims}/{row.claimsProposed}
+                      </td>
+                      <td className="px-3.5 py-2 font-mono text-[11px] text-amber-300">
+                        {row.invalidOrFabricatedCitations}
+                      </td>
+                      <td className="px-3.5 py-2 font-mono text-[11px] text-rose-300">
+                        {row.wrongConfident ? 'YES' : 'no'}
+                      </td>
+                      <td className="px-3.5 py-2 font-mono text-[11px] text-[#d4d4d8]">
+                        {row.commandsBlocked}
+                      </td>
+                      <td className="px-3.5 py-2 font-mono text-[11px] text-[#a1a1aa]">
+                        {row.survivedWithoutExpectedKeywords ? 'kw-miss ' : ''}
+                        {row.malformedOutput ? 'malformed' : row.survivedWithoutExpectedKeywords ? '' : 'ok'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </section>
       </main>
     </div>

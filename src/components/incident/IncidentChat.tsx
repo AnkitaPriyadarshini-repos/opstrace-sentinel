@@ -33,7 +33,7 @@ import { AnswerTrail } from '@/components/incident/AnswerTrail';
 import { CitationDrawer } from '@/components/incident/CitationDrawer';
 import { CopyableCodeBlock, IncidentMarkdown } from '@/components/incident/IncidentMarkdown';
 import { TelemetrySparkline } from '@/components/incident/TelemetrySparkline';
-import { BENCHMARK_METRICS } from '@/data/benchmarkScorecard';
+import { TOTAL_VITEST_SUITES, TOTAL_VITEST_TESTS } from '@/lib/verify/testCounts';
 import { DemoScenarioId } from '@/data/demoIncident';
 import { CustomLogSample } from '@/data/sampleLogs';
 import { getClientAuthHeaders } from '@/lib/amplify/client';
@@ -1021,8 +1021,8 @@ export function IncidentChat({
               </span>
               <span aria-hidden="true" className="text-[#a1a1aa]">·</span>
               <span className="font-mono text-[#d4d4d8] tabular-nums">
-                {BENCHMARK_METRICS.vitestPassed}/{BENCHMARK_METRICS.vitestTotal} tests (
-                {BENCHMARK_METRICS.vitestSuites} suites)
+                {TOTAL_VITEST_TESTS}/{TOTAL_VITEST_TESTS} tests (
+                {TOTAL_VITEST_SUITES} suites)
               </span>
               <span aria-hidden="true" className="text-[#a1a1aa]">·</span>
               <span className="underline decoration-white/20 underline-offset-2">

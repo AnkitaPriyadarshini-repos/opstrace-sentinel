@@ -5,6 +5,10 @@ import {
   BENCHMARK_METRICS,
   DNS_CORRELATION_HOLDOUT_SUMMARY,
 } from '@/data/benchmarkScorecard';
+import {
+  TOTAL_VITEST_SUITES,
+  TOTAL_VITEST_TESTS,
+} from '@/lib/verify/testCounts';
 
 function countVitestTestFiles(dir: string): number {
   let count = 0;
@@ -24,34 +28,41 @@ function readRepoFile(relPath: string): string {
 }
 
 describe('Documentation, UI & Benchmark Scorecard Consistency', () => {
-  it('keeps test and suite counts synchronized across BENCHMARK_METRICS, docs, and UI', () => {
-    const root = path.join(process.cwd(), 'src');
-    const actualTestFiles = countVitestTestFiles(root);
+  it('keeps test and suite counts synchronized across BENCHMARK_METRICS, Verify Mode totals, docs, and UI', () => {
+    const srcRoot = path.join(process.cwd(), 'src');
+    const testsRoot = path.join(process.cwd(), 'tests');
+    const srcTestFiles = countVitestTestFiles(srcRoot);
+    const extraTestFiles = fs.existsSync(testsRoot) ? countVitestTestFiles(testsRoot) : 0;
 
     expect(BENCHMARK_METRICS.vitestPassed).toBe(BENCHMARK_METRICS.vitestTotal);
-    expect(BENCHMARK_METRICS.vitestSuites).toBe(actualTestFiles);
+    expect(BENCHMARK_METRICS.vitestSuites).toBe(srcTestFiles);
+    expect(TOTAL_VITEST_SUITES).toBe(srcTestFiles + extraTestFiles);
 
-    const testCountStr = String(BENCHMARK_METRICS.vitestPassed);
-    const suiteCountStr = String(BENCHMARK_METRICS.vitestSuites);
+    const totalTestsStr = String(TOTAL_VITEST_TESTS);
+    const totalSuitesStr = String(TOTAL_VITEST_SUITES);
 
     const readme = readRepoFile('README.md');
-    expect(readme).toContain(`${testCountStr} Vitest tests across ${suiteCountStr} suites`);
+    expect(readme).toContain(`${totalTestsStr} Vitest tests across ${totalSuitesStr} suites`);
 
     const article = readRepoFile('docs/submission-article.md');
-    expect(article).toContain(`${testCountStr}/${testCountStr}`);
-    expect(article).toContain(`${suiteCountStr}** suites`);
+    expect(article).toContain(`${totalTestsStr}/${totalTestsStr}`);
+    expect(article).toContain(`${totalSuitesStr}** suites`);
 
     const benchmarkDoc = readRepoFile('docs/benchmark.md');
-    expect(benchmarkDoc).toContain(`${testCountStr}/${testCountStr}`);
-    expect(benchmarkDoc).toContain(`${suiteCountStr}** suites`);
+    expect(benchmarkDoc).toContain(`${totalTestsStr}/${totalTestsStr}`);
+    expect(benchmarkDoc).toContain(`${totalSuitesStr}** suites`);
+
+    const aboutPage = readRepoFile('src/app/about/page.tsx');
+    expect(aboutPage).toContain('TOTAL_VITEST_TESTS');
+    expect(aboutPage).toContain('TOTAL_VITEST_SUITES');
 
     const dashboard = readRepoFile('src/components/benchmark/BenchmarkDashboard.tsx');
-    expect(dashboard).toContain('BENCHMARK_METRICS.vitestPassed');
-    expect(dashboard).toContain('BENCHMARK_METRICS.vitestSuites');
+    expect(dashboard).toContain('TOTAL_VITEST_TESTS');
+    expect(dashboard).toContain('TOTAL_VITEST_SUITES');
 
     const chat = readRepoFile('src/components/incident/IncidentChat.tsx');
-    expect(chat).toContain('BENCHMARK_METRICS.vitestPassed');
-    expect(chat).toContain('BENCHMARK_METRICS.vitestSuites');
+    expect(chat).toContain('TOTAL_VITEST_TESTS');
+    expect(chat).toContain('TOTAL_VITEST_SUITES');
   });
 
   it('labels the 4/5 DNS correlation set as a tuned dev set (not held out) and keeps progression honest', () => {

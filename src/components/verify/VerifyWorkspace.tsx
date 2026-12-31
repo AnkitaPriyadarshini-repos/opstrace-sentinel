@@ -427,11 +427,9 @@ export function VerifyWorkspace() {
         </section>
 
         {/* Step 4: Verification output */}
+        <div aria-live="polite" className="space-y-4">
         {result && (
-          <section
-            aria-live="polite"
-            className="rounded-2xl border border-white/[0.1] bg-[#111113] p-4 sm:p-6 space-y-5"
-          >
+          <section className="rounded-2xl border border-white/[0.1] bg-[#111113] p-4 sm:p-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-sans text-base font-semibold text-white">
                 4. Verification gate output
@@ -635,6 +633,7 @@ export function VerifyWorkspace() {
             )}
           </section>
         )}
+        </div>
       </main>
     </div>
   );

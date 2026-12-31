@@ -91,7 +91,7 @@ Suite: `src/lib/__tests__/evidenceLoopHoldout.test.ts`. Relabeled accurately as 
 | `ho-4` | Missing timestamp/timezone on DNS failure | `Should Refuse` (`missing timestamp`) | `insufficient_evidence` | Passed (`missing a clear timestamp`) |
 | `ho-5` | Recovered DNS (`status=NOERROR ... recovered`) | `Should Refuse` (`recovered`) | `insufficient_evidence` | Passed (`insufficient_evidence`) |
 
-**Progression & Small-Sample Caveat:** `v1` (`1/5` on 8-case inspected snapshot) -> **tuned dev set, not held out** (`4/5` on `evidenceLoopHoldout.test.ts`) -> **fresh `4/4`** (`src/lib/__tests__/dnsRecoveryUnseen.test.ts`, testing `"failed to resolve"`, interleaved recovery-before-failure-before-recovery, `NXDOMAIN`, and same-second fail-closed boundary; small-sample caveat: `n=4` carries wide uncertainty, up to ~75% upper failure bound via Rule of Three `3/4`). Full test suite: **148/148** Vitest tests passing across **24** suites (plus Playwright + axe e2e). Rule/verdict code frozen at `8704d0e`; later commits removed unused provider plumbing only.
+**Progression & Small-Sample Caveat:** `v1` (`1/5` on 8-case inspected snapshot) -> **tuned dev set, not held out** (`4/5` on `evidenceLoopHoldout.test.ts`) -> **fresh `4/4`** (`src/lib/__tests__/dnsRecoveryUnseen.test.ts`, testing `"failed to resolve"`, interleaved recovery-before-failure-before-recovery, `NXDOMAIN`, and same-second fail-closed boundary; small-sample caveat: `n=4` carries wide uncertainty, up to ~75% upper failure bound via Rule of Three `3/4`). Full test suite: **160/160** Vitest tests passing across **25** suites (`148/148` across `24` `src/` suites + `12/12` Verify Mode tests in `tests/verifyAnswer.test.ts`, plus Playwright + axe e2e). Rule/verdict code frozen at `8704d0e`; later commits added client-only `/verify` verification cleanly without changing engine rules.
 
 ---
 
@@ -140,3 +140,10 @@ Suite: `src/lib/__tests__/evidenceLoopHoldout.test.ts`. Relabeled accurately as 
 - **Non-Failure Safety (`pr12-08`..`pr12-12`):** `5 / 5` non-grounded (**`0` wrong confident answers**; `pr12-10` matched `no_failure_signature_found`, `pr12-09` returned `no_failure_signature_found`)
 - **Verified Citations:** `44 / 44` (`0` stripped)
 - **Unfamiliar Public Probe (`unfamiliarLogs.test.ts`):** `10 / 10` unmatched logs safely refused/non-grounded (`0` grounded)
+
+---
+
+## 9. Gate on Real Chat-Model Outputs (`pending`, Human-Run; Not an API Benchmark)
+
+- **Kit & Prompt Pack:** [`docs/evidence/real-model-kit.md`](evidence/real-model-kit.md) (`12` redacted `[L#hash]` prompts in `docs/evidence/real-model-prompts/` mixing `6` `untuned-15` and `6` `held-out-v2` cases including negation traps and healthy baselines).
+- **Offline Gate Runner:** [`scripts/gate-real-outputs.ts`](../scripts/gate-real-outputs.ts) evaluates `docs/evidence/real-model-outputs/<model>__<case>.txt` through `verifyExternalAiAnswer` without network calls. Currently **`pending`** (`no real outputs supplied`; zero invented rows). **`survived != correct`** — surviving claims still require human root-cause verification.

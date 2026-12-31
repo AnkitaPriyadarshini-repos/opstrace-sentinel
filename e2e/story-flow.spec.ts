@@ -72,6 +72,8 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
     expect(html).toContain('Benchmark scorecard — honest numbers, including 2/8 on held-out');
     expect(html).toContain('/benchmark');
     expect(html).toContain('/about');
+    expect(html).toContain('/verify');
+    expect(html).toContain('Already asked an AI? Check its answer against your logs');
     expect(html).toContain('Amazon Bedrock integration is disabled and not benchmarked');
 
     await page.goto('/about', { waitUntil: 'domcontentloaded' });

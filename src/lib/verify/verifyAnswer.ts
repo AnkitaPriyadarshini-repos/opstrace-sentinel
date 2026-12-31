@@ -20,7 +20,7 @@ export const MAX_VERIFY_AI_ANSWER_BYTES = 16 * 1024;
 export const VERIFY_DOC_ID = 'verify_doc';
 
 export const VERIFY_GROUNDING_DISCLAIMER =
-  'This checks that cited lines exist and say what the claim says; it does not prove the cause is correct.';
+  'Checks only line existence, unaltered snippetHash and excerpt, non-negated positive failure evidence, and shared terms between claim and cited lines — a model may copy tags without reading the log, surviving claims can still be wrong, and this does not prove the cause is correct.';
 
 export const VERIFY_REDACTION_DISCLAIMER =
   'Best-effort regex redaction, not a guarantee — review the redacted preview before pasting anywhere.';
@@ -386,25 +386,152 @@ function resolveCitationRef(
   };
 }
 
+const CLAIM_TERM_STOPWORDS = new Set([
+  'the',
+  'and',
+  'for',
+  'with',
+  'from',
+  'that',
+  'this',
+  'was',
+  'were',
+  'are',
+  'been',
+  'being',
+  'into',
+  'onto',
+  'after',
+  'before',
+  'during',
+  'about',
+  'against',
+  'between',
+  'under',
+  'over',
+  'have',
+  'has',
+  'had',
+  'did',
+  'does',
+  'doing',
+  'will',
+  'would',
+  'could',
+  'should',
+  'can',
+  'may',
+  'not',
+  'only',
+  'but',
+  'because',
+  'due',
+  'via',
+  'caused',
+  'cause',
+  'root',
+  'issue',
+  'problem',
+  'failure',
+  'failures',
+  'incident',
+  'system',
+  'service',
+  'services',
+  'line',
+  'lines',
+  'log',
+  'logs',
+  'event',
+  'events',
+  'report',
+  'reported',
+  'shows',
+  'showing',
+  'observed',
+  'occurred',
+  'active',
+  'claim',
+  'check',
+  'checks',
+  'msg',
+  'err',
+  'info',
+  'warn',
+  'warning',
+  'error',
+  'errors',
+  'critical',
+  'fatal',
+  'status',
+  'failing',
+  'failed',
+  'on',
+  'in',
+  'to',
+  'of',
+  'at',
+  'by',
+  'is',
+  'it',
+  'as',
+  'or',
+  'an',
+  'no',
+]);
+
+export function extractMeaningfulTerms(text: string): string[] {
+  const splitCamel = text
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .toLowerCase();
+  const rawTokens = splitCamel.match(/[a-z0-9]{2,}/g) ?? [];
+  const terms = new Set<string>();
+  for (const tok of rawTokens) {
+    if (CLAIM_TERM_STOPWORDS.has(tok)) continue;
+    // Require >= 3 alpha chars OR purely numeric codes (e.g. "504", "429", "443", "137")
+    if (tok.length < 3 && !/^\d+$/.test(tok)) continue;
+    terms.add(tok);
+  }
+  return Array.from(terms);
+}
+
+export function findSharedClaimTerms(claimText: string, citations: CitationExcerpt[]): string[] {
+  const claimTerms = extractMeaningfulTerms(claimText);
+  if (claimTerms.length === 0) return [];
+  const excerptTerms = new Set(
+    citations.flatMap((c) => extractMeaningfulTerms(c.excerpt))
+  );
+  return claimTerms.filter((t) => excerptTerms.has(t));
+}
+
 /**
  * Supports external AI JSON shaped either with `{ line_id, snippetHash }` OR compact `{ tag }`
  * by pre-normalizing `tag` into `{ line_id, snippetHash }` before calling `parseStrictBedrockOutput`.
+ * Also extracts any optional citation `excerpt` strings keyed by `causeIdx:refIdx` so Verify Mode
+ * passes them into `validateSingleCitation` (catching altered excerpts without editing frozen files).
  */
-function preprocessTagOnlyCitations(rawJsonText: string): string {
+function preprocessTagOnlyCitations(rawJsonText: string): {
+  normalizedJsonText: string;
+  claimedExcerpts: Map<string, string>;
+} {
+  const claimedExcerpts = new Map<string, string>();
   const trimmed = rawJsonText.trim();
   const fence = /^```(?:json)?\s*\r?\n?([\s\S]*?)\r?\n?```$/i.exec(trimmed);
   const candidate = fence ? fence[1].trim() : trimmed;
   try {
     const parsed = JSON.parse(candidate) as Record<string, unknown>;
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return rawJsonText;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { normalizedJsonText: rawJsonText, claimedExcerpts };
+    }
     if (Array.isArray(parsed.causes)) {
-      parsed.causes = parsed.causes.map((c) => {
+      parsed.causes = parsed.causes.map((c, cIdx) => {
         if (!c || typeof c !== 'object' || Array.isArray(c)) return c;
         const cObj = c as Record<string, unknown>;
         if (!Array.isArray(cObj.citations)) return c;
         return {
           ...cObj,
-          citations: cObj.citations.map((cit) => {
+          citations: cObj.citations.map((cit, rIdx) => {
             if (typeof cit === 'string') {
               const tagStr = cit.trim();
               const hashMatch = /#([0-9a-f]{4,16})\]?$/i.exec(tagStr);
@@ -415,6 +542,9 @@ function preprocessTagOnlyCitations(rawJsonText: string): string {
             }
             if (!cit || typeof cit !== 'object' || Array.isArray(cit)) return cit;
             const ref = cit as Record<string, unknown>;
+            if (typeof ref.excerpt === 'string' && ref.excerpt.trim().length > 0) {
+              claimedExcerpts.set(`${cIdx}:${rIdx}`, ref.excerpt);
+            }
             if (typeof ref.tag === 'string' && typeof ref.line_id !== 'string') {
               const tagStr = ref.tag.trim();
               const hashMatch = /#([0-9a-f]{4,16})\]?$/i.exec(tagStr);
@@ -434,9 +564,9 @@ function preprocessTagOnlyCitations(rawJsonText: string): string {
         };
       });
     }
-    return JSON.stringify(parsed);
+    return { normalizedJsonText: JSON.stringify(parsed), claimedExcerpts };
   } catch {
-    return rawJsonText;
+    return { normalizedJsonText: rawJsonText, claimedExcerpts };
   }
 }
 
@@ -498,8 +628,10 @@ export function verifyExternalAiAnswer(params: {
     };
   }
 
-  const normalizedInput = preprocessTagOnlyCitations(params.rawAiAnswerText);
-  const parsed = parseStrictBedrockOutput(normalizedInput);
+  const { normalizedJsonText, claimedExcerpts } = preprocessTagOnlyCitations(
+    params.rawAiAnswerText
+  );
+  const parsed = parseStrictBedrockOutput(normalizedJsonText);
 
   if (!parsed) {
     return {
@@ -577,6 +709,10 @@ export function verifyExternalAiAnswer(params: {
       const sliceText = normalizeSnippetText(
         redactedLines.slice(resolved.startLine - 1, resolved.endLine).join('\n')
       );
+      const optionalExcerpt = claimedExcerpts.get(`${idx}:${refIdx}`);
+      const effectiveExcerpt = optionalExcerpt
+        ? normalizeSnippetText(optionalExcerpt)
+        : sliceText;
 
       const candidateCit: CitationExcerpt = {
         id: `verify_cit_${idx}_${refIdx}`,
@@ -588,7 +724,7 @@ export function verifyExternalAiAnswer(params: {
         category: sourceDoc.category,
         startLine: resolved.startLine,
         endLine: resolved.endLine,
-        excerpt: sliceText,
+        excerpt: effectiveExcerpt,
         relevanceScore: 0.92,
         reason: claimText,
       };
@@ -596,7 +732,9 @@ export function verifyExternalAiAnswer(params: {
       const check = validateSingleCitation(candidateCit, docMap);
       if (!check.valid) {
         if (!failureReasonCode) {
-          failureReasonCode = /hash mismatch/i.test(check.rejection.reason)
+          failureReasonCode = /hash mismatch|excerpt text does not match/i.test(
+            check.rejection.reason
+          )
             ? 'hash_mismatch'
             : 'line_missing';
           failureDetail = check.rejection.reason;
@@ -654,12 +792,26 @@ export function verifyExternalAiAnswer(params: {
       };
     }
 
+    const sharedTerms = findSharedClaimTerms(claimText, mappedCitations);
+    if (sharedTerms.length === 0) {
+      return {
+        index: idx + 1,
+        claim: claimText,
+        status: 'stripped',
+        reasonCode: 'unrelated',
+        reasonDetail:
+          'Cited line(s) passed hash and positive failure checks, but share zero meaningful terms with the claim (claim/citation mismatch or copied tag).',
+        citedRefs: annotatedRefs,
+        verifiedCitations: [],
+      };
+    }
+
     return {
       index: idx + 1,
       claim: claimText,
       status: 'supported',
       reasonCode: 'supported',
-      reasonDetail: `Verified ${mappedCitations.length} positive citation(s) against redacted source lines.`,
+      reasonDetail: `Verified ${mappedCitations.length} positive citation(s) against redacted source lines (shared terms: ${sharedTerms.slice(0, 6).join(', ')}).`,
       citedRefs: annotatedRefs,
       verifiedCitations: mappedCitations,
     };

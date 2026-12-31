@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowLeft, BarChart3, DollarSign, Layers, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { BENCHMARK_METRICS } from '@/data/benchmarkScorecard';
+import { TOTAL_VITEST_SUITES, TOTAL_VITEST_TESTS } from '@/lib/verify/testCounts';
 
 export const metadata: Metadata = {
   title: 'About — OpsTrace Sentinel',
@@ -27,13 +28,21 @@ export default function AboutPage() {
             </span>
           </div>
 
-          <Link
-            href="/benchmark"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#111113] px-2.5 py-1 font-sans text-xs font-medium text-[#d4d4d8] transition-colors hover:border-white/[0.18] hover:text-white"
-          >
-            <BarChart3 className="h-3.5 w-3.5 text-emerald-400" />
-            <span>Scorecard</span>
-          </Link>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <Link
+              href="/verify"
+              className="inline-flex shrink-0 items-center gap-1 rounded-md border border-white/[0.08] bg-[#111113] px-2.5 py-1 font-sans text-xs font-medium text-[#d4d4d8] transition-colors hover:border-white/[0.18] hover:text-white"
+            >
+              <span>Verify</span>
+            </Link>
+            <Link
+              href="/benchmark"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#111113] px-2.5 py-1 font-sans text-xs font-medium text-[#d4d4d8] transition-colors hover:border-white/[0.18] hover:text-white"
+            >
+              <BarChart3 className="h-3.5 w-3.5 text-emerald-400" />
+              <span>Scorecard</span>
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -82,6 +91,13 @@ export default function AboutPage() {
               (OFF by default), input redaction, shared Postgres rate limits (`5/hr` IP, `20/day`
               user, `200/day` global), and the same fail-closed citation + command gates.
             </li>
+            <li>
+              <strong className="text-white">Browser-Only Verify Mode (`/verify`):</strong>{' '}
+              A deterministic verifier that redacts raw logs locally, generates `[L#hash]` tagged
+              JSON prompts for any external AI tool, and checks pasted JSON answers offline against
+              line existence, unaltered hashes/excerpts, non-negated positive failure signals, shared
+              claim/citation terms, and the read-only command allowlist.
+            </li>
           </ul>
         </section>
 
@@ -91,10 +107,13 @@ export default function AboutPage() {
             <h2 className="font-sans text-sm font-semibold text-white">Verification &amp; Proof</h2>
           </div>
           <p className="font-sans text-xs leading-relaxed text-[#a1a1aa]">
-            All automated checks run offline against deterministic gates: {BENCHMARK_METRICS.vitestPassed}/
-            {BENCHMARK_METRICS.vitestTotal} Vitest tests across {BENCHMARK_METRICS.vitestSuites} suites
-            (including 500 fuzzed fabricated model payloads, `fast-check` read-only command properties,
-            and 10 unfamiliar public log snippets), plus {BENCHMARK_METRICS.goldenEvalScenarios}/
+            All automated checks run offline against deterministic gates: {TOTAL_VITEST_TESTS}/
+            {TOTAL_VITEST_TESTS} Vitest tests across {TOTAL_VITEST_SUITES} suites
+            ({BENCHMARK_METRICS.vitestPassed}/{BENCHMARK_METRICS.vitestTotal} core tests across{' '}
+            {BENCHMARK_METRICS.vitestSuites} <code>src/</code> suites plus the{' '}
+            <code>tests/verifyAnswer.test.ts</code> suite; includes 500 fuzzed fabricated model
+            payloads, <code>fast-check</code> read-only command properties, and 10 unfamiliar public
+            log snippets), plus {BENCHMARK_METRICS.goldenEvalScenarios}/
             {BENCHMARK_METRICS.goldenEvalScenarios} golden evals and end-to-end Playwright + axe checks.
           </p>
           <div>
@@ -200,6 +219,15 @@ export default function AboutPage() {
               sending log payloads over HTTPS to <code>POST /api/analyze</code> for evaluation
               without saving to PostgreSQL (a <em>Clear local data</em> button is proposed to purge{' '}
               <code>opstrace:local:*</code> keys).
+            </li>
+            <li>
+              <strong className="text-white">Verify Mode (`/verify`) network &amp; storage behavior:</strong>{' '}
+              Verified by our Playwright zero-network test (<code>e2e/verify-mode.spec.ts</code>):
+              loading logs, running best-effort client-side regex redaction, generating `[L#hash]`
+              prompts, and verifying pasted AI JSON responses send <strong>zero network requests</strong>{' '}
+              and write <strong>nothing</strong> to PostgreSQL or <code>window.localStorage</code>.
+              Passing the gate proves structural citation checks only — surviving claims can still be
+              wrong (`survived != correct`).
             </li>
           </ul>
         </section>

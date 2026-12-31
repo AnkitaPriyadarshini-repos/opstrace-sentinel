@@ -12,13 +12,16 @@
 
 At 3 a.m., an on-call SRE or platform engineer faces HTTP `504` login timeouts (`JWKSFetchTimeout`) without upstream DNS or VPC logs. Generic copilots often see Postgres mentioned and advise restarting the pool—even when `auth-db-pool` sits at `24.0%` (`active_conns=12/50`). Restarting healthy Postgres turns a DNS stall into a write outage. OpsTrace Sentinel flips that flow without login: rule out healthy pools numerically, stop at `insufficient_evidence`, block **`Restart DB pool`**, output read-only checks, and re-verify follow-up logs.
 
+For engineers who have already pasted logs into an external chat assistant, **`/verify` (Verify Mode)** acts as a **deterministic verifier** directly from the landing screen (**`Already asked an AI? Check its answer against your logs`**): redact raw secrets locally, copy a compact `[L#hash]` prompt, and check the model's returned JSON before trusting a fix.
+
 ![Step 2 refusal blocking Restart DB pool with cited Postgres metrics](assets/live-story-step2-refusal.png)
 
 ## How It Works
 
-Requests pass through deterministic verification (`src/lib/engine/validator.ts`, `src/lib/incident/guardrail.ts`, `src/lib/engine/signaturePack.ts`):
+Requests pass through deterministic verification (`src/lib/engine/validator.ts`, `src/lib/incident/guardrail.ts`, `src/lib/engine/signaturePack.ts`, `src/lib/verify/verifyAnswer.ts`):
 
 - **Three-Way Verdicts:** Outputs classify into `grounded` (**`Likely cause (pattern match) — verify manually`**), `insufficient_evidence`, or `no_failure_signature_found` (**`"No known failure signature matched. This is not evidence that the system is healthy."`**, `"N lines scanned"`). Rules stayed frozen at `8704d0e`; later commits removed unused third-party LLM branches and restyled the UI, leaving Amazon Bedrock (`amazon.nova-micro-v1:0`) behind `OPSTRACE_ENABLE_BEDROCK=true` (OFF in production).
+- **Deterministic Verifier for External AI Answers (`/verify`):** Client-side `redactSecrets` counts and strips emails, IPs, and token patterns before generating `[L<line>#<6-hex>]` prompts. Pasted AI JSON runs strictly offline in the browser against line existence, unaltered `snippetHash`/excerpt digests, `hasPositiveFailureEvidence` negation guards, lexical shared terms between claim and cited lines, and the read-only command allowlist—rendering `"What the model claimed vs. what survived"` while flagging **`survived != correct`** (*Playwright verifies `0` network requests and `0` database/`localStorage` writes on `/verify`*).
 - **Exact Citations & `AnswerTrail`:** Claims bind to 1-based line ranges and `snippetHash` digests. Step 4 and the centered workspace render a 6-step **`How this answer was reached`** trail (`AnswerTrail`), keeping raw **`Citations`** and **`Reasoning details`** collapsed—where **`Audit Proof: Inject Bad Citation`** injects line `999` live so evaluators watch it stripped fail-closed.
 - **Negation, Scope & Allowlist:** `src/lib/engine/negation.ts` filters zero-count noise (`cl_waiting=0`) without dropping failure idioms (`"worker_connections are not enough"`, `"no space left on device"`). Upgrading `Auth 504` requires a host- and ±15m-matched DNS timeout (`dnsRecoveryUnseen.test.ts`), and follow-up commands pass a read-only allowlist.
 
@@ -40,7 +43,7 @@ OpsTrace Sentinel hosts Next.js 16 on **AWS Amplify Gen 3 (`ap-southeast-2`)** u
 ![Redacted AWS Amplify Gen 3 Console showing opstrace-sentinel live](assets/amplify-gen3-console-redacted.png)
 
 - **Managed Postgres 16 + RLS:** `workspaces`, `documents`, `incident_sessions`, and `trace_steps` enforce `(select auth.uid()) = owner_id` policies (`42501` on `anon`), per-user byte/row quotas, and cascade deletes (`Delete session`, `Delete workspace`).
-- **Auth, Cold-Start Retries & Tests:** Better Auth requires verified email (`HttpOnly`, `Secure`, `SameSite=Lax` cookies; foreign-`Origin` `403`), keeps PostgREST JWTs in memory only, retries paused free-tier wakeups visibly without falling back to `localStorage`, and blocks SSRF on `POST /api/dispatch`. **148/148** tests across **24** suites, **4/4** golden evals, `10/10` unmatched-log refusals, and Playwright + `axe-core` checks (including live two-user UI/Data API isolation and `0` critical/serious violations) pass cleanly. `AmplifyGen3Execution` (`PowerUserAccess`) would be scoped via `aws amplifygen3 env edit --role-arn`.
+- **Auth, Cold-Start Retries & Tests:** Better Auth requires verified email (`HttpOnly`, `Secure`, `SameSite=Lax` cookies; foreign-`Origin` `403`), keeps PostgREST JWTs in memory only, retries paused free-tier wakeups visibly without falling back to `localStorage`, and blocks SSRF on `POST /api/dispatch`. **160/160** tests across **25** suites (`148/148` across `24` `src/` suites + `12/12` in `tests/verifyAnswer.test.ts`), **4/4** golden evals, `10/10` unmatched-log refusals, and Playwright + `axe-core` checks (including live two-user UI/Data API isolation, `/verify` zero-network XSS safety, and `0` critical/serious violations) pass cleanly. `AmplifyGen3Execution` (`PowerUserAccess`) would be scoped via `aws amplifygen3 env edit --role-arn`.
 
 ## AWS Agent Toolkit `aws-amplify` Skill Provenance
 
@@ -64,7 +67,7 @@ The `aws-amplify` skill (`v3`, installed in the local user universal skills stor
 
 ## Known Limits, Field Notes & Next Steps
 
-- **Limits:** No LLM in production (`1/5` snapshot recall); during development, Google Gemini (gemini-3.5-flash-lite) was called on the 9 synthetic benchmark cases and a connectivity prompt with zero user data or production logs sent, after which the integration was removed and production runs with no model configured. Verified `line_id` + `snippetHash` proves excerpt accuracy, not causal truth (`ClientRead` or small-table scans still need human verification); signed-in Postgres sessions keep excerpts until **Delete session** / **Delete workspace** (`guest` uses `window.localStorage` + HTTPS `/api/analyze`); nonce CSP and least-privilege IAM remain roadmap items.
+- **Limits:** No LLM in production (`1/5` snapshot recall); during development, Google Gemini (gemini-3.5-flash-lite) was called on the 9 synthetic benchmark cases and a connectivity prompt with zero user data or production logs sent, after which the integration was removed and production runs with no model configured. Verified `line_id` + `snippetHash` proves excerpt accuracy and shared terms, not causal truth (`survived != correct`; models can copy `[L#hash]` tags without reading the log, and `ClientRead` or small-table scans still need human verification); signed-in Postgres sessions keep excerpts until **Delete session** / **Delete workspace** (`guest` uses `window.localStorage` + HTTPS `/api/analyze`; `/verify` triggers `0` network calls and `0` storage writes); real-chat output checking ([`real-model-kit.md`](evidence/real-model-kit.md), `12` safe prompts) is **`pending`** until outputs are supplied, and our [`pilot-protocol.md`](pilot-protocol.md) targets `n = 3–5` participants (`convenience sample, not a study`). Nonce CSP and least-privilege IAM remain roadmap items.
 - **Unedited Peer / Stranger Notes:**
 
 [STRANGER TEST NOTES]

@@ -389,14 +389,16 @@ export function StoryFlow({
                       )}
                     </button>
                     <p className="font-sans text-xs text-[#b4b4bd]">No sign-up needed.</p>
+                    <p className="pt-0.5 font-sans text-xs text-[#d4d4d8]">
+                      <Link
+                        href="/verify"
+                        className="underline decoration-white/30 underline-offset-4 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 rounded-sm"
+                      >
+                        Already asked an AI? Check its answer against your logs
+                      </Link>
+                    </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-4 pt-1 text-[11px] text-[#b4b4bd]">
-                    <Link
-                      href="/verify"
-                      className="underline decoration-white/30 underline-offset-4 transition-colors hover:text-[#f4f4f5]"
-                    >
-                      Verify an AI answer
-                    </Link>
                     <Link
                       href="/benchmark"
                       className="underline decoration-white/30 underline-offset-4 transition-colors hover:text-[#f4f4f5]"
