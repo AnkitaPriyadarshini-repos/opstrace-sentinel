@@ -392,6 +392,12 @@ export function StoryFlow({
                   </div>
                   <div className="flex flex-wrap items-center gap-4 pt-1 text-[11px] text-[#b4b4bd]">
                     <Link
+                      href="/verify"
+                      className="underline decoration-white/30 underline-offset-4 transition-colors hover:text-[#f4f4f5]"
+                    >
+                      Verify an AI answer
+                    </Link>
+                    <Link
                       href="/benchmark"
                       className="underline decoration-white/30 underline-offset-4 transition-colors hover:text-[#f4f4f5]"
                     >

@@ -63,17 +63,25 @@ export function TopBar({
         <span className="shrink-0 font-sans text-[13px] font-medium tracking-[-0.01em] text-[#f4f4f5]">
           OpsTrace
         </span>
-        <span className="shrink-0 text-[#52525b]">·</span>
-        <span className="min-w-0 truncate font-sans text-xs text-[#a1a1aa]">
+        <span className="hidden sm:inline shrink-0 text-[#52525b]">·</span>
+        <span className="hidden sm:inline min-w-0 truncate font-sans text-xs text-[#a1a1aa]">
           {workspace?.name ?? 'loading'}
         </span>
       </div>
 
-      <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+      <div className="flex shrink-0 items-center gap-1 sm:gap-1.5 whitespace-nowrap">
+        <Link
+          href="/verify"
+          title="Redact logs locally and verify an external AI JSON response"
+          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-white/[0.06] bg-[#111113] px-1.5 sm:px-2 py-0.5 font-sans text-[11px] font-medium text-[#d4d4d8] transition-colors hover:border-white/[0.16] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+        >
+          <span>Verify</span>
+        </Link>
+
         <Link
           href="/about"
           title="Architecture, verification proof, cost breakdown, and honest limits"
-          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-white/[0.06] bg-[#111113] px-2 py-0.5 font-sans text-[11px] font-medium text-[#d4d4d8] transition-colors hover:border-white/[0.16] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-white/[0.06] bg-[#111113] px-1.5 sm:px-2 py-0.5 font-sans text-[11px] font-medium text-[#d4d4d8] transition-colors hover:border-white/[0.16] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
         >
           <span>About</span>
         </Link>
@@ -81,7 +89,7 @@ export function TopBar({
         <Link
           href="/benchmark"
           title="View 15-log evaluation & reliability scorecard"
-          className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-white/[0.06] bg-[#111113] px-2 py-0.5 font-sans text-[11px] font-medium text-[#d4d4d8] transition-colors hover:border-white/[0.16] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-white/[0.06] bg-[#111113] px-1.5 sm:px-2 py-0.5 font-sans text-[11px] font-medium text-[#d4d4d8] transition-colors hover:border-white/[0.16] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
         >
           <BarChart3 className="h-3 w-3 text-emerald-400" />
           <span>Benchmark</span>

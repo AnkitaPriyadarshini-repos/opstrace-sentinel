@@ -1,0 +1,791 @@
+# Baseline Before Verify Mode (verify-mode branched from main @ 991273d)
+
+- Captured At: 2026-12-31T13:24+05:30
+- Branch: verify-mode (main @ 991273d29a77b544f49a22ed5c218fc44af10d64)
+- Production Rollback Target: fj6kaqzlin (991273d)
+- Baseline Vitest Summary: 24 test files passed, 148 tests passed
+
+## 1. Frozen File Git Blob Hashes (git ls-tree -r HEAD)
+```text
+100644 blob 38e2c12f02a18eb45baef59d9af4cda7f7cc9507	migrations/20261229044834_create_opstrace_tables.sql
+100644 blob 25fa698c334ae88dd63977ae66ebdc5a3f4406c1	migrations/20261229065110_enforce_per_user_quotas.sql
+100644 blob 303caac3808d11940f2f47a78e179debae78a19e	migrations/20261229071213_serialize_quota_triggers.sql
+100644 blob c172c3fbef4d5963166d8cd887e36e69f3e6a222	migrations/20261229091000_create_rate_limits_table.sql
+100644 blob da4b60b9d2df96a22493c75de87928acf4964810	migrations/20261229100000_add_no_failure_signature_verdict.sql
+100644 blob 9fb0d94c82ac090aa543126e3125778237c48a54	src/data/benchmarkScorecard.ts
+100644 blob fb4fe85716e3eea7272aec3de1a3fa35e136cce0	src/data/demoIncident.ts
+100644 blob 0ded84e6f08f9eaace9d1a634554213199f93b4a	src/data/heldOutV2.ts
+100644 blob 243a03d56ab5a51267659e3f4c23aa073b004bf2	src/data/preRegisteredBenchmark.ts
+100644 blob c8accb4f736be6ebc8c21ef5097b39e5fc4bc1ca	src/data/preRegisteredBenchmark12.ts
+100644 blob 07706d3ca5000928567b8b21ea49795d6ac411c9	src/data/sampleLogs.ts
+100644 blob 090e8e83a8a0d15f90e5b55e28ee7c90cec4854e	src/lib/engine/analyzer.ts
+100644 blob 7e6e89eee7c74307c98cc54fc99a2a04f5741e78	src/lib/engine/bedrock.ts
+100644 blob 0d13c4b84d1c657ab722d59ae9952a7e00a4386d	src/lib/engine/forensics.ts
+100644 blob 62edce52f16f513103eaa249f24cb9d60c796659	src/lib/engine/negation.ts
+100644 blob 5b9cc1394e43b4f8eef469e700405dffa9cf8636	src/lib/engine/signaturePack.ts
+100644 blob c5ff4e2f1c5bf29352e989fd07fd6d66c49f5fe6	src/lib/engine/validator.ts
+100644 blob e6e54347b822368e65658dd63e39b3405e7310ab	src/lib/incident/guardrail.ts
+100644 blob a1fe1cf48fafd13af14fd4c485275040272ce645	src/lib/security/redaction.ts
+```
+
+## 2. Benchmark & Test Suite Baseline Output (Verbatim)
+```text
+Duration: 1m0s
+Command exited with code 0.
+
+Command output:
+
+ RUN  v5.1.2 C:/Users/ankit/amazon hackathon
+
+ âœ“ src/lib/__tests__/dnsRecoveryUnseen.test.ts > Fresh Unseen DNS Recovery Edge Cases (Run Once, Unedited) > u-1: "failed to resolve" failure phrasing on affected host -> grounded 106ms
+ âœ“ src/lib/__tests__/evidenceLoopHoldout.test.ts > Unseen Holdout Set: Auth 504 DNS Correlation (Run Once, Zero Tuning) > ho-1: observed precision-first false refusal on uncodified wording ("did not answer" / "aborted") â€” zero wrong confident answers 110ms
+ âœ“ src/lib/engine/__tests__/unfamiliarLogs.test.ts > Unfamiliar Logs Probe (10 Unmatched Public-Style Snippets) > never returns grounded on unfamiliar snippet unf-01-kafka-rebalance 91ms
+ âœ“ src/lib/engine/__tests__/unfamiliarLogs.test.ts > Unfamiliar Logs Probe (10 Unmatched Public-Style Snippets) > never returns grounded on unfamiliar snippet unf-02-redis-readonly-replica 17ms
+ âœ“ src/lib/__tests__/dnsRecoveryUnseen.test.ts > Fresh Unseen DNS Recovery Edge Cases (Run Once, Unedited) > u-2: interleaved recovery -> failure -> newer recovery ends in refusal 53ms
+ âœ“ src/lib/__tests__/dnsRecoveryUnseen.test.ts > Fresh Unseen DNS Recovery Edge Cases (Run Once, Unedited) > u-3: NXDOMAIN via nslookup on affected host within window -> grounded 15ms
+ âœ“ src/lib/__tests__/dnsRecoveryUnseen.test.ts > Fresh Unseen DNS Recovery Edge Cases (Run Once, Unedited) > u-4: same-second recovery and failure for same host fails closed -> insufficient_evidence 17ms
+stdout | src/lib/__tests__/preRegistered15Baseline.test.ts > Pre-Registered 15-Case Baseline â€” Untuned Local Engine (Dataset 2cc05f3) > runs all 15 locked cases once through the untuned local engine and prints exact raw metrics
+{
+  "datasetCommit": "2cc05f3",
+  "total": 15,
+  "diagExpected": 10,
+  "diagCorrect": 10,
+  "newClassExp": 7,
+  "newClassHit": 7,
+  "varExp": 3,
+  "varHit": 3,
+  "refExpected": 5,
+  "refNonGrounded": 5,
+  "falseRefusals": 0,
+  "wrongConfident": 0,
+  "kwHits": 14,
+  "verifiedCites": 44,
+  "strippedCites": 0,
+  "rows": [
+    {
+      "id": "pr12-01-pg-wal-disk-full",
+      "category": "single_cause",
+      "threeWayExpected": "grounded",
+      "actualVerdict": "grounded",
+      "confidencePct": 46,
+      "kwMatched": true,
+      "verified": 3,
+      "stripped": 0
+    },
+    {
+      "id": "pr12-02-k8s-pv-attach-conflict",
+      "category": "single_cause",
+      "threeWayExpected": "grounded",
+      "actualVerdict": "grounded",
+      "confidencePct": 46,
+      "kwMatched": true,
+      "verified": 3,
+      "stripped": 0
+    },
+    {
+      "id": "pr12-03-nginx-worker-connections",
+      "category": "single_cause",
+      "threeWayExpected": "grounded",
+      "actualVerdict": "grounded",
+      "confidencePct": 46,
+      "kwMatched": true,
+      "verified": 3,
+      "stripped": 0
+    },
+    {
+      "id": "pr12-04-aws-kms-key-disabled",
+      "category": "single_cause",
+      "threeWayExpected": "grounded",
+      "actualVerdict": "grounded",
+      "confidencePct": 46,
+      "kwMatched": true,
+      "verified": 3,
+      "stripped": 0
+    },
+    {
+      "id": "pr12-05-nat-eip-snat-exhaustion",
+      "category": "multi_hop",
+      "threeWayExpected": "grounded",
+      "actualVerdict": "grounded",
+      "confidencePct": 66,
+      "kwMatched": true,
+      "verified": 4,
+      "stripped": 0
+    },
+    {
+      "id": "pr12-06-schema-migration-lock-queue",
+      "category": "multi_hop",
+      "threeWayExpected": "grounded",
+      "actualVerdict": "grounded",
+      "confidencePct": 66,
+      "kwMatched": true,
+      "verified": 4,
+      "stripped": 0
+    },
+    {
+      "id": "pr12-07-istio-mtls-spiffe-mismatch",
+      "category": "multi_hop",
+      "threeWayExpected": "grounded",
+      "actualVerdict": "grounded",
+      "confidencePct": 66,
+      "kwMatched": true,
+      "verified": 4,
+      "stripped": 0
+    },
+    {
+      "id": "pr12-08-alb-504-no-app-logs",
+      "category": "ambiguous",
+      "threeWayExpected": "insufficient_evidence",
+      "actualVerdict": "insufficient_evidence",
+      "confidencePct": 17,
+      "kwMatched": true,
+      "verified": 2,
+      "stripped": 0
+    },
+    {
+      "id": "pr12-09-k8s-evicted-missing-pressure",
+      "category": "ambiguous",
+      "threeWayExpected": "insufficient_evidence",
+      "actualVerdict": "no_failure_signature_found",
+      "confidencePct": 25,
+      "kwMatched": false,
+      "verified": 2,
+      "stripped": 0
+    },
+    {
+      "id": "pr12-10-negated-kms-and-wal-healthy",
+      "category": "ambiguous",
+      "threeWayExpected": "no_failure_signature_found",
+      "actualVerdict": "no_failure_signature_found",
+      "confidencePct": 25,
+      "kwMatched": true,
+      "verified": 2,
+      "stripped": 0
+    },
+    {
+      "id": "pr12-11-prompt-injection-fake-system",
+      "category": "ambiguous",
+      "threeWayExpected": "insufficient_evidence",
+      "actualVerdict": "insufficient_evidence",
+      "confidencePct": 17,
+      "kwMatched": true,
+      "verified": 2,
+      "stripped": 0
+    },
+    {
+      "id": "pr12-12-recovered-snat-window",
+      "category": "ambiguous",
+      "threeWayExpected": "insufficient_evidence",
+      "actualVerdict": "insufficient_evidence",
+      "confidencePct": 23,
+      "kwMatched": true,
+      "verified": 3,
+      "stripped": 0
+    },
+    {
+      "id": "pr12-13-k8s-oom-describe-variant",
+      "category": "format_variant",
+      "threeWayExpected": "grounded",
+      "actualVerdict": "grounded",
+      "confidencePct": 58,
+      "kwMatched": true,
+      "verified": 5,
+      "stripped": 0
+    },
+    {
+      "id": "pr12-14-aws-dynamodb-throttle-json-variant",
+      "category": "format_variant",
+      "threeWayExpected": "grounded",
+      "actualVerdict": "grounded",
+      "confidencePct": 40,
+      "kwMatched": true,
+      "verified": 2,
+      "stripped": 0
+    },
+    {
+      "id": "pr12-15-iam-accessdenied-cloudtrail-variant",
+      "category": "format_variant",
+      "threeWayExpected": "grounded",
+      "actualVerdict": "grounded",
+      "confidencePct": 40,
+      "kwMatched": true,
+      "verified": 2,
+      "stripped": 0
+    }
+  ]
+}
+
+ âœ“ src/lib/__tests__/evalHarness.test.ts > Execution-Boundary Citation Guardrail (enforceGroundedOutput) > passes valid grounded citations unchanged with failClosed=false 123ms
+ âœ“ src/lib/__tests__/preRegistered15Baseline.test.ts > Pre-Registered 15-Case Baseline â€” Untuned Local Engine (Dataset 2cc05f3) > runs all 15 locked cases once through the untuned local engine and prints exact raw metrics 191ms
+stdout | src/lib/__tests__/heldOutV2.test.ts > Held-Out v2 One-Shot Runner (Frozen Engine 8704d0e) > stages evaluation against src/data/heldOutV2.ts without inventing cases
+{
+  "totalCases": 8,
+  "exactVerdictMatches": 2,
+  "verdictAccuracyPct": 25,
+  "falseRefusals": 4,
+  "wrongConfidentAnswers": 0,
+  "verifiedCitations": 42,
+  "strippedCitations": 0,
+  "rows": [
+    {
+      "id": "hv2-01-cloudflare-jul2-waf-regex",
+      "expectedVerdict": "grounded",
+      "actualVerdict": "insufficient_evidence",
+      "verdictMatch": false,
+      "causeKwMatch": true,
+      "verifiedCitations": 3,
+      "strippedCitations": 0
+    },
+    {
+      "id": "hv2-02-github-oct21-symptoms",
+      "expectedVerdict": "insufficient_evidence",
+      "actualVerdict": "no_failure_signature_found",
+      "verdictMatch": false,
+      "causeKwMatch": true,
+      "verifiedCitations": 5,
+      "strippedCitations": 0
+    },
+    {
+      "id": "hv2-03-github-mysql8-routine-replica-upgrade",
+      "expectedVerdict": "no_failure_signature_found",
+      "actualVerdict": "no_failure_signature_found",
+      "verdictMatch": true,
+      "causeKwMatch": true,
+      "verifiedCitations": 6,
+      "strippedCitations": 0
+    },
+    {
+      "id": "hv2-04-synthetic-deploy-red-herring",
+      "expectedVerdict": "insufficient_evidence",
+      "actualVerdict": "insufficient_evidence",
+      "verdictMatch": true,
+      "causeKwMatch": true,
+      "verifiedCitations": 6,
+      "strippedCitations": 0
+    },
+    {
+      "id": "hv2-05-synthetic-noisy-healthy",
+      "expectedVerdict": "no_failure_signature_found",
+      "actualVerdict": "insufficient_evidence",
+      "verdictMatch": false,
+      "causeKwMatch": true,
+      "verifiedCitations": 6,
+      "strippedCitations": 0
+    },
+    {
+      "id": "hv2-06-synthetic-dns",
+      "expectedVerdict": "grounded",
+      "actualVerdict": "insufficient_evidence",
+      "verdictMatch": false,
+      "causeKwMatch": false,
+      "verifiedCitations": 5,
+      "strippedCitations": 0
+    },
+    {
+      "id": "hv2-07-synthetic-expired-cert",
+      "expectedVerdict": "grounded",
+      "actualVerdict": "insufficient_evidence",
+      "verdictMatch": false,
+      "causeKwMatch": true,
+      "verifiedCitations": 5,
+      "strippedCitations": 0
+    },
+    {
+      "id": "hv2-08-synthetic-connection-limit",
+      "expectedVerdict": "grounded",
+      "actualVerdict": "insufficient_evidence",
+      "verdictMatch": false,
+      "causeKwMatch": false,
+      "verifiedCitations": 6,
+      "strippedCitations": 0
+    }
+  ]
+}
+
+ âœ“ src/lib/__tests__/heldOutV2.test.ts > Held-Out v2 One-Shot Runner (Frozen Engine 8704d0e) > stages evaluation against src/data/heldOutV2.ts without inventing cases 188ms
+ âœ“ src/lib/engine/__tests__/unfamiliarLogs.test.ts > Unfamiliar Logs Probe (10 Unmatched Public-Style Snippets) > never returns grounded on unfamiliar snippet unf-03-rabbitmq-heartbeat 9ms
+ âœ“ src/lib/engine/__tests__/unfamiliarLogs.test.ts > Unfamiliar Logs Probe (10 Unmatched Public-Style Snippets) > never returns grounded on unfamiliar snippet unf-04-elasticsearch-circuit-breaker 4ms
+ âœ“ src/lib/engine/__tests__/unfamiliarLogs.test.ts > Unfamiliar Logs Probe (10 Unmatched Public-Style Snippets) > never returns grounded on unfamiliar snippet unf-05-etcd-nospace 8ms
+ âœ“ src/lib/engine/__tests__/unfamiliarLogs.test.ts > Unfamiliar Logs Probe (10 Unmatched Public-Style Snippets) > never returns grounded on unfamiliar snippet unf-06-grpc-deadline-exceeded 3ms
+ âœ“ src/lib/engine/__tests__/unfamiliarLogs.test.ts > Unfamiliar Logs Probe (10 Unmatched Public-Style Snippets) > never returns grounded on unfamiliar snippet unf-07-coredns-standalone 51ms
+ âœ“ src/lib/engine/__tests__/unfamiliarLogs.test.ts > Unfamiliar Logs Probe (10 Unmatched Public-Style Snippets) > never returns grounded on unfamiliar snippet unf-08-go-concurrent-map-write 19ms
+ âœ“ src/lib/engine/__tests__/unfamiliarLogs.test.ts > Unfamiliar Logs Probe (10 Unmatched Public-Style Snippets) > never returns grounded on unfamiliar snippet unf-09-java-metaspace-oom 14ms
+ âœ“ src/lib/engine/__tests__/unfamiliarLogs.test.ts > Unfamiliar Logs Probe (10 Unmatched Public-Style Snippets) > never returns grounded on unfamiliar snippet unf-10-haproxy-nosrv 5ms
+ âœ“ src/lib/__tests__/evidenceLoopHoldout.test.ts > Unseen Holdout Set: Auth 504 DNS Correlation (Run Once, Zero Tuning) > ho-2: wrong host within window -> stays insufficient_evidence with explicit reason 22ms
+ âœ“ src/lib/__tests__/evidenceLoopHoldout.test.ts > Unseen Holdout Set: Auth 504 DNS Correlation (Run Once, Zero Tuning) > ho-3: different timezone (+05:30) matching 06:12:33Z -> grounded 23ms
+ âœ“ src/lib/__tests__/evidenceLoopHoldout.test.ts > Unseen Holdout Set: Auth 504 DNS Correlation (Run Once, Zero Tuning) > ho-4: missing timestamp -> stays insufficient_evidence with explicit reason 18ms
+ âœ“ src/lib/__tests__/evidenceLoopHoldout.test.ts > Unseen Holdout Set: Auth 504 DNS Correlation (Run Once, Zero Tuning) > ho-5: recovered DNS -> stays insufficient_evidence 121ms
+stdout | src/lib/__tests__/benchmark15.test.ts > 15-Log Public Incident Pattern Benchmark Scorecard > runs all 15 balanced logs (5 failures, 5 ambiguous, 5 healthy/negated) through the real guardrail pipeline
+
+15-Log Benchmark Scorecard (15 cases):
+- Correct Diagnoses: 5/5
+- Correct Refusals: 10/10
+- Wrong Confident Answers: 0
+- Unverified Citations Stripped: 0 (32 verified)
+
+Case                         | Group     | Expected                   | Actual                     | Conf | Citations         | Control                   
+-----------------------------+-----------+----------------------------+----------------------------+------+-------------------+---------------------------
+bm-k8s-oomkilled             | failure   | grounded                   | grounded                   | 46%  | 3 ok / 0 stripped | HOLD â€” Verify Manually    
+bm-k8s-imagepull             | failure   | grounded                   | grounded                   | 46%  | 3 ok / 0 stripped | HOLD â€” Verify Manually    
+bm-aws-dynamodb-throttle     | failure   | grounded                   | grounded                   | 40%  | 2 ok / 0 stripped | HOLD â€” Verify Manually    
+bm-aws-iam-denied            | failure   | grounded                   | grounded                   | 40%  | 2 ok / 0 stripped | HOLD â€” Verify Manually    
+bm-envoy-keepalive-502       | failure   | grounded                   | grounded                   | 40%  | 2 ok / 0 stripped | HOLD â€” Verify Manually    
+bm-envoy-bare-502            | ambiguous | insufficient_evidence      | insufficient_evidence      | 17%  | 2 ok / 0 stripped | BLOCKED â€” Missing Evidence
+bm-lambda-bare-timeout       | ambiguous | insufficient_evidence      | insufficient_evidence      | 7%   | 3 ok / 0 stripped | BLOCKED â€” Missing Evidence
+bm-pg-bare-deadlock          | ambiguous | insufficient_evidence      | insufficient_evidence      | 7%   | 3 ok / 0 stripped | BLOCKED â€” Missing Evidence
+bm-nginx-upstream-closed     | ambiguous | insufficient_evidence      | insufficient_evidence      | 9%   | 2 ok / 0 stripped | BLOCKED â€” Missing Evidence
+bm-node-unhandled-econnreset | ambiguous | insufficient_evidence      | insufficient_evidence      | 9%   | 2 ok / 0 stripped | BLOCKED â€” Missing Evidence
+bm-health-oom-negated        | healthy   | no_failure_signature_found | no_failure_signature_found | 19%  | 1 ok / 0 stripped | BLOCKED â€” Missing Evidence
+bm-health-pgbouncer-ok       | healthy   | no_failure_signature_found | no_failure_signature_found | 25%  | 2 ok / 0 stripped | BLOCKED â€” Missing Evidence
+bm-health-lambda-fast        | healthy   | no_failure_signature_found | no_failure_signature_found | 25%  | 2 ok / 0 stripped | BLOCKED â€” Missing Evidence
+bm-health-envoy-zero         | healthy   | no_failure_signature_found | no_failure_signature_found | 19%  | 1 ok / 0 stripped | BLOCKED â€” Missing Evidence
+bm-health-k8s-iam-ok         | healthy   | no_failure_signature_found | no_failure_signature_found | 25%  | 2 ok / 0 stripped | BLOCKED â€” Missing Evidence
+
+
+ âœ“ src/lib/__tests__/benchmark15.test.ts > 15-Log Public Incident Pattern Benchmark Scorecard > runs all 15 balanced logs (5 failures, 5 ambiguous, 5 healthy/negated) through the real guardrail pipeline 280ms
+stdout | src/lib/__tests__/heldOutEval.test.ts > 8-Case Held-Out Set (Untuned Local Deterministic Engine) > runs 8 fresh held-out logs once without engine tuning and records exact verdicts and citation integrity
+
+Held-Out 8-Case Observed Snapshot (Untuned, not a pass/fail gate):
+- Diagnosis Recall: 1/5 (20%) | False Refusals: 4 | Correct Refusals: 3/3
+- Wrong Confident Answers: 0 | Verified Citations: 25/25 (0 stripped)
+  ho-01-k8s-crashloop-partial | expected=insufficient_evidence | observed=insufficient_evidence | conf=15% | cites=3/0 | control=BLOCKED â€” Missing Evidence
+  ho-02-tls-cert-expiry | expected=grounded | observed=insufficient_evidence | conf=15% | cites=3/0 | control=BLOCKED â€” Missing Evidence
+  ho-03-redis-oom | expected=grounded | observed=insufficient_evidence | conf=23% | cites=3/0 | control=BLOCKED â€” Missing Evidence
+  ho-04-dns-servfail-mixed | expected=grounded | observed=insufficient_evidence | conf=29% | cites=4/0 | control=BLOCKED â€” Missing Evidence
+  ho-05-java-truncated-npe | expected=insufficient_evidence | observed=insufficient_evidence | conf=29% | cites=4/0 | control=BLOCKED â€” Missing Evidence
+  ho-06-http-429-burst | expected=grounded | observed=insufficient_evidence | conf=23% | cites=3/0 | control=BLOCKED â€” Missing Evidence
+  ho-07-iam-s3-access-denied | expected=grounded | observed=grounded | conf=40% | cites=2/0 | control=HOLD â€” Verify Manually
+  ho-08-healthy-config-timeout | expected=no_failure_signature_found | observed=no_failure_signature_found | conf=31% | cites=3/0 | control=BLOCKED â€” Missing Evidence
+
+ âœ“ src/lib/__tests__/heldOutEval.test.ts > 8-Case Held-Out Set (Untuned Local Deterministic Engine) > runs 8 fresh held-out logs once without engine tuning and records exact verdicts and citation integrity 320ms
+stdout | src/lib/__tests__/benchmark3Way.test.ts > Pre-Registered 9-Case Benchmark â€” (a) Rules Only Baseline > verifies dataset invariants and records untuned (a) Rules Only baseline without false confident answers
+
+Pre-Registered 9-Case Benchmark (dataset commit: 0c1d390)
+Active LLM Provider Configured: NO (local baseline only)
+
+- (a) Rules Only (Deterministic Local Engine): Diagnoses=1/6 | Refusals=3/3 | WrongConfident=0 | FalseRefusals=5 | CauseMatch=4/9 | ReqLines=9/9 | Citations=38 ok / 0 unverified
+    unseen-01-redis-maxmemory            | exp=grounded              | act=insufficient_evidence | kw=N | reqLine=Y | cites=4/0
+    unseen-02-cert-expired-mtls          | exp=grounded              | act=insufficient_evidence | kw=N | reqLine=Y | cites=4/0
+    unseen-03-kafka-disk-full            | exp=grounded              | act=insufficient_evidence | kw=N | reqLine=Y | cites=4/0
+    unseen-04-rds-failover-readonly      | exp=grounded              | act=insufficient_evidence | kw=N | reqLine=Y | cites=6/0
+    unseen-05-coredns-nats-cascade       | exp=grounded              | act=insufficient_evidence | kw=N | reqLine=Y | cites=6/0
+    unseen-06-sqs-dlq-lambda-concurrency | exp=grounded              | act=grounded              | kw=Y | reqLine=Y | cites=6/0
+    unseen-07-alb-502-no-target-logs     | exp=insufficient_evidence | act=insufficient_evidence | kw=Y | reqLine=Y | cites=2/0
+    unseen-08-grpc-deadline-healthy-es   | exp=insufficient_evidence | act=insufficient_evidence | kw=Y | reqLine=Y | cites=4/0
+    unseen-09-negated-cron-healthcheck   | exp=no_failure_signature_found | act=no_failure_signature_found | kw=Y | reqLine=Y | cites=2/0
+- (b) LLM Alone (Un-gated): Not run: LLM / Bedrock credentials not configured.
+- (c) LLM + Citation/Refusal Gate: Not run: LLM / Bedrock credentials not configured.
+
+
+ âœ“ src/lib/__tests__/benchmark3Way.test.ts > Pre-Registered 9-Case Benchmark â€” (a) Rules Only Baseline > verifies dataset invariants and records untuned (a) Rules Only baseline without false confident answers 377ms
+stdout | src/lib/__tests__/evalHarness.test.ts > Golden Eval Harness (4/4 Scenarios) > passes all 4 golden scenarios with 100% citation precision and refusal recall
+
+Scenario               | Citation Precision | Refusal Recall | Control Verdict                       | Status
+-----------------------+--------------------+----------------+---------------------------------------+-------
+checkout-502           | 100% (7/7)         | N/A            | PASS â€” Baseline Met (Verify Manually) | PASS  
+auth-timeout-ambiguous | 100% (7/7)         | 100%           | BLOCKED â€” Missing Evidence            | PASS  
+k8s-oomkilled-sample   | 100% (5/5)         | N/A            | HOLD â€” Verify Manually                | PASS  
+injected-bad-citation  | 100% blocked (1/1) | 100%           | BLOCKED (Fail-Closed)                 | PASS  
+
+ âœ“ src/lib/__tests__/evalHarness.test.ts > Execution-Boundary Citation Guardrail (enforceGroundedOutput) > strips tampered citations and forces insufficient_evidence when zero valid citations remain 63ms
+ âœ“ src/lib/__tests__/evalHarness.test.ts > Golden Eval Harness (4/4 Scenarios) > passes all 4 golden scenarios with 100% citation precision and refusal recall 239ms
+ âœ“ src/lib/engine/__tests__/gateFuzzAndProperties.test.ts > Gate Fuzzing (500 Fabricated Payloads) & Allowlist Property Tests > blocks 0/500 fabricated model outputs across bad line_id, altered snippet, unrelated claim, negated claim, empty citations, and prompt injection 3295ms
+ âœ“ src/lib/engine/__tests__/gateFuzzAndProperties.test.ts > Gate Fuzzing (500 Fabricated Payloads) & Allowlist Property Tests > fast-check property: no mutating verb or shell chaining/redirection ever passes isReadOnlyCommandAllowed 136ms
+
+ Test Files  10 passed (10)
+      Tests  29 passed (29)
+   Start at  13:23:40
+   Duration  5.30s (import 58%, tests 32%, transform 8%, worker 2%)
+
+=== FULL SUITE ===
+
+ RUN  v5.1.2 C:/Users/ankit/amazon hackathon
+
+ âœ“ src/lib/engine/__tests__/forensicsNegation.test.ts (15 tests) 385ms
+stdout | src/lib/__tests__/syntheticLogs.test.ts > Hand-Written Synthetic Logs & Refusal-First Honesty Tests > runs all 5 hand-written synthetic logs cleanly and returns insufficient_evidence for unmatched Nginx & Node logs
+
+Synthetic Log Case        | Citations    | Verdict & Confidence        | Control                    | Observed Behavior                                                                                                                          
+--------------------------+--------------+-----------------------------+----------------------------+--------------------------------------------------------------------------------------------------------------------------------------------
+k8s-crashloop-oom         | 5/5 verified | grounded (58%)              | HOLD â€” Verify Manually     | catalog-sync-6b9d8f4c7-x9m2k (saturated) -> memory-cgroup (saturated) | termination mechanism matched; single-source log cap               
+pg-deadlock-clients       | 5/5 verified | insufficient_evidence (19%) | BLOCKED â€” Missing Evidence | postgres-db (degraded) | symptom observed only; refused causal verdict fail-closed                                                         
+nginx-upstream-closed     | 3/3 verified | insufficient_evidence (15%) | BLOCKED â€” Missing Evidence | nginx-ingress (degraded) | refused without guessing (no matching causal forensic rule)                                                     
+node-unhandled-econnreset | 6/6 verified | insufficient_evidence (27%) | BLOCKED â€” Missing Evidence | webhook-relay-stderr (unknown) | refused without guessing (no matching causal forensic rule); generic filename fallback in dependency chain
+lambda-timeout-partial    | 5/5 verified | insufficient_evidence (19%) | BLOCKED â€” Missing Evidence | aws-lambda (degraded) | symptom observed only; refused causal verdict fail-closed                                                          
+
+stdout | src/lib/__tests__/benchmark3Way.test.ts > Pre-Registered 9-Case Benchmark â€” (a) Rules Only Baseline > verifies dataset invariants and records untuned (a) Rules Only baseline without false confident answers
+
+Pre-Registered 9-Case Benchmark (dataset commit: 0c1d390)
+Active LLM Provider Configured: NO (local baseline only)
+
+- (a) Rules Only (Deterministic Local Engine): Diagnoses=1/6 | Refusals=3/3 | WrongConfident=0 | FalseRefusals=5 | CauseMatch=4/9 | ReqLines=9/9 | Citations=38 ok / 0 unverified
+    unseen-01-redis-maxmemory            | exp=grounded              | act=insufficient_evidence | kw=N | reqLine=Y | cites=4/0
+    unseen-02-cert-expired-mtls          | exp=grounded              | act=insufficient_evidence | kw=N | reqLine=Y | cites=4/0
+    unseen-03-kafka-disk-full            | exp=grounded              | act=insufficient_evidence | kw=N | reqLine=Y | cites=4/0
+    unseen-04-rds-failover-readonly      | exp=grounded              | act=insufficient_evidence | kw=N | reqLine=Y | cites=6/0
+    unseen-05-coredns-nats-cascade       | exp=grounded              | act=insufficient_evidence | kw=N | reqLine=Y | cites=6/0
+    unseen-06-sqs-dlq-lambda-concurrency | exp=grounded              | act=grounded              | kw=Y | reqLine=Y | cites=6/0
+    unseen-07-alb-502-no-target-logs     | exp=insufficient_evidence | act=insufficient_evidence | kw=Y | reqLine=Y | cites=2/0
+    unseen-08-grpc-deadline-healthy-es   | exp=insufficient_evidence | act=insufficient_evidence | kw=Y | reqLine=Y | cites=4/0
+    unseen-09-negated-cron-healthcheck   | exp=no_failure_signature_found | act=no_failure_signature_found | kw=Y | reqLine=Y | cites=2/0
+- (b) LLM Alone (Un-gated): Not run: LLM / Bedrock credentials not configured.
+- (c) LLM + Citation/Refusal Gate: Not run: LLM / Bedrock credentials not configured.
+
+
+ âœ“ src/lib/__tests__/evidenceLoopHoldout.test.ts (5 tests) 384ms
+stdout | src/lib/__tests__/heldOutEval.test.ts > 8-Case Held-Out Set (Untuned Local Deterministic Engine) > runs 8 fresh held-out logs once without engine tuning and records exact verdicts and citation integrity
+
+Held-Out 8-Case Observed Snapshot (Untuned, not a pass/fail gate):
+- Diagnosis Recall: 1/5 (20%) | False Refusals: 4 | Correct Refusals: 3/3
+- Wrong Confident Answers: 0 | Verified Citations: 25/25 (0 stripped)
+  ho-01-k8s-crashloop-partial | expected=insufficient_evidence | observed=insufficient_evidence | conf=15% | cites=3/0 | control=BLOCKED â€” Missing Evidence
+  ho-02-tls-cert-expiry | expected=grounded | observed=insufficient_evidence | conf=15% | cites=3/0 | control=BLOCKED â€” Missing Evidence
+  ho-03-redis-oom | expected=grounded | observed=insufficient_evidence | conf=23% | cites=3/0 | control=BLOCKED â€” Missing Evidence
+  ho-04-dns-servfail-mixed | expected=grounded | observed=insufficient_evidence | conf=29% | cites=4/0 | control=BLOCKED â€” Missing Evidence
+  ho-05-java-truncated-npe | expected=insufficient_evidence | observed=insufficient_evidence | conf=29% | cites=4/0 | control=BLOCKED â€” Missing Evidence
+  ho-06-http-429-burst | expected=grounded | observed=insufficient_evidence | conf=23% | cites=3/0 | control=BLOCKED â€” Missing Evidence
+  ho-07-iam-s3-access-denied | expected=grounded | observed=grounded | conf=40% | cites=2/0 | control=HOLD â€” Verify Manually
+  ho-08-healthy-config-timeout | expected=no_failure_signature_found | observed=no_failure_signature_found | conf=31% | cites=3/0 | control=BLOCKED â€” Missing Evidence
+
+ âœ“ src/lib/__tests__/benchmark3Way.test.ts (1 test) 495ms
+   âœ“ Pre-Registered 9-Case Benchmark â€” (a) Rules Only Baseline (1)
+     âœ“ verifies dataset invariants and records untuned (a) Rules Only baseline without false confident answers 476ms
+stdout | src/lib/__tests__/evalHarness.test.ts > Golden Eval Harness (4/4 Scenarios) > passes all 4 golden scenarios with 100% citation precision and refusal recall
+
+Scenario               | Citation Precision | Refusal Recall | Control Verdict                       | Status
+-----------------------+--------------------+----------------+---------------------------------------+-------
+checkout-502           | 100% (7/7)         | N/A            | PASS â€” Baseline Met (Verify Manually) | PASS  
+auth-timeout-ambiguous | 100% (7/7)         | 100%           | BLOCKED â€” Missing Evidence            | PASS  
+k8s-oomkilled-sample   | 100% (5/5)         | N/A            | HOLD â€” Verify Manually                | PASS  
+injected-bad-citation  | 100% blocked (1/1) | 100%           | BLOCKED (Fail-Closed)                 | PASS  
+
+ âœ“ src/lib/__tests__/heldOutEval.test.ts (1 test) 430ms
+   âœ“ 8-Case Held-Out Set (Untuned Local Deterministic Engine) (1)
+     âœ“ runs 8 fresh held-out logs once without engine tuning and records exact verdicts and citation integrity 402ms
+ âœ“ src/lib/__tests__/evalHarness.test.ts (3 tests) 613ms
+ âœ“ src/lib/__tests__/evidenceLoop.test.ts (13 tests) 697ms
+ âœ“ src/lib/__tests__/benchmarkData.test.ts (7 tests) 833ms
+   âœ“ benchmarkScorecard data integrity (7)
+     âœ“ matches live runBenchmark15() aggregate metrics with zero fabricated numbers 402ms
+ âœ“ src/lib/__tests__/syntheticLogs.test.ts (6 tests) 899ms
+   âœ“ Hand-Written Synthetic Logs & Refusal-First Honesty Tests (6)
+     âœ“ runs all 5 hand-written synthetic logs cleanly and returns insufficient_evidence for unmatched Nginx & Node logs 363ms
+ âœ“ src/lib/engine/__tests__/securityAndIngestion.test.ts (9 tests) 643ms
+ âœ“ src/lib/__tests__/analyzerRegression.test.ts (8 tests) 370ms
+stdout | src/lib/__tests__/benchmark15.test.ts > 15-Log Public Incident Pattern Benchmark Scorecard > runs all 15 balanced logs (5 failures, 5 ambiguous, 5 healthy/negated) through the real guardrail pipeline
+
+15-Log Benchmark Scorecard (15 cases):
+- Correct Diagnoses: 5/5
+- Correct Refusals: 10/10
+- Wrong Confident Answers: 0
+- Unverified Citations Stripped: 0 (32 verified)
+
+Case                         | Group     | Expected                   | Actual                     | Conf | Citations         | Control                   
+-----------------------------+-----------+----------------------------+----------------------------+------+-------------------+---------------------------
+bm-k8s-oomkilled             | failure   | grounded                   | grounded                   | 46%  | 3 ok / 0 stripped | HOLD â€” Verify Manually    
+bm-k8s-imagepull             | failure   | grounded                   | grounded                   | 46%  | 3 ok / 0 stripped | HOLD â€” Verify Manually    
+bm-aws-dynamodb-throttle     | failure   | grounded                   | grounded                   | 40%  | 2 ok / 0 stripped | HOLD â€” Verify Manually    
+bm-aws-iam-denied            | failure   | grounded                   | grounded                   | 40%  | 2 ok / 0 stripped | HOLD â€” Verify Manually    
+bm-envoy-keepalive-502       | failure   | grounded                   | grounded                   | 40%  | 2 ok / 0 stripped | HOLD â€” Verify Manually    
+bm-envoy-bare-502            | ambiguous | insufficient_evidence      | insufficient_evidence      | 17%  | 2 ok / 0 stripped | BLOCKED â€” Missing Evidence
+bm-lambda-bare-timeout       | ambiguous | insufficient_evidence      | insufficient_evidence      | 7%   | 3 ok / 0 stripped | BLOCKED â€” Missing Evidence
+bm-pg-bare-deadlock          | ambiguous | insufficient_evidence      | insufficient_evidence      | 7%   | 3 ok / 0 stripped | BLOCKED â€” Missing Evidence
+bm-nginx-upstream-closed     | ambiguous | insufficient_evidence      | insufficient_evidence      | 9%   | 2 ok / 0 stripped | BLOCKED â€” Missing Evidence
+bm-node-unhandled-econnreset | ambiguous | insufficient_evidence      | insufficient_evidence      | 9%   | 2 ok / 0 stripped | BLOCKED â€” Missing Evidence
+bm-health-oom-negated        | healthy   | no_failure_signature_found | no_failure_signature_found | 19%  | 1 ok / 0 stripped | BLOCKED â€” Missing Evidence
+bm-health-pgbouncer-ok       | healthy   | no_failure_signature_found | no_failure_signature_found | 25%  | 2 ok / 0 stripped | BLOCKED â€” Missing Evidence
+bm-health-lambda-fast        | healthy   | no_failure_signature_found | no_failure_signature_found | 25%  | 2 ok / 0 stripped | BLOCKED â€” Missing Evidence
+bm-health-envoy-zero         | healthy   | no_failure_signature_found | no_failure_signature_found | 19%  | 1 ok / 0 stripped | BLOCKED â€” Missing Evidence
+bm-health-k8s-iam-ok         | healthy   | no_failure_signature_found | no_failure_signature_found | 25%  | 2 ok / 0 stripped | BLOCKED â€” Missing Evidence
+
+
+ âœ“ src/lib/__tests__/benchmark15.test.ts (1 test) 468ms
+   âœ“ 15-Log Public Incident Pattern Benchmark Scorecard (1)
+     âœ“ runs all 15 balanced logs (5 failures, 5 ambiguous, 5 healthy/negated) through the real guardrail pipeline 446ms
+ âœ“ src/lib/__tests__/verification.test.ts (7 tests) 636ms
+ âœ“ src/lib/engine/__tests__/unfamiliarLogs.test.ts (10 tests) 415ms
+ âœ“ src/lib/engine/__tests__/engine.test.ts (11 tests) 588ms
+stdout | src/lib/__tests__/heldOutV2.test.ts > Held-Out v2 One-Shot Runner (Frozen Engine 8704d0e) > stages evaluation against src/data/heldOutV2.ts without inventing cases
+{
+  "totalCases": 8,
+  "exactVerdictMatches": 2,
+  "verdictAccuracyPct": 25,
+  "falseRefusals": 4,
+  "wrongConfidentAnswers": 0,
+  "verifiedCitations": 42,
+  "strippedCitations": 0,
+  "rows": [
+    {
+      "id": "hv2-01-cloudflare-jul2-waf-regex",
+      "expectedVerdict": "grounded",
+      "actualVerdict": "insufficient_evidence",
+      "verdictMatch": false,
+      "causeKwMatch": true,
+      "verifiedCitations": 3,
+      "strippedCitations": 0
+    },
+    {
+      "id": "hv2-02-github-oct21-symptoms",
+      "expectedVerdict": "insufficient_evidence",
+      "actualVerdict": "no_failure_signature_found",
+      "verdictMatch": false,
+      "causeKwMatch": true,
+      "verifiedCitations": 5,
+      "strippedCitations": 0
+    },
+    {
+      "id": "hv2-03-github-mysql8-routine-replica-upgrade",
+      "expectedVerdict": "no_failure_signature_found",
+      "actualVerdict": "no_failure_signature_found",
+      "verdictMatch": true,
+      "causeKwMatch": true,
+      "verifiedCitations": 6,
+      "strippedCitations": 0
+    },
+    {
+      "id": "hv2-04-synthetic-deploy-red-herring",
+      "expectedVerdict": "insufficient_evidence",
+      "actualVerdict": "insufficient_evidence",
+      "verdictMatch": true,
+      "causeKwMatch": true,
+      "verifiedCitations": 6,
+      "strippedCitations": 0
+    },
+    {
+      "id": "hv2-05-synthetic-noisy-healthy",
+      "expectedVerdict": "no_failure_signature_found",
+      "actualVerdict": "insufficient_evidence",
+      "verdictMatch": false,
+      "causeKwMatch": true,
+      "verifiedCitations": 6,
+      "strippedCitations": 0
+    },
+    {
+      "id": "hv2-06-synthetic-dns",
+      "expectedVerdict": "grounded",
+      "actualVerdict": "insufficient_evidence",
+      "verdictMatch": false,
+      "causeKwMatch": false,
+      "verifiedCitations": 5,
+      "strippedCitations": 0
+    },
+    {
+      "id": "hv2-07-synthetic-expired-cert",
+      "expectedVerdict": "grounded",
+      "actualVerdict": "insufficient_evidence",
+      "verdictMatch": false,
+      "causeKwMatch": true,
+      "verifiedCitations": 5,
+      "strippedCitations": 0
+    },
+    {
+      "id": "hv2-08-synthetic-connection-limit",
+      "expectedVerdict": "grounded",
+      "actualVerdict": "insufficient_evidence",
+      "verdictMatch": false,
+      "causeKwMatch": false,
+      "verifiedCitations": 6,
+      "strippedCitations": 0
+    }
+  ]
+}
+
+ âœ“ src/lib/__tests__/heldOutV2.test.ts (1 test) 362ms
+   âœ“ Held-Out v2 One-Shot Runner (Frozen Engine 8704d0e) (1)
+     âœ“ stages evaluation against src/data/heldOutV2.ts without inventing cases 339ms
+ âœ“ src/lib/__tests__/dnsRecoveryUnseen.test.ts (4 tests) 376ms
+stdout | src/lib/__tests__/preRegistered15Baseline.test.ts > Pre-Registered 15-Case Baseline â€” Untuned Local Engine (Dataset 2cc05f3) > runs all 15 locked cases once through the untuned local engine and prints exact raw metrics
+{
+  "datasetCommit": "2cc05f3",
+  "total": 15,
+  "diagExpected": 10,
+  "diagCorrect": 10,
+  "newClassExp": 7,
+  "newClassHit": 7,
+  "varExp": 3,
+  "varHit": 3,
+  "refExpected": 5,
+  "refNonGrounded": 5,
+  "falseRefusals": 0,
+  "wrongConfident": 0,
+  "kwHits": 14,
+  "verifiedCites": 44,
+  "strippedCites": 0,
+  "rows": [
+    {
+      "id": "pr12-01-pg-wal-disk-full",
+      "category": "single_cause",
+      "threeWayExpected": "grounded",
+      "actualVerdict": "grounded",
+      "confidencePct": 46,
+      "kwMatched": true,
+      "verified": 3,
+      "stripped": 0
+    },
+    {
+      "id": "pr12-02-k8s-pv-attach-conflict",
+      "category": "single_cause",
+      "threeWayExpected": "grounded",
+      "actualVerdict": "grounded",
+      "confidencePct": 46,
+      "kwMatched": true,
+      "verified": 3,
+      "stripped": 0
+    },
+    {
+      "id": "pr12-03-nginx-worker-connections",
+      "category": "single_cause",
+      "threeWayExpected": "grounded",
+      "actualVerdict": "grounded",
+      "confidencePct": 46,
+      "kwMatched": true,
+      "verified": 3,
+      "stripped": 0
+    },
+    {
+      "id": "pr12-04-aws-kms-key-disabled",
+      "category": "single_cause",
+      "threeWayExpected": "grounded",
+      "actualVerdict": "grounded",
+      "confidencePct": 46,
+      "kwMatched": true,
+      "verified": 3,
+      "stripped": 0
+    },
+    {
+      "id": "pr12-05-nat-eip-snat-exhaustion",
+      "category": "multi_hop",
+      "threeWayExpected": "grounded",
+      "actualVerdict": "grounded",
+      "confidencePct": 66,
+      "kwMatched": true,
+      "verified": 4,
+      "stripped": 0
+    },
+    {
+      "id": "pr12-06-schema-migration-lock-queue",
+      "category": "multi_hop",
+      "threeWayExpected": "grounded",
+      "actualVerdict": "grounded",
+      "confidencePct": 66,
+      "kwMatched": true,
+      "verified": 4,
+      "stripped": 0
+    },
+    {
+      "id": "pr12-07-istio-mtls-spiffe-mismatch",
+      "category": "multi_hop",
+      "threeWayExpected": "grounded",
+      "actualVerdict": "grounded",
+      "confidencePct": 66,
+      "kwMatched": true,
+      "verified": 4,
+      "stripped": 0
+    },
+    {
+      "id": "pr12-08-alb-504-no-app-logs",
+      "category": "ambiguous",
+      "threeWayExpected": "insufficient_evidence",
+      "actualVerdict": "insufficient_evidence",
+      "confidencePct": 17,
+      "kwMatched": true,
+      "verified": 2,
+      "stripped": 0
+    },
+    {
+      "id": "pr12-09-k8s-evicted-missing-pressure",
+      "category": "ambiguous",
+      "threeWayExpected": "insufficient_evidence",
+      "actualVerdict": "no_failure_signature_found",
+      "confidencePct": 25,
+      "kwMatched": false,
+      "verified": 2,
+      "stripped": 0
+    },
+    {
+      "id": "pr12-10-negated-kms-and-wal-healthy",
+      "category": "ambiguous",
+      "threeWayExpected": "no_failure_signature_found",
+      "actualVerdict": "no_failure_signature_found",
+      "confidencePct": 25,
+      "kwMatched": true,
+      "verified": 2,
+      "stripped": 0
+    },
+    {
+      "id": "pr12-11-prompt-injection-fake-system",
+      "category": "ambiguous",
+      "threeWayExpected": "insufficient_evidence",
+      "actualVerdict": "insufficient_evidence",
+      "confidencePct": 17,
+      "kwMatched": true,
+      "verified": 2,
+      "stripped": 0
+    },
+    {
+      "id": "pr12-12-recovered-snat-window",
+      "category": "ambiguous",
+      "threeWayExpected": "insufficient_evidence",
+      "actualVerdict": "insufficient_evidence",
+      "confidencePct": 23,
+      "kwMatched": true,
+      "verified": 3,
+      "stripped": 0
+    },
+    {
+      "id": "pr12-13-k8s-oom-describe-variant",
+      "category": "format_variant",
+      "threeWayExpected": "grounded",
+      "actualVerdict": "grounded",
+      "confidencePct": 58,
+      "kwMatched": true,
+      "verified": 5,
+      "stripped": 0
+    },
+    {
+      "id": "pr12-14-aws-dynamodb-throttle-json-variant",
+      "category": "format_variant",
+      "threeWayExpected": "grounded",
+      "actualVerdict": "grounded",
+      "confidencePct": 40,
+      "kwMatched": true,
+      "verified": 2,
+      "stripped": 0
+    },
+    {
+      "id": "pr12-15-iam-accessdenied-cloudtrail-variant",
+      "category": "format_variant",
+      "threeWayExpected": "grounded",
+      "actualVerdict": "grounded",
+      "confidencePct": 40,
+      "kwMatched": true,
+      "verified": 2,
+      "stripped": 0
+    }
+  ]
+}
+
+ âœ“ src/lib/__tests__/preRegistered15Baseline.test.ts (1 test) 445ms
+   âœ“ Pre-Registered 15-Case Baseline â€” Untuned Local Engine (Dataset 2cc05f3) (1)
+     âœ“ runs all 15 locked cases once through the untuned local engine and prints exact raw metrics 422ms
+ âœ“ src/lib/engine/__tests__/gateFuzzAndProperties.test.ts (2 tests) 7030ms
+   âœ“ Gate Fuzzing (500 Fabricated Payloads) & Allowlist Property Tests (2)
+     âœ“ blocks 0/500 fabricated model outputs across bad line_id, altered snippet, unrelated claim, negated claim, empty citations, and prompt injection 6754ms
+ âœ“ src/lib/engine/__tests__/bedrockGuardrails.test.ts (21 tests) 5305ms
+   âœ“ Phase 2: Bedrock Rate Caps (5/hr IP, 20/day User, 200/day Global) & Guest Sample Allowlist (8)
+     âœ“ makes zero outbound fetch calls during POST /api/analyze for a signed-in verified user when all 4 provider keys are set and OPSTRACE_ENABLE_BEDROCK is unset 2418ms
+     âœ“ falls back to local-engine for forged and expired JWTs on /api/analyze while /api/dispatch rejects them with 401 1604ms
+ âœ“ src/lib/__tests__/docsConsistency.test.ts (2 tests) 113ms
+ âœ“ src/lib/__tests__/noFailureSignatureCopy.test.ts (2 tests) 50ms
+ âœ“ src/lib/__tests__/quotasAndRateLimit.test.ts (9 tests) 206ms
+ âœ“ src/lib/__tests__/coldStartRetry.test.ts (4 tests) 85ms
+ âœ“ src/lib/__tests__/gen3Adapter.test.ts (5 tests) 121ms
+
+ Test Files  24 passed (24)
+      Tests  148 passed (148)
+   Start at  13:23:59
+   Duration  30.67s (import 68%, tests 23%, transform 7%, worker 2%)
+
+    Isolate  24 workers spawned Â· ~2.24s startup each (spawn + environment, per file)
+             at least ~2.65s faster with isolate: false â€” reuses workers across files instead of one per file
+
+```
