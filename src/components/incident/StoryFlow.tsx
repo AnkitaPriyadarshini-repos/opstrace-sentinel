@@ -30,7 +30,12 @@ import {
 import { buildPostMortemMarkdown, downloadPostMortemMarkdown } from '@/lib/exportPostMortem';
 import { buildDependencyChain, runControlVerification } from '@/lib/incident/verification';
 import { MAX_PASTED_LOG_BYTES } from '@/lib/security/limits';
-import { cn, formatConfidence, NO_FAILURE_SIGNATURE_MESSAGE } from '@/lib/utils';
+import {
+  BENCHMARK_SCORECARD_LINK_LABEL,
+  cn,
+  formatConfidence,
+  NO_FAILURE_SIGNATURE_MESSAGE,
+} from '@/lib/utils';
 import {
   AnalyzeIncidentResponse,
   CitationExcerpt,
@@ -279,8 +284,8 @@ export function StoryFlow({
                       ? 'border-white/[0.28] bg-[#f4f4f5] text-black'
                       : isCompleted
                         ? 'border-emerald-500/30 bg-emerald-500/[0.08] text-emerald-300 hover:border-emerald-400/50'
-                        : 'border-white/[0.06] bg-[#111113] text-[#a1a1aa]',
-                    !clickable && !isActive && 'cursor-default opacity-65'
+                        : 'border-white/[0.1] bg-[#111113] text-[#b4b4bd]',
+                    !clickable && !isActive && 'cursor-default'
                   )}
                 >
                   {isCompleted ? (
@@ -294,7 +299,7 @@ export function StoryFlow({
                 {idx < STORY_STEPS.length - 1 && (
                   <span
                     aria-hidden="true"
-                    className="hidden sm:inline font-mono text-[11px] text-[#3f3f46]"
+                    className="hidden sm:inline font-mono text-[11px] text-[#8e8e98]"
                   >
                     →
                   </span>
@@ -309,7 +314,7 @@ export function StoryFlow({
           onClick={onSkipStory}
           className="ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 font-sans text-[11px] font-medium text-[#d4d4d8] transition-colors hover:border-white/[0.18] hover:bg-white/[0.08] hover:text-white"
         >
-          <SkipForward className="h-3 w-3 text-[#a1a1aa]" />
+          <SkipForward className="h-3 w-3 text-[#b4b4bd]" />
           <span>Skip story</span>
         </button>
       </nav>
@@ -327,7 +332,7 @@ export function StoryFlow({
           {currentStep === 'alert' && (
             <div className="space-y-8 pt-2 sm:pt-6">
               <section className="rounded-2xl border border-white/[0.08] bg-[#111113] p-5 sm:p-8 space-y-5">
-                <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-[#a1a1aa]">
+                <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-[#b4b4bd]">
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/[0.1] px-2.5 py-0.5 font-sans font-medium text-rose-300">
                     <span className="h-1.5 w-1.5 rounded-full bg-rose-400" />
                     03:00 UTC Alert · SEV-2
@@ -336,7 +341,7 @@ export function StoryFlow({
                     Simulated incident
                   </span>
                   <span>auth-edge-prod</span>
-                  <span className="text-[#52525b]">·</span>
+                  <span className="text-[#8e8e98]">·</span>
                   <span>19.2% HTTP 504 timeouts</span>
                 </div>
 
@@ -344,7 +349,7 @@ export function StoryFlow({
                   <h1 className="font-sans text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[#f4f4f5]">
                     Logins are timing out. Don&apos;t guess.
                   </h1>
-                  <p className="font-sans text-sm leading-relaxed text-[#a1a1aa]">
+                  <p className="font-sans text-sm leading-relaxed text-[#b4b4bd]">
                     You&apos;re the only engineer on call. Customers can&apos;t log in, and
                     restarting the database is tempting. See what the evidence supports first.
                   </p>
@@ -383,18 +388,18 @@ export function StoryFlow({
                         </>
                       )}
                     </button>
-                    <p className="font-sans text-xs text-[#a1a1aa]">No sign-up needed.</p>
+                    <p className="font-sans text-xs text-[#b4b4bd]">No sign-up needed.</p>
                   </div>
-                  <div className="flex flex-wrap items-center gap-4 pt-1 text-[11px] text-[#a1a1aa]">
+                  <div className="flex flex-wrap items-center gap-4 pt-1 text-[11px] text-[#b4b4bd]">
                     <Link
                       href="/benchmark"
-                      className="underline decoration-white/20 underline-offset-4 transition-colors hover:text-[#f4f4f5]"
+                      className="underline decoration-white/30 underline-offset-4 transition-colors hover:text-[#f4f4f5]"
                     >
-                      Benchmark scorecard
+                      {BENCHMARK_SCORECARD_LINK_LABEL}
                     </Link>
                     <Link
                       href="/about"
-                      className="underline decoration-white/20 underline-offset-4 transition-colors hover:text-[#f4f4f5]"
+                      className="underline decoration-white/30 underline-offset-4 transition-colors hover:text-[#f4f4f5]"
                     >
                       Architecture &amp; limits
                     </Link>
@@ -402,11 +407,16 @@ export function StoryFlow({
                 </div>
               </section>
 
+              <p className="px-1 font-sans text-xs leading-relaxed text-[#b4b4bd]">
+                Built on AWS Amplify Gen 3 · Postgres with row-level security · deterministic rules
+                engine, no LLM in production
+              </p>
+
               {/* Secondary Paths: Or try your own */}
               <section className="space-y-3">
                 <div className="flex items-center gap-3">
                   <div className="h-px flex-1 bg-white/[0.06]" />
-                  <span className="font-sans text-xs font-medium uppercase tracking-[0.06em] text-[#a1a1aa]">
+                  <span className="font-sans text-xs font-medium uppercase tracking-[0.06em] text-[#b4b4bd]">
                     Or try your own
                   </span>
                   <div className="h-px flex-1 bg-white/[0.06]" />
@@ -426,7 +436,7 @@ export function StoryFlow({
                         Checkout 502 (PgBouncer)
                       </span>
                     </div>
-                    <p className="font-sans text-xs leading-relaxed text-[#a1a1aa]">
+                    <p className="font-sans text-xs leading-relaxed text-[#b4b4bd]">
                       Jump to a complete multi-file incident correlating rollout v2.18.4 and slow SQL.
                     </p>
                   </button>
@@ -443,7 +453,7 @@ export function StoryFlow({
                         Upload custom log (.log, .json, .txt)
                       </span>
                     </div>
-                    <p className="font-sans text-xs leading-relaxed text-[#a1a1aa]">
+                    <p className="font-sans text-xs leading-relaxed text-[#b4b4bd]">
                       Analyze your own logs directly in the open workbench with fail-closed citations.
                     </p>
                   </button>
@@ -862,7 +872,7 @@ export function StoryFlow({
                                 )}
                               >
                                 <span>{node.name}</span>
-                                <span className="text-[10px] opacity-80">({node.status})</span>
+                                <span className="text-[10px]">({node.status})</span>
                               </span>
                               {idx < dependencyChain.length - 1 && (
                                 <span className="font-mono text-xs text-[#a1a1aa]">→</span>

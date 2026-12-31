@@ -51,6 +51,9 @@ export const NO_FAILURE_SIGNATURE_MESSAGE =
 
 export const NO_FAILURE_SIGNATURE_BADGE_LABEL = 'NO MATCHED RULE';
 
+export const BENCHMARK_SCORECARD_LINK_LABEL =
+  'Benchmark scorecard — honest numbers, including 2/8 on held-out';
+
 export function getVerdictDisplayLabel(
   verdict: AnalysisVerdict,
   engineUsed = 'local-engine'

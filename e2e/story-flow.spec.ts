@@ -66,6 +66,10 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
     expect(html).toContain('See what the evidence supports first.');
     expect(html).toContain('Simulated incident');
     expect(html).toContain('No sign-up needed.');
+    expect(html).toContain(
+      'Built on AWS Amplify Gen 3 · Postgres with row-level security · deterministic rules engine, no LLM in production'
+    );
+    expect(html).toContain('Benchmark scorecard — honest numbers, including 2/8 on held-out');
     expect(html).toContain('/benchmark');
     expect(html).toContain('/about');
     expect(html).toContain('Amazon Bedrock integration is disabled and not benchmarked');
