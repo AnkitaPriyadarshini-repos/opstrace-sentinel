@@ -47,7 +47,7 @@ export function TopBar({
     : 'AWS Amplify persistence not configured on this environment — Local Demo Mode active';
 
   return (
-    <header className="flex h-11 w-full min-w-0 shrink-0 items-center justify-between gap-2 border-b border-white/[0.06] bg-black px-3 overflow-hidden">
+    <header className="flex h-11 w-full min-w-0 shrink-0 items-center justify-between gap-2 border-b border-[#D6D3CB] bg-[#EFECE6] px-3 overflow-hidden">
       <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden text-xs">
         {!hideSidebarToggle && (
           <button
@@ -55,16 +55,16 @@ export function TopBar({
             onClick={onToggleSidebar}
             aria-label={isSidebarOpen ? 'Collapse workspace sidebar' : 'Expand workspace sidebar'}
             title={isSidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[#a1a1aa] transition-colors hover:bg-white/[0.06] hover:text-[#f4f4f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] text-[#57554E] transition-colors hover:bg-[#FFFFFF] hover:text-[#171715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
           >
             <PanelLeft className="h-3.5 w-3.5" />
           </button>
         )}
-        <span className="shrink-0 font-sans text-[13px] font-medium tracking-[-0.01em] text-[#f4f4f5]">
+        <span className="shrink-0 font-sans text-[13px] font-semibold tracking-[-0.01em] text-[#171715]">
           OpsTrace
         </span>
-        <span className="hidden sm:inline shrink-0 text-[#52525b]">·</span>
-        <span className="hidden sm:inline min-w-0 truncate font-sans text-xs text-[#a1a1aa]">
+        <span className="hidden sm:inline shrink-0 text-[#625F58]">·</span>
+        <span className="hidden sm:inline min-w-0 truncate font-mono text-[11.5px] text-[#57554E]">
           {workspace?.name ?? 'loading'}
         </span>
       </div>
@@ -73,7 +73,7 @@ export function TopBar({
         <Link
           href="/verify"
           title="Redact logs locally and verify an external AI JSON response"
-          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-white/[0.06] bg-[#111113] px-1.5 sm:px-2 py-0.5 font-sans text-[11px] font-medium text-[#d4d4d8] transition-colors hover:border-white/[0.16] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-1.5 sm:px-2 py-0.5 font-sans text-[11px] font-medium text-[#171715] transition-colors hover:border-[#171715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
         >
           <span>Verify</span>
         </Link>
@@ -81,7 +81,7 @@ export function TopBar({
         <Link
           href="/about"
           title="Architecture, verification proof, cost breakdown, and honest limits"
-          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-white/[0.06] bg-[#111113] px-1.5 sm:px-2 py-0.5 font-sans text-[11px] font-medium text-[#d4d4d8] transition-colors hover:border-white/[0.16] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-1.5 sm:px-2 py-0.5 font-sans text-[11px] font-medium text-[#171715] transition-colors hover:border-[#171715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
         >
           <span>About</span>
         </Link>
@@ -89,25 +89,25 @@ export function TopBar({
         <Link
           href="/benchmark"
           title="View 15-log evaluation & reliability scorecard"
-          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-white/[0.06] bg-[#111113] px-1.5 sm:px-2 py-0.5 font-sans text-[11px] font-medium text-[#d4d4d8] transition-colors hover:border-white/[0.16] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-1.5 sm:px-2 py-0.5 font-sans text-[11px] font-medium text-[#171715] transition-colors hover:border-[#171715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
         >
-          <BarChart3 className="h-3 w-3 text-emerald-400" />
+          <BarChart3 className="h-3 w-3 text-[#166534]" />
           <span>Benchmark</span>
         </Link>
 
         {!hideModeToggle && (
           <div
-            className="flex shrink-0 items-center rounded-md bg-[#111113] border border-white/[0.06] p-0.5"
+            className="flex shrink-0 items-center rounded-[2px] bg-[#F6F5F1] border border-[#D6D3CB] p-0.5"
             title={awsModeTitle}
           >
             <button
               type="button"
               onClick={() => onToggleMode('local')}
               className={cn(
-                'whitespace-nowrap rounded-[4px] px-2 py-0.5 font-sans text-[11px] font-medium transition-colors duration-150',
+                'whitespace-nowrap rounded-[1px] px-2 py-0.5 font-sans text-[11px] font-medium transition-colors duration-150',
                 mode === 'local'
-                  ? 'bg-white/[0.12] text-[#f4f4f5]'
-                  : 'text-[#a1a1aa] hover:text-[#d4d4d8]'
+                  ? 'bg-[#171715] text-[#F6F5F1]'
+                  : 'text-[#57554E] hover:text-[#171715]'
               )}
             >
               Local
@@ -117,13 +117,22 @@ export function TopBar({
               onClick={() => onToggleMode('aws')}
               title={awsModeTitle}
               className={cn(
-                'whitespace-nowrap rounded-[4px] px-2 py-0.5 font-sans text-[11px] font-medium transition-colors duration-150',
+                'whitespace-nowrap rounded-[1px] px-2 py-0.5 font-sans text-[11px] font-medium transition-colors duration-150',
                 mode === 'aws'
-                  ? 'bg-white/[0.12] text-[#f4f4f5]'
-                  : 'text-[#a1a1aa] hover:text-[#d4d4d8]'
+                  ? 'bg-[#171715] text-[#F6F5F1]'
+                  : 'text-[#57554E] hover:text-[#171715]'
               )}
             >
-              AWS<span className="hidden md:inline text-[10px] text-[#a1a1aa]"> · Auth/DB</span>
+              AWS
+              <span
+                className={cn(
+                  'hidden md:inline text-[10px]',
+                  mode === 'aws' ? 'text-[#D6D3CB]' : 'text-[#57554E]'
+                )}
+              >
+                {' '}
+                · Auth/DB
+              </span>
             </button>
           </div>
         )}
@@ -131,9 +140,9 @@ export function TopBar({
         {awsBackendState === 'waking' && (
           <span
             title="Waking the database, a few seconds"
-            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-amber-500/30 bg-amber-500/[0.1] px-2 py-0.5 font-sans text-[11px] font-medium text-amber-300"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[2px] border border-[#9A3412]/35 bg-[#FFFBEB] px-2 py-0.5 font-sans text-[11px] font-medium text-[#9A3412]"
           >
-            <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
+            <span className="h-1.5 w-1.5 bg-[#9A3412] animate-pulse" />
             <span>Waking the database, a few seconds</span>
           </span>
         )}
@@ -141,26 +150,26 @@ export function TopBar({
         {isLocalSession ? (
           <span
             title={`Ingestion mode: ${ingestionMode}`}
-            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-white/[0.06] bg-[#111113] px-2 py-0.5 font-sans text-[11px] font-medium text-[#a1a1aa]"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-2 py-0.5 font-mono text-[11px] font-medium text-[#57554E]"
           >
             <span
               className={cn(
-                'h-1.5 w-1.5 rounded-full',
-                isLiveFeed ? 'bg-emerald-400' : 'bg-[#71717a]'
+                'h-1.5 w-1.5',
+                isLiveFeed ? 'bg-[#166534]' : 'bg-[#625F58]'
               )}
             />
             <span>Demo</span>
           </span>
         ) : user ? (
-          <div className="flex shrink-0 items-center gap-1.5 rounded-md bg-white/[0.04] px-2 py-0.5">
-            <span className="max-w-[110px] sm:max-w-[140px] truncate font-sans text-[11px] text-[#f4f4f5]">
+          <div className="flex shrink-0 items-center gap-1.5 rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-2 py-0.5">
+            <span className="max-w-[110px] sm:max-w-[140px] truncate font-mono text-[11px] text-[#171715]">
               {user.email}
             </span>
             <button
               type="button"
               onClick={onSignOut}
               title="Sign out"
-              className="text-[#a1a1aa] transition-colors hover:text-[#f4f4f5]"
+              className="text-[#57554E] transition-colors hover:text-[#171715]"
             >
               <LogOut className="h-3 w-3" />
             </button>
@@ -169,9 +178,9 @@ export function TopBar({
           <button
             type="button"
             onClick={onOpenAuthModal}
-            className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-white/[0.06] px-2 py-0.5 font-sans text-[11px] font-medium text-[#f4f4f5] transition-colors duration-150 hover:bg-white/[0.1]"
+            className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-2 py-0.5 font-sans text-[11px] font-medium text-[#171715] transition-colors duration-150 hover:border-[#171715]"
           >
-            <Lock className="h-3 w-3 text-[#a1a1aa]" />
+            <Lock className="h-3 w-3 text-[#57554E]" />
             <span>Sign In</span>
           </button>
         )}

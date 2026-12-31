@@ -177,12 +177,12 @@ export function Sidebar({
           type="button"
           aria-label="Close workspace navigation"
           onClick={onCloseMobileDrawer}
-          className="fixed inset-0 bg-black/75 backdrop-blur-[1px] md:hidden"
+          className="fixed inset-0 bg-[#171715]/50 backdrop-blur-[1px] md:hidden"
         />
       )}
-      <aside className="relative z-10 flex h-full w-72 max-w-[85vw] shrink-0 flex-col border-r border-white/[0.08] bg-[#0d0d0f] shadow-2xl md:w-56 xl:w-60 md:shadow-none">
+      <aside className="relative z-10 flex h-full w-72 max-w-[85vw] shrink-0 flex-col border-r border-[#D6D3CB] bg-[#EFECE6] shadow-xl md:w-56 xl:w-60 md:shadow-none">
         {/* Top Action Bar: New Investigation + Mobile Drawer Close */}
-        <div className="flex items-center gap-2 border-b border-white/[0.06] px-3 py-2.5">
+        <div className="flex items-center gap-2 border-b border-[#D6D3CB] px-3 py-2.5">
           <button
             type="button"
             onClick={() => {
@@ -191,7 +191,7 @@ export function Sidebar({
                 onCloseMobileDrawer?.();
               }
             }}
-            className="inline-flex min-w-0 flex-1 items-center justify-center gap-2 rounded-lg bg-[#f4f4f5] px-3 py-2 font-sans text-xs font-medium text-black transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+            className="inline-flex min-w-0 flex-1 items-center justify-center gap-2 rounded-[2px] border border-[#171715] bg-[#171715] px-3 py-2 font-sans text-xs font-medium text-[#F6F5F1] transition-colors hover:bg-[#2F2E2A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
           >
             <Plus className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">New investigation</span>
@@ -201,7 +201,7 @@ export function Sidebar({
               type="button"
               onClick={onCloseMobileDrawer}
               aria-label="Close navigation drawer"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] text-[#a1a1aa] transition-colors hover:bg-white/[0.06] hover:text-[#f4f4f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 md:hidden"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] text-[#57554E] transition-colors hover:border-[#171715] hover:text-[#171715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715] md:hidden"
             >
               <X className="h-4 w-4" />
             </button>
@@ -213,15 +213,15 @@ export function Sidebar({
           {/* 1. History */}
           <section aria-label="History">
             <div className="mb-2 flex items-center justify-between px-1">
-              <span className="font-sans text-[11px] font-medium uppercase tracking-[0.06em] text-[#a1a1aa]">
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[#57554E]">
                 History
               </span>
-              <span className="font-mono text-[11px] text-[#a1a1aa] tabular-nums">
+              <span className="font-mono text-[11px] text-[#625F58] tabular-nums">
                 {dedupedSessions.length}
               </span>
             </div>
             {dedupedSessions.length === 0 ? (
-              <p className="px-2 py-1.5 font-sans text-xs text-[#a1a1aa]">
+              <p className="px-2 py-1.5 font-sans text-xs text-[#625F58]">
                 No past investigations yet.
               </p>
             ) : (
@@ -232,10 +232,10 @@ export function Sidebar({
                     <div
                       key={session.id}
                       className={cn(
-                        'group flex items-start gap-1 rounded-md border px-2 py-1.5 transition-colors duration-150',
+                        'group flex items-start gap-1 rounded-[2px] border px-2 py-1.5 transition-colors duration-150',
                         active
-                          ? 'border-white/[0.08] bg-[#111113] text-[#f4f4f5]'
-                          : 'border-transparent text-[#a1a1aa] hover:bg-white/[0.04] hover:text-[#f4f4f5]'
+                          ? 'border-[#171715] bg-[#FFFFFF] text-[#171715]'
+                          : 'border-transparent text-[#57554E] hover:border-[#D6D3CB] hover:bg-[#F6F5F1] hover:text-[#171715]'
                       )}
                     >
                       <button
@@ -246,10 +246,12 @@ export function Sidebar({
                             onCloseMobileDrawer?.();
                           }
                         }}
-                        className="min-w-0 flex-1 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                        className="min-w-0 flex-1 rounded-[2px] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
                       >
-                        <div className="truncate font-sans text-xs font-medium">{session.title}</div>
-                        <div className="mt-0.5 flex items-center justify-between font-mono text-[10px] text-[#a1a1aa] tabular-nums">
+                        <div className="truncate font-sans text-xs font-medium text-[#171715]">
+                          {session.title}
+                        </div>
+                        <div className="mt-0.5 flex items-center justify-between font-mono text-[10px] text-[#625F58] tabular-nums">
                           <span>{session.severity.toUpperCase()}</span>
                           <span
                             title={
@@ -275,7 +277,7 @@ export function Sidebar({
                               label: session.title,
                             });
                           }}
-                          className="shrink-0 rounded-[4px] p-1 text-[#a1a1aa] opacity-75 transition-opacity hover:bg-[#26262a] hover:text-rose-400 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                          className="shrink-0 rounded-[2px] p-1 text-[#625F58] opacity-80 transition-opacity hover:bg-[#FEF2F2] hover:text-[#B91C1C] group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
                           title="Delete session"
                           aria-label={`Delete session ${session.title}`}
                         >
@@ -292,14 +294,14 @@ export function Sidebar({
           {/* 2. Workspaces */}
           <section aria-label="Workspaces">
             <div className="mb-2 flex items-center justify-between px-1">
-              <span className="font-sans text-[11px] font-medium uppercase tracking-[0.06em] text-[#a1a1aa]">
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[#57554E]">
                 Workspaces
               </span>
               <button
                 type="button"
                 disabled={isLoadingWorkspaces}
                 onClick={() => setIsCreatingWs((v) => !v)}
-                className="rounded-[4px] p-0.5 text-[#a1a1aa] transition-colors duration-150 hover:bg-[#1c1c20] hover:text-[#f4f4f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-40"
+                className="rounded-[2px] p-0.5 text-[#57554E] transition-colors duration-150 hover:bg-[#FFFFFF] hover:text-[#171715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715] disabled:cursor-not-allowed disabled:opacity-40"
                 title="New workspace"
               >
                 <Plus className="h-3.5 w-3.5" />
@@ -310,9 +312,9 @@ export function Sidebar({
               <div
                 role="status"
                 aria-live="polite"
-                className="mb-2 flex items-center gap-2 rounded-md border border-white/[0.08] bg-[#111113] px-2.5 py-1.5 font-sans text-[11px] text-[#d4d4d8]"
+                className="mb-2 flex items-center gap-2 rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-2.5 py-1.5 font-sans text-[11px] text-[#171715]"
               >
-                <Loader2 className="h-3 w-3 shrink-0 animate-spin text-[#a1a1aa]" />
+                <Loader2 className="h-3 w-3 shrink-0 animate-spin text-[#57554E]" />
                 <span>Loading workspaces</span>
               </div>
             )}
@@ -320,7 +322,7 @@ export function Sidebar({
             {isCreatingWs && !isLoadingWorkspaces && (
               <form
                 onSubmit={handleCreateSubmit}
-                className="mb-2 space-y-2 rounded-md border border-white/[0.06] bg-[#111113] p-2"
+                className="mb-2 space-y-2 rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] p-2"
               >
                 <input
                   type="text"
@@ -328,7 +330,7 @@ export function Sidebar({
                   value={newWsName}
                   onChange={(e) => setNewWsName(e.target.value)}
                   placeholder="payments-edge-prod"
-                  className="w-full rounded-[4px] border border-white/[0.06] bg-black px-2 py-1 font-mono text-xs text-[#f4f4f5] placeholder:text-[#a1a1aa] focus-visible:border-white/[0.25] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 disabled:opacity-50"
+                  className="w-full rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] px-2 py-1 font-mono text-xs text-[#171715] placeholder:text-[#625F58] focus-visible:border-[#171715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715] disabled:opacity-50"
                   autoFocus
                 />
                 <div className="flex items-center justify-between gap-2">
@@ -336,7 +338,7 @@ export function Sidebar({
                     disabled={isLoadingWorkspaces}
                     value={newWsEnv}
                     onChange={(e) => setNewWsEnv(e.target.value as EnvironmentTier)}
-                    className="rounded-[4px] border border-white/[0.06] bg-black px-2 py-1 font-mono text-[11px] text-[#a1a1aa] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 disabled:opacity-50"
+                    className="rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] px-2 py-1 font-mono text-[11px] text-[#171715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715] disabled:opacity-50"
                   >
                     <option value="production">production</option>
                     <option value="staging">staging</option>
@@ -345,7 +347,7 @@ export function Sidebar({
                   <button
                     type="submit"
                     disabled={isLoadingWorkspaces}
-                    className="rounded-[4px] bg-[#f4f4f5] px-2.5 py-1 font-sans text-[11px] font-medium text-black hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="rounded-[2px] bg-[#171715] px-2.5 py-1 font-sans text-[11px] font-medium text-[#F6F5F1] hover:bg-[#2F2E2A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715] disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     Create
                   </button>
@@ -360,10 +362,10 @@ export function Sidebar({
                   <div
                     key={ws.id}
                     className={cn(
-                      'group flex items-center gap-1 rounded-md border px-2 py-1.5 transition-colors duration-150',
+                      'group flex items-center gap-1 rounded-[2px] border px-2 py-1.5 transition-colors duration-150',
                       active
-                        ? 'border-white/[0.08] bg-[#111113] text-[#f4f4f5]'
-                        : 'border-transparent text-[#a1a1aa] hover:bg-white/[0.04] hover:text-[#f4f4f5]'
+                        ? 'border-[#171715] bg-[#FFFFFF] text-[#171715]'
+                        : 'border-transparent text-[#57554E] hover:border-[#D6D3CB] hover:bg-[#F6F5F1] hover:text-[#171715]'
                     )}
                   >
                     <button
@@ -375,9 +377,9 @@ export function Sidebar({
                           onCloseMobileDrawer?.();
                         }
                       }}
-                      className="flex min-w-0 flex-1 items-center gap-2 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="flex min-w-0 flex-1 items-center gap-2 rounded-[2px] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715] disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      <FolderGit2 className="h-3.5 w-3.5 shrink-0 text-[#a1a1aa]" />
+                      <FolderGit2 className="h-3.5 w-3.5 shrink-0 text-[#57554E]" />
                       <span className="truncate font-mono text-[11.5px] font-medium">{ws.name}</span>
                     </button>
                     {onDeleteWorkspace && (
@@ -388,7 +390,7 @@ export function Sidebar({
                           setDeleteError(null);
                           setPendingDelete({ kind: 'workspace', id: ws.id, label: ws.name });
                         }}
-                        className="shrink-0 rounded-[4px] p-1 text-[#a1a1aa] opacity-75 transition-opacity hover:bg-[#26262a] hover:text-rose-400 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-40"
+                        className="shrink-0 rounded-[2px] p-1 text-[#625F58] opacity-80 transition-opacity hover:bg-[#FEF2F2] hover:text-[#B91C1C] group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715] disabled:cursor-not-allowed disabled:opacity-40"
                         title="Delete workspace"
                         aria-label={`Delete workspace ${ws.name}`}
                       >
@@ -404,10 +406,10 @@ export function Sidebar({
           {/* 3. Files */}
           <section aria-label="Files">
             <div className="mb-2 flex items-center justify-between px-1">
-              <span className="font-sans text-[11px] font-medium uppercase tracking-[0.06em] text-[#a1a1aa]">
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[#57554E]">
                 Files
               </span>
-              <span className="font-mono text-[11px] text-[#a1a1aa] tabular-nums">
+              <span className="font-mono text-[11px] text-[#625F58] tabular-nums">
                 {documents.length}
               </span>
             </div>
@@ -428,12 +430,12 @@ export function Sidebar({
                 void handleFiles(e.dataTransfer.files);
               }}
               className={cn(
-                'mb-2.5 rounded-md border border-dashed p-2 text-center transition-colors duration-150',
+                'mb-2.5 rounded-[2px] border border-dashed p-2 text-center transition-colors duration-150',
                 isLoadingWorkspaces
-                  ? 'border-white/[0.06] bg-[#111113]/40 opacity-50'
+                  ? 'border-[#D6D3CB] bg-[#F6F5F1] opacity-50'
                   : isDragging
-                    ? 'border-white/[0.25] bg-[#111113]'
-                    : 'border-white/[0.08] bg-[#111113]/60 hover:border-white/[0.16] hover:bg-[#111113]'
+                    ? 'border-[#171715] bg-[#FFFFFF]'
+                    : 'border-[#D6D3CB] bg-[#F6F5F1] hover:border-[#625F58] hover:bg-[#FFFFFF]'
               )}
             >
               <input
@@ -452,19 +454,19 @@ export function Sidebar({
                 type="button"
                 disabled={isLoadingWorkspaces}
                 onClick={() => fileInputRef.current?.click()}
-                className="flex w-full items-center justify-center gap-1.5 rounded py-0.5 text-[#a1a1aa] hover:text-[#f4f4f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex w-full items-center justify-center gap-1.5 rounded-[2px] py-0.5 text-[#171715] hover:text-[#171715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715] disabled:cursor-not-allowed disabled:opacity-40"
               >
-                <Upload className="h-3.5 w-3.5 shrink-0 text-[#a1a1aa]" />
+                <Upload className="h-3.5 w-3.5 shrink-0 text-[#57554E]" />
                 <span className="font-sans text-[11.5px] font-medium">Upload logs / docs</span>
               </button>
               {uploadNotice && (
-                <p className="mt-1 font-mono text-[10px] text-emerald-400">{uploadNotice}</p>
+                <p className="mt-1 font-mono text-[10px] text-[#166534]">{uploadNotice}</p>
               )}
             </div>
 
             <div className="space-y-0.5">
               {documents.length === 0 ? (
-                <p className="px-2 py-2 font-sans text-[11px] text-[#a1a1aa]">
+                <p className="px-2 py-2 font-sans text-[11px] text-[#625F58]">
                   No files in workspace.
                 </p>
               ) : (
@@ -475,10 +477,10 @@ export function Sidebar({
                     <div
                       key={doc.id}
                       className={cn(
-                        'group flex items-start justify-between gap-1 rounded-md border px-2 py-1.5 transition-colors duration-150',
+                        'group flex items-start justify-between gap-1 rounded-[2px] border px-2 py-1.5 transition-colors duration-150',
                         isSelected
-                          ? 'border-white/[0.08] bg-[#111113] text-[#f4f4f5]'
-                          : 'border-transparent text-[#a1a1aa] hover:bg-white/[0.04] hover:text-[#f4f4f5]'
+                          ? 'border-[#171715] bg-[#FFFFFF] text-[#171715]'
+                          : 'border-transparent text-[#57554E] hover:border-[#D6D3CB] hover:bg-[#F6F5F1] hover:text-[#171715]'
                       )}
                     >
                       <button
@@ -489,14 +491,14 @@ export function Sidebar({
                             onCloseMobileDrawer?.();
                           }
                         }}
-                        className="flex min-w-0 flex-1 items-start gap-2 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                        className="flex min-w-0 flex-1 items-start gap-2 rounded-[2px] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
                       >
-                        <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#a1a1aa]" />
+                        <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#57554E]" />
                         <div className="min-w-0 flex-1">
-                          <div className="font-mono text-[10.5px] font-medium leading-tight tracking-[-0.01em] break-all">
+                          <div className="font-mono text-[10.5px] font-medium leading-tight tracking-[-0.01em] break-all text-[#171715]">
                             {doc.fileName}
                           </div>
-                          <div className="mt-1 flex items-center gap-1.5 font-mono text-[10px] text-[#a1a1aa] tabular-nums">
+                          <div className="mt-1 flex items-center gap-1.5 font-mono text-[10px] text-[#625F58] tabular-nums">
                             <span>{doc.category}</span>
                             <span>·</span>
                             <span>{doc.lineCount}L</span>
@@ -508,7 +510,7 @@ export function Sidebar({
                       <button
                         type="button"
                         onClick={() => void handleRemoveDocument(doc.id)}
-                        className="shrink-0 rounded-[4px] p-1 text-[#a1a1aa] opacity-75 transition-opacity hover:bg-[#26262a] hover:text-rose-400 group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                        className="shrink-0 rounded-[2px] p-1 text-[#625F58] opacity-80 transition-opacity hover:bg-[#FEF2F2] hover:text-[#B91C1C] group-hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
                         title="Remove artifact"
                         aria-label={`Remove document ${doc.fileName}`}
                       >
@@ -521,14 +523,14 @@ export function Sidebar({
               {deleteError && !pendingDelete && (
                 <div
                   role="alert"
-                  className="mt-1.5 rounded-md border border-rose-500/35 bg-rose-500/[0.10] px-2.5 py-2 text-[11px] text-rose-200"
+                  className="mt-1.5 rounded-[2px] border border-[#B91C1C]/40 bg-[#FEF2F2] px-2.5 py-2 text-[11px] text-[#B91C1C]"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <span>{deleteError}</span>
                     <button
                       type="button"
                       onClick={() => setDeleteError(null)}
-                      className="shrink-0 underline text-rose-100 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400/60"
+                      className="shrink-0 underline text-[#B91C1C] hover:text-[#171715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B91C1C]"
                     >
                       Dismiss
                     </button>
@@ -536,7 +538,7 @@ export function Sidebar({
                 </div>
               )}
               {documents.length > 0 && (
-                <p className="px-2 pt-1 font-sans text-[11px] leading-snug text-[#a1a1aa]">
+                <p className="px-2 pt-1 font-sans text-[11px] leading-snug text-[#57554E]">
                   Deleting a document does not remove past diagnoses; delete the session or workspace
                   to remove stored excerpts.
                 </p>
@@ -547,7 +549,7 @@ export function Sidebar({
 
         {pendingDelete && (!isLoadingWorkspaces || isDeleting) && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 px-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#171715]/55 px-4"
           onKeyDown={(e) => {
             if (e.key === 'Escape' && !isDeleting) {
               setPendingDelete(null);
@@ -560,12 +562,12 @@ export function Sidebar({
             aria-modal="true"
             aria-labelledby="confirm-delete-title"
             aria-describedby="confirm-delete-desc"
-            className="w-full max-w-md rounded-2xl border border-white/[0.14] bg-[#111113] p-5 text-[#f4f4f5] shadow-2xl space-y-4"
+            className="w-full max-w-md rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] p-5 text-[#171715] shadow-lg space-y-4"
           >
             <div className="space-y-1.5">
               <h2
                 id="confirm-delete-title"
-                className="font-sans text-base font-semibold text-white"
+                className="font-sans text-base font-semibold text-[#171715]"
               >
                 {pendingDelete.kind === 'workspace'
                   ? 'Delete workspace?'
@@ -573,7 +575,7 @@ export function Sidebar({
               </h2>
               <p
                 id="confirm-delete-desc"
-                className="font-sans text-xs leading-relaxed text-[#a1a1aa]"
+                className="font-sans text-xs leading-relaxed text-[#57554E]"
               >
                 {pendingDelete.kind === 'workspace'
                   ? `Deleting workspace "${pendingDelete.label}" permanently removes the workspace and cascades to its uploaded documents, saved incident sessions, and reasoning trace steps.`
@@ -584,7 +586,7 @@ export function Sidebar({
             {deleteError && (
               <div
                 role="alert"
-                className="rounded-lg border border-rose-500/35 bg-rose-500/[0.10] px-3 py-2 font-sans text-xs text-rose-200"
+                className="rounded-[2px] border border-[#B91C1C]/40 bg-[#FEF2F2] px-3 py-2 font-sans text-xs text-[#B91C1C]"
               >
                 {deleteError}
               </div>
@@ -598,7 +600,7 @@ export function Sidebar({
                   setPendingDelete(null);
                   setDeleteError(null);
                 }}
-                className="rounded-lg border border-white/[0.14] bg-black px-3.5 py-1.5 font-sans text-xs font-medium text-[#d4d4d8] transition-colors hover:border-white/[0.28] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:opacity-50"
+                className="rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] px-3.5 py-1.5 font-sans text-xs font-medium text-[#171715] transition-colors hover:border-[#171715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715] disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -606,7 +608,7 @@ export function Sidebar({
                 type="button"
                 disabled={isDeleting}
                 onClick={() => void handleConfirmDelete()}
-                className="rounded-lg bg-rose-600 px-3.5 py-1.5 font-sans text-xs font-medium text-white transition-colors hover:bg-rose-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 disabled:opacity-50"
+                className="rounded-[2px] bg-[#B91C1C] px-3.5 py-1.5 font-sans text-xs font-medium text-[#FFFFFF] transition-colors hover:bg-[#991B1B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B91C1C] disabled:opacity-50"
               >
                 {isDeleting
                   ? 'Deleting...'

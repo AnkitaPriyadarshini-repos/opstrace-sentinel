@@ -101,21 +101,21 @@ export function AuthGateModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#171715]/55 p-4"
       role="dialog"
       aria-modal="true"
       aria-label="AWS Amplify Authentication"
     >
-      <div className="w-full max-w-md rounded-xl border border-zinc-800 bg-[#111113] p-5 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
+      <div className="w-full max-w-md rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] p-5 text-[#171715] shadow-lg">
+        <div className="flex items-center justify-between border-b border-[#D6D3CB] pb-3">
           <div className="space-y-0.5">
             <div className="flex items-center gap-2">
-              <Cloud className="h-4 w-4 text-emerald-400" />
-              <h2 className="text-sm font-semibold text-zinc-100">
+              <Cloud className="h-4 w-4 text-[#166534]" />
+              <h2 className="text-sm font-semibold text-[#171715]">
                 {isGen3 ? 'AWS Amplify Gen 3 Account' : 'AWS Amplify Account'}
               </h2>
             </div>
-            <p className="text-[11px] text-zinc-400">
+            <p className="text-[11px] text-[#57554E]">
               {llmConfigured
                 ? 'AWS mode: Amplify auth & storage; Model-assisted synthesis + deterministic citation gate'
                 : 'AWS mode: Amplify auth & storage; deterministic local engine (Bedrock kill switch OFF)'}
@@ -125,7 +125,7 @@ export function AuthGateModal({
             type="button"
             onClick={onClose}
             aria-label="Close authentication modal"
-            className="rounded p-1 text-zinc-500 hover:bg-zinc-900 hover:text-zinc-200"
+            className="rounded-[2px] p-1 text-[#57554E] hover:bg-[#EFECE6] hover:text-[#171715]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -133,7 +133,7 @@ export function AuthGateModal({
 
         {!backendReady ? (
           <div className="mt-4 space-y-3">
-            <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs leading-relaxed text-amber-200">
+            <div className="rounded-[2px] border border-[#9A3412]/35 bg-[#FFFBEB] p-3 text-xs leading-relaxed text-[#9A3412]">
               AWS Amplify auth and storage are not configured on this environment. Continue in
               Local Demo Mode (browser-only history; analysis runs on the deterministic engine).
             </div>
@@ -143,15 +143,15 @@ export function AuthGateModal({
                 onSwitchToLocal();
                 onClose();
               }}
-              className="flex w-full items-center justify-center gap-2 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-xs font-medium text-zinc-100 hover:bg-zinc-800"
+              className="flex w-full items-center justify-center gap-2 rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] px-3 py-2 text-xs font-medium text-[#171715] hover:border-[#171715] hover:bg-[#EFECE6]"
             >
-              <Cpu className="h-3.5 w-3.5 text-emerald-400" />
+              <Cpu className="h-3.5 w-3.5 text-[#166534]" />
               <span>Use Local Demo Mode</span>
             </button>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="mt-4 space-y-3">
-            <div className="flex gap-3 border-b border-white/[0.08] pb-2 text-xs">
+            <div className="flex gap-3 border-b border-[#D6D3CB] pb-2 text-xs">
               <button
                 type="button"
                 onClick={() => {
@@ -159,7 +159,7 @@ export function AuthGateModal({
                   setError(null);
                   setNotice(null);
                 }}
-                className={tab === 'signin' ? 'font-semibold text-zinc-100' : 'text-zinc-500 hover:text-zinc-300'}
+                className={tab === 'signin' ? 'font-semibold text-[#171715]' : 'text-[#57554E] hover:text-[#171715]'}
               >
                 Sign In
               </button>
@@ -170,14 +170,14 @@ export function AuthGateModal({
                   setError(null);
                   setNotice(null);
                 }}
-                className={tab === 'signup' ? 'font-semibold text-zinc-100' : 'text-zinc-500 hover:text-zinc-300'}
+                className={tab === 'signup' ? 'font-semibold text-[#171715]' : 'text-[#57554E] hover:text-[#171715]'}
               >
                 Create Account
               </button>
             </div>
 
-            <div className="flex items-center gap-2 rounded-lg border border-white/[0.06] bg-black/70 px-3 py-2 text-[11px] text-zinc-400">
-              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+            <div className="flex items-center gap-2 rounded-[2px] border border-[#D6D3CB] bg-[#EFECE6] px-3 py-2 text-[11px] text-[#57554E]">
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#166534]" />
               <span>
                 Per-user PostgreSQL row-level security (JWT kept in memory; never in localStorage).
               </span>
@@ -186,9 +186,9 @@ export function AuthGateModal({
             {(awsBackendState === 'waking' || isBackendWakingError(error ? new Error(error) : null)) && (
               <div
                 role="status"
-                className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/[0.08] px-3 py-2 text-[11px] text-amber-200"
+                className="flex items-start gap-2 rounded-[2px] border border-[#9A3412]/35 bg-[#FFFBEB] px-3 py-2 text-[11px] text-[#9A3412]"
               >
-                <Loader2 className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin text-amber-300" />
+                <Loader2 className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin text-[#9A3412]" />
                 <span>Waking the database, a few seconds. Retry once the database is ready.</span>
               </div>
             )}
@@ -196,7 +196,7 @@ export function AuthGateModal({
             {tab !== 'confirm' ? (
               <>
                 <div>
-                  <label htmlFor="auth-email-input" className="mb-1 block font-mono text-[11px] text-zinc-400">
+                  <label htmlFor="auth-email-input" className="mb-1 block font-mono text-[11px] text-[#57554E]">
                     Email
                   </label>
                   <input
@@ -205,12 +205,12 @@ export function AuthGateModal({
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full rounded-md border border-zinc-800 bg-black px-3 py-2 text-xs text-zinc-100 focus:border-zinc-600 focus:outline-none"
+                    className="w-full rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-3 py-2 text-xs text-[#171715] focus:border-[#171715] focus:outline-none"
                     placeholder="sre@company.com"
                   />
                 </div>
                 <div>
-                  <label htmlFor="auth-password-input" className="mb-1 block font-mono text-[11px] text-zinc-400">
+                  <label htmlFor="auth-password-input" className="mb-1 block font-mono text-[11px] text-[#57554E]">
                     Password {tab === 'signup' && '(min 8 characters)'}
                   </label>
                   <input
@@ -220,17 +220,17 @@ export function AuthGateModal({
                     minLength={8}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full rounded-md border border-zinc-800 bg-black px-3 py-2 text-xs text-zinc-100 focus:border-zinc-600 focus:outline-none"
+                    className="w-full rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-3 py-2 text-xs text-[#171715] focus:border-[#171715] focus:outline-none"
                   />
                 </div>
               </>
             ) : isGen3 ? (
-              <div className="space-y-3 rounded-lg border border-sky-500/25 bg-sky-500/[0.06] p-3 text-xs text-sky-100">
+              <div className="space-y-3 rounded-[2px] border border-[#D6D3CB] bg-[#EFECE6] p-3 text-xs text-[#171715]">
                 <div className="flex items-start gap-2">
-                  <MailCheck className="mt-0.5 h-4 w-4 shrink-0 text-sky-300" />
+                  <MailCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#166534]" />
                   <div className="space-y-1">
                     <div className="font-medium">Verify your email before signing in</div>
-                    <p className="text-[11px] leading-relaxed text-sky-200/80">
+                    <p className="text-[11px] leading-relaxed text-[#57554E]">
                       Open the verification link sent to <code>{email}</code>, then sign in below
                       with the same password.
                     </p>
@@ -241,7 +241,7 @@ export function AuthGateModal({
                     type="button"
                     disabled={loading}
                     onClick={() => void handleResend()}
-                    className="rounded border border-sky-400/30 bg-black/60 px-2.5 py-1 text-[11px] font-medium text-sky-200 hover:bg-black disabled:opacity-50"
+                    className="rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-2.5 py-1 text-[11px] font-medium text-[#171715] hover:border-[#171715] disabled:opacity-50"
                   >
                     Resend verification email
                   </button>
@@ -249,7 +249,7 @@ export function AuthGateModal({
               </div>
             ) : (
               <div>
-                <label htmlFor="auth-code-input" className="mb-1 block font-mono text-[11px] text-zinc-400">
+                <label htmlFor="auth-code-input" className="mb-1 block font-mono text-[11px] text-[#57554E]">
                   Verification Code (sent to {email})
                 </label>
                 <input
@@ -258,19 +258,19 @@ export function AuthGateModal({
                   required
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
-                  className="w-full rounded-md border border-zinc-800 bg-black px-3 py-2 text-xs text-zinc-100 focus:border-zinc-600 focus:outline-none"
+                  className="w-full rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-3 py-2 text-xs text-[#171715] focus:border-[#171715] focus:outline-none"
                 />
               </div>
             )}
 
             {notice && (
-              <p className="rounded border border-sky-500/30 bg-sky-500/10 px-2.5 py-1.5 text-xs text-sky-200">
+              <p className="rounded-[2px] border border-[#166534]/35 bg-[#F0FDF4] px-2.5 py-1.5 text-xs text-[#166534]">
                 {notice}
               </p>
             )}
 
             {error && (
-              <p className="rounded border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-xs text-red-300">
+              <p className="rounded-[2px] border border-[#B91C1C]/40 bg-[#FEF2F2] px-2.5 py-1.5 text-xs text-[#B91C1C]">
                 {error}
               </p>
             )}
@@ -282,14 +282,14 @@ export function AuthGateModal({
                   onSwitchToLocal();
                   onClose();
                 }}
-                className="text-xs text-zinc-400 hover:text-zinc-200"
+                className="text-xs text-[#57554E] hover:text-[#171715]"
               >
                 Use Local Demo Mode
               </button>
               <button
                 type="submit"
                 disabled={loading}
-                className="rounded-md bg-[#f4f4f5] px-4 py-1.5 text-xs font-medium text-black hover:bg-white disabled:opacity-50"
+                className="rounded-[2px] bg-[#171715] px-4 py-1.5 text-xs font-medium text-[#F6F5F1] hover:bg-[#2F2E2A] disabled:opacity-50"
               >
                 {loading
                   ? 'Working...'

@@ -33,20 +33,20 @@ function CopyableCodeBlock({
   }
 
   return (
-    <div className="my-3 w-full min-w-0 max-w-full overflow-hidden rounded-lg border border-white/[0.06] bg-[#09090b]">
-      <div className="flex items-center justify-between border-b border-white/[0.06] px-3.5 py-1.5">
-        <span className="font-sans text-[11px] font-medium uppercase tracking-[0.04em] text-[#a1a1aa]">
+    <div className="my-3 w-full min-w-0 max-w-full overflow-hidden rounded-[2px] border border-[#D6D3CB] bg-[#EFECE6]/70">
+      <div className="flex items-center justify-between border-b border-[#D6D3CB] bg-[#EFECE6] px-3.5 py-1.5">
+        <span className="font-mono text-[11px] font-medium uppercase tracking-[0.04em] text-[#57554E]">
           {language || 'command'}
         </span>
         <button
           type="button"
           onClick={() => void handleCopy()}
-          className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-sans text-[11px] text-[#a1a1aa] transition-colors hover:bg-white/[0.06] hover:text-[#f4f4f5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+          className="inline-flex items-center gap-1 rounded-[2px] px-1.5 py-0.5 font-sans text-[11px] text-[#57554E] transition-colors hover:bg-[#FFFFFF] hover:text-[#171715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
         >
           {copied ? (
             <>
-              <Check className="h-3 w-3 text-emerald-400" />
-              <span className="text-emerald-400">Copied</span>
+              <Check className="h-3 w-3 text-[#166534]" />
+              <span className="text-[#166534]">Copied</span>
             </>
           ) : (
             <>
@@ -56,7 +56,7 @@ function CopyableCodeBlock({
           )}
         </button>
       </div>
-      <pre className="overflow-x-auto px-3.5 py-3 font-mono text-[12px] leading-relaxed text-[#e4e4e7]">
+      <pre className="overflow-x-auto bg-[#FFFFFF] px-3.5 py-3 font-mono text-[12px] leading-relaxed text-[#171715]">
         <code>{code}</code>
       </pre>
     </div>
@@ -157,7 +157,7 @@ function renderInlineTokens(text: string, keyPrefix = 'in'): ReactNode[] {
       nodes.push(
         <code
           key={`${keyPrefix}-c-${tokenIdx++}`}
-          className="rounded border border-white/[0.06] bg-[#111113] px-1.5 py-0.5 font-mono text-[11.5px] text-[#f4f4f5]"
+          className="rounded-[2px] border border-[#D6D3CB] bg-[#EFECE6] px-1.5 py-0.5 font-mono text-[11.5px] text-[#171715]"
         >
           {next.inner}
         </code>
@@ -166,14 +166,14 @@ function renderInlineTokens(text: string, keyPrefix = 'in'): ReactNode[] {
       nodes.push(
         <strong
           key={`${keyPrefix}-b-${tokenIdx++}`}
-          className="font-semibold text-[#f4f4f5]"
+          className="font-semibold text-[#171715]"
         >
           {renderInlineTokens(next.inner, `${keyPrefix}-bi-${tokenIdx}`)}
         </strong>
       );
     } else {
       nodes.push(
-        <em key={`${keyPrefix}-e-${tokenIdx++}`} className="italic text-[#d4d4d8]">
+        <em key={`${keyPrefix}-e-${tokenIdx++}`} className="italic text-[#57554E]">
           {renderInlineTokens(next.inner, `${keyPrefix}-ei-${tokenIdx}`)}
         </em>
       );
@@ -203,7 +203,7 @@ function renderTextBlocks(text: string, keyPrefix: string): ReactNode[] {
       blocks.push(
         <h3
           key={`${keyPrefix}-h-${blockIdx++}`}
-          className="font-sans text-[15px] font-semibold tracking-[-0.01em] text-[#f4f4f5]"
+          className="font-sans text-[15px] font-semibold tracking-[-0.01em] text-[#171715]"
         >
           {renderInlineTokens(headingMatch[1], `${keyPrefix}-hi-${blockIdx}`)}
         </h3>
@@ -221,7 +221,7 @@ function renderTextBlocks(text: string, keyPrefix: string): ReactNode[] {
       blocks.push(
         <ul
           key={`${keyPrefix}-ul-${blockIdx++}`}
-          className="list-disc space-y-1.5 pl-5 font-sans text-[13.5px] leading-relaxed text-[#d4d4d8] marker:text-[#71717a]"
+          className="list-disc space-y-1.5 pl-5 font-sans text-[13.5px] leading-relaxed text-[#57554E] marker:text-[#625F58]"
         >
           {items.map((item, idx) => (
             <li key={idx}>{renderInlineTokens(item, `${keyPrefix}-uli-${blockIdx}-${idx}`)}</li>
@@ -242,7 +242,7 @@ function renderTextBlocks(text: string, keyPrefix: string): ReactNode[] {
         <ol
           key={`${keyPrefix}-ol-${blockIdx++}`}
           start={startNum}
-          className="list-decimal space-y-2 pl-5 font-sans text-[13.5px] leading-relaxed text-[#d4d4d8] marker:text-[#71717a]"
+          className="list-decimal space-y-2 pl-5 font-sans text-[13.5px] leading-relaxed text-[#57554E] marker:text-[#625F58]"
         >
           {items.map((item, idx) => (
             <li key={idx}>{renderInlineTokens(item, `${keyPrefix}-oli-${blockIdx}-${idx}`)}</li>
@@ -268,7 +268,7 @@ function renderTextBlocks(text: string, keyPrefix: string): ReactNode[] {
     blocks.push(
       <p
         key={`${keyPrefix}-p-${blockIdx++}`}
-        className="font-sans text-sm leading-relaxed text-[#d4d4d8]"
+        className="font-sans text-sm leading-relaxed text-[#57554E]"
       >
         {renderInlineTokens(paraLines.join(' '), `${keyPrefix}-pi-${blockIdx}`)}
       </p>

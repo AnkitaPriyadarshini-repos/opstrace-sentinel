@@ -68,7 +68,7 @@ export function AnswerTrail({
       key: 'files-read',
       title: `Files read (${combinedDocs.length})`,
       body: (
-        <p className="font-sans text-xs leading-relaxed text-[#d4d4d8] [overflow-wrap:anywhere]">
+        <p className="font-mono text-[11.5px] leading-relaxed text-[#57554E] [overflow-wrap:anywhere]">
           {docNames.length > 0 ? docNames.join(', ') : 'No files attached.'}
         </p>
       ),
@@ -79,16 +79,16 @@ export function AnswerTrail({
         ? 'What the first pass found & what was missing'
         : 'What this check found & what was missing',
       body: (
-        <div className="space-y-1 font-sans text-xs leading-relaxed text-[#d4d4d8] [overflow-wrap:anywhere]">
+        <div className="space-y-1 font-sans text-xs leading-relaxed text-[#57554E] [overflow-wrap:anywhere]">
           <p>
-            <span className="font-medium text-[#f4f4f5]">
+            <span className="font-medium text-[#171715]">
               {toPlainOutcome(firstPassResult.verdict)}:
             </span>{' '}
             {sanitizePlainText(firstPassResult.summary)}
           </p>
-          <p className="text-[#a1a1aa]">
+          <p className="text-[#625F58]">
             Missing evidence:{' '}
-            <span className="text-[#e4e4e7]">
+            <span className="font-mono text-[11.5px] text-[#171715]">
               {firstPassMissing.length > 0 ? firstPassMissing.join(', ') : 'None recorded'}
             </span>
           </p>
@@ -99,17 +99,19 @@ export function AnswerTrail({
       key: 'new-citations',
       title: step2Result ? 'New cited lines added' : 'Cited lines matched',
       body: (
-        <p className="font-sans text-xs leading-relaxed text-[#d4d4d8] [overflow-wrap:anywhere]">
+        <p className="font-sans text-xs leading-relaxed text-[#57554E] [overflow-wrap:anywhere]">
           {citedList.length > 0 ? (
             <>
-              <span className="font-medium text-[#f4f4f5]">
+              <span className="font-medium text-[#166534]">
                 {citedList.length} {step2Result ? 'new ' : ''}line
                 {citedList.length === 1 ? '' : 's'}
               </span>{' '}
               (
-              {citedList
-                .map((c) => `${c.fileName} ${formatRange(c.startLine, c.endLine)}`)
-                .join(', ')}
+              <span className="font-mono text-[11.5px] text-[#171715]">
+                {citedList
+                  .map((c) => `${c.fileName} ${formatRange(c.startLine, c.endLine)}`)
+                  .join(', ')}
+              </span>
               )
             </>
           ) : step2Result ? (
@@ -126,10 +128,10 @@ export function AnswerTrail({
             key: 'ruled-out',
             title: 'Causes ruled out',
             body: (
-              <ul className="space-y-1 font-sans text-xs leading-relaxed text-[#d4d4d8] [overflow-wrap:anywhere]">
+              <ul className="space-y-1 font-sans text-xs leading-relaxed text-[#57554E] [overflow-wrap:anywhere]">
                 {ruledOut.map((item, idx) => (
                   <li key={`${item.hypothesis}-${idx}`}>
-                    <span className="font-medium text-[#f4f4f5]">{item.hypothesis}:</span>{' '}
+                    <span className="font-medium text-[#171715]">{item.hypothesis}:</span>{' '}
                     {sanitizePlainText(item.counterEvidence)}
                   </li>
                 ))}
@@ -142,12 +144,10 @@ export function AnswerTrail({
       key: 'citations-checked',
       title: 'Citations checked against the files',
       body: (
-        <p className="font-sans text-xs leading-relaxed text-[#d4d4d8] [overflow-wrap:anywhere]">
+        <p className="font-sans text-xs leading-relaxed text-[#57554E] [overflow-wrap:anywhere]">
           {checkedCount} line citation{checkedCount === 1 ? '' : 's'} checked against the uploaded
           files;{' '}
-          <span className="font-medium text-[#f4f4f5]">
-            {removedCount} removed
-          </span>
+          <span className="font-medium text-[#171715]">{removedCount} removed</span>
           {removedCount > 0 && step4Result.rejectedCitations[0]?.reason
             ? ` (${sanitizePlainText(step4Result.rejectedCitations[0].reason)})`
             : '.'}
@@ -158,7 +158,7 @@ export function AnswerTrail({
       key: 'next-step',
       title: 'Next step',
       body: (
-        <p className="font-sans text-xs leading-relaxed text-[#d4d4d8] [overflow-wrap:anywhere]">
+        <p className="font-sans text-xs leading-relaxed text-[#57554E] [overflow-wrap:anywhere]">
           {sanitizePlainText(nextStepText)}
         </p>
       ),
@@ -168,23 +168,23 @@ export function AnswerTrail({
   return (
     <section
       aria-label="How this answer was reached"
-      className="min-w-0 rounded-xl border border-white/[0.08] bg-black/75 p-4 space-y-3"
+      className="min-w-0 rounded-[2px] border border-[#D6D3CB] bg-[#EFECE6]/55 p-4 space-y-3"
     >
-      <h2 className="font-sans text-xs font-semibold uppercase tracking-[0.05em] text-[#e4e4e7]">
+      <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[#57554E]">
         How this answer was reached
       </h2>
 
-      <ol className="space-y-3">
+      <ol className="divide-y divide-[#D6D3CB]">
         {items.map((item, idx) => (
-          <li key={item.key} className="flex min-w-0 items-start gap-2.5">
+          <li key={item.key} className="flex min-w-0 items-start gap-3 py-2.5 first:pt-1 last:pb-0">
             <span
               aria-hidden="true"
-              className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-white/[0.12] bg-[#111113] font-mono text-[11px] font-medium text-[#f4f4f5] tabular-nums"
+              className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] font-mono text-[11px] font-semibold text-[#171715] tabular-nums"
             >
               {idx + 1}
             </span>
             <div className="min-w-0 flex-1 space-y-0.5">
-              <div className="font-sans text-xs font-medium text-[#f4f4f5]">{item.title}</div>
+              <div className="font-sans text-xs font-semibold text-[#171715]">{item.title}</div>
               {item.body}
             </div>
           </li>

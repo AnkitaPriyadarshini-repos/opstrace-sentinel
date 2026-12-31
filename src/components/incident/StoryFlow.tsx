@@ -74,6 +74,9 @@ const STORY_STEPS: Array<{ id: StoryStepId; num: number; label: string }> = [
   { id: 'report', num: 5, label: 'Report' },
 ];
 
+const INITIAL_ALERT_DOC = AUTH_TIMEOUT_DOCUMENTS[0];
+const INITIAL_ALERT_LINES = INITIAL_ALERT_DOC.content.split(/\r?\n/);
+
 function formatLineRange(startLine: number, endLine: number): string {
   return startLine === endLine ? `L${startLine}` : `L${startLine}–${endLine}`;
 }
@@ -83,6 +86,25 @@ function sanitizePlainStoryText(text: string): string {
     .replace(/\binsufficient_evidence\b/gi, 'not enough evidence')
     .replace(/\bno_failure_signature_found\b/gi, 'no known failure pattern matched')
     .replace(/\brefuted_alternative\b/gi, 'ruled-out alternative');
+}
+
+function renderHighlightedAlertLine(line: string): React.ReactNode {
+  const token = 'JWKSFetchTimeout';
+  const idx = line.indexOf(token);
+  if (idx === -1) {
+    return line;
+  }
+  const before = line.slice(0, idx);
+  const after = line.slice(idx + token.length);
+  return (
+    <>
+      {before}
+      <mark className="rounded-[2px] bg-[#B91C1C]/15 px-1 py-0.5 font-semibold text-[#B91C1C]">
+        {token}
+      </mark>
+      {after}
+    </>
+  );
 }
 
 export function StoryFlow({
@@ -245,7 +267,7 @@ export function StoryFlow({
   }
 
   return (
-    <div className="flex h-full w-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-black">
+    <div className="flex h-full w-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[#F6F5F1] text-[#171715]">
       <input
         ref={customFileRef}
         type="file"
@@ -261,10 +283,10 @@ export function StoryFlow({
         className="hidden"
       />
 
-      {/* Slim, mobile-responsive 5-step progress bar + permanent Skip story button */}
+      {/* Crisp horizontal 5-step progress strip + Skip story button */}
       <nav
         aria-label="Guided incident story progress"
-        className="flex w-full max-w-full min-w-0 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-white/[0.06] bg-[#0a0a0c] px-3 py-2 sm:px-5"
+        className="flex w-full max-w-full min-w-0 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-[#D6D3CB] bg-[#EFECE6] px-3 py-2 sm:px-5"
       >
         <ol className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 sm:gap-2">
           {STORY_STEPS.map((step, idx) => {
@@ -279,12 +301,12 @@ export function StoryFlow({
                   disabled={!clickable}
                   onClick={() => clickable && onSelectStep(step.id)}
                   className={cn(
-                    'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-sans text-[11px] font-medium transition-colors whitespace-nowrap',
+                    'inline-flex items-center gap-1.5 rounded-[2px] border px-2.5 py-0.5 font-sans text-[11px] font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]',
                     isActive
-                      ? 'border-white/[0.28] bg-[#f4f4f5] text-black'
+                      ? 'border-[#171715] bg-[#171715] text-[#F6F5F1]'
                       : isCompleted
-                        ? 'border-emerald-500/30 bg-emerald-500/[0.08] text-emerald-300 hover:border-emerald-400/50'
-                        : 'border-white/[0.1] bg-[#111113] text-[#b4b4bd]',
+                        ? 'border-[#166534]/40 bg-[#F0FDF4] text-[#166534] hover:border-[#166534]'
+                        : 'border-[#D6D3CB] bg-[#FFFFFF] text-[#57554E]',
                     !clickable && !isActive && 'cursor-default'
                   )}
                 >
@@ -299,9 +321,9 @@ export function StoryFlow({
                 {idx < STORY_STEPS.length - 1 && (
                   <span
                     aria-hidden="true"
-                    className="hidden sm:inline font-mono text-[11px] text-[#8e8e98]"
+                    className="hidden sm:inline font-mono text-[11px] text-[#625F58]"
                   >
-                    →
+                    /
                   </span>
                 )}
               </li>
@@ -312,199 +334,227 @@ export function StoryFlow({
         <button
           type="button"
           onClick={onSkipStory}
-          className="ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 font-sans text-[11px] font-medium text-[#d4d4d8] transition-colors hover:border-white/[0.18] hover:bg-white/[0.08] hover:text-white"
+          className="ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-2.5 py-1 font-sans text-[11px] font-medium text-[#171715] transition-colors hover:bg-[#F6F5F1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
         >
-          <SkipForward className="h-3 w-3 text-[#b4b4bd]" />
+          <SkipForward className="h-3 w-3 text-[#57554E]" />
           <span>Skip story</span>
         </button>
       </nav>
 
-      {/* Scrollable centered story stage */}
-      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-6 sm:px-6 sm:py-8">
-        <div className="mx-auto w-full max-w-2xl space-y-6">
+      {/* Scrollable workspace stage */}
+      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-5 sm:px-6 sm:py-7">
+        <div className="mx-auto w-full max-w-5xl space-y-5">
           {errorMessage && (
-            <div className="rounded-xl border border-rose-500/30 bg-rose-500/[0.08] px-4 py-3 font-sans text-xs text-rose-200">
+            <div
+              role="alert"
+              className="rounded-[2px] border border-[#B91C1C]/40 bg-[#FEF2F2] px-4 py-3 font-sans text-xs text-[#B91C1C]"
+            >
               {errorMessage}
             </div>
           )}
 
-          {/* STEP 1: ALERT (Main Entry) */}
+          {/* STEP 1: ALERT (Two-Column Engineering Incident Notebook Split) */}
           {currentStep === 'alert' && (
-            <div className="space-y-8 pt-2 sm:pt-6">
-              <section className="rounded-2xl border border-white/[0.08] bg-[#111113] p-5 sm:p-8 space-y-5">
-                <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-[#b4b4bd]">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/[0.1] px-2.5 py-0.5 font-sans font-medium text-rose-300">
-                    <span className="h-1.5 w-1.5 rounded-full bg-rose-400" />
-                    03:00 UTC Alert · SEV-2
-                  </span>
-                  <span className="inline-flex items-center rounded-full border border-amber-500/30 bg-amber-500/[0.08] px-2.5 py-0.5 font-sans text-[11px] font-medium text-amber-200">
-                    Simulated incident
-                  </span>
-                  <span>auth-edge-prod</span>
-                  <span className="text-[#8e8e98]">·</span>
-                  <span>19.2% HTTP 504 timeouts</span>
-                </div>
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 lg:grid-cols-[1.15fr_0.85fr] border border-[#D6D3CB] bg-[#FFFFFF] divide-y lg:divide-y-0 lg:divide-x divide-[#D6D3CB]">
+                {/* Left Column: Raw alert log excerpt with line numbers */}
+                <div className="flex min-w-0 flex-col justify-between bg-[#EFECE6]/55 p-4 sm:p-5">
+                  <div className="space-y-3 min-w-0">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D6D3CB] pb-2 font-mono text-[11px] text-[#625F58]">
+                      <span className="font-medium text-[#171715]">
+                        {INITIAL_ALERT_DOC.fileName}
+                      </span>
+                      <span className="tabular-nums">
+                        {INITIAL_ALERT_LINES.length} lines · raw capture
+                      </span>
+                    </div>
 
-                <div className="space-y-2.5">
-                  <h1 className="font-sans text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[#f4f4f5]">
-                    Logins are timing out. Don&apos;t guess.
-                  </h1>
-                  <p className="font-sans text-sm leading-relaxed text-[#b4b4bd]">
-                    You&apos;re the only engineer on call. Customers can&apos;t log in, and
-                    restarting the database is tempting. See what the evidence supports first.
-                  </p>
-                  <p className="font-sans text-xs font-medium text-[#d4d4d8]">
-                    Get a cause with cited log lines, or a clear &apos;not enough evidence&apos;.
-                  </p>
-                </div>
-
-                <div tabIndex={0} className="rounded-xl border border-white/[0.06] bg-black/80 px-3.5 py-3 font-mono text-[11.5px] leading-relaxed text-[#d4d4d8] overflow-x-auto focus:outline-none focus:ring-1 focus:ring-white/25">
-                  <div>
-                    CRITICAL pagerduty-alert service=token-service sev=SEV-2 current_504_rate=19.2%
-                  </div>
-                  <div className="text-amber-300/90">
-                    ERROR token-service err=&quot;JWKSFetchTimeout: TLS handshake timeout connecting
-                    to idp-jwks.internal:443 after 8000ms&quot;
-                  </div>
-                </div>
-
-                <div className="space-y-3 pt-1">
-                  <div className="space-y-1.5">
-                    <button
-                      type="button"
-                      disabled={isRunning}
-                      onClick={() => void onStartIncident()}
-                      className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full bg-[#f4f4f5] px-5 py-2.5 font-sans text-sm font-medium text-black transition-colors hover:bg-white disabled:opacity-50"
+                    <div
+                      tabIndex={0}
+                      aria-label="Captured auth-edge-prod alert log lines"
+                      className="overflow-x-auto bg-[#FFFFFF] border border-[#D6D3CB] py-2 font-mono text-[11.5px] leading-[1.65] text-[#171715] focus:outline-none focus:ring-2 focus:ring-[#171715]"
                     >
-                      {isRunning ? (
-                        <>
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          <span>Running 5-stage line-verified check...</span>
-                        </>
-                      ) : (
-                        <>
-                          <span>Start the 3 a.m. incident</span>
-                          <ArrowRight className="h-4 w-4" />
-                        </>
-                      )}
-                    </button>
-                    <p className="font-sans text-xs text-[#b4b4bd]">No sign-up needed.</p>
-                    <p className="pt-0.5 font-sans text-xs text-[#d4d4d8]">
-                      <Link
-                        href="/verify"
-                        className="underline decoration-white/30 underline-offset-4 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 rounded-sm"
+                      {INITIAL_ALERT_LINES.map((line, idx) => {
+                        const lineNum = idx + 1;
+                        const isFailureLine =
+                          line.includes('JWKSFetchTimeout') ||
+                          line.includes('CRITICAL') ||
+                          line.includes('ERROR');
+                        const isWarnLine = !isFailureLine && line.includes('WARN');
+                        return (
+                          <div
+                            key={`alert-line-${lineNum}`}
+                            className={cn(
+                              'flex min-w-0 items-baseline px-3 py-0.5',
+                              isFailureLine && 'bg-[#B91C1C]/[0.05]'
+                            )}
+                          >
+                            <span className="w-6 shrink-0 select-none pr-3 text-right text-[11px] text-[#625F58] tabular-nums">
+                              {String(lineNum).padStart(2, '0')}
+                            </span>
+                            <span
+                              className={cn(
+                                'min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]',
+                                isFailureLine
+                                  ? 'text-[#171715]'
+                                  : isWarnLine
+                                    ? 'text-[#57554E]'
+                                    : 'text-[#57554E]'
+                              )}
+                            >
+                              {renderHighlightedAlertLine(line)}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#D6D3CB] pt-2.5 font-mono text-[11px] text-[#625F58]">
+                    <span>svc=token-service · db_pool=12/50 · redis_p99=1.8ms</span>
+                    <span>highlight: JWKSFetchTimeout</span>
+                  </div>
+                </div>
+
+                {/* Right Column: Incident summary, primary action, and secondary paths */}
+                <div className="flex min-w-0 flex-col justify-between bg-[#FFFFFF] p-5 sm:p-6 space-y-5">
+                  <div className="space-y-4">
+                    <div className="border-l-2 border-[#B91C1C] pl-2.5 font-mono text-[11px] text-[#57554E]">
+                      auth-edge-prod | <span className="font-semibold text-[#B91C1C]">SEV-2</span> |{' '}
+                      03:00 UTC | simulated fixture
+                    </div>
+
+                    <div className="space-y-2.5">
+                      <h1 className="font-sans text-xl sm:text-2xl font-semibold tracking-[-0.02em] leading-snug text-[#171715]">
+                        auth-edge-prod — 19.2% HTTP 504 (JWKSFetchTimeout)
+                      </h1>
+                      <p className="font-sans text-sm leading-relaxed text-[#57554E]">
+                        token-service is returning 504s. Restarting Postgres won&apos;t fix a TLS
+                        handshake timeout. Check which log lines are cited before acting.
+                      </p>
+                    </div>
+
+                    <div className="space-y-2 pt-1">
+                      <button
+                        type="button"
+                        disabled={isRunning}
+                        onClick={() => void onStartIncident()}
+                        className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-[2px] border border-[#171715] bg-[#171715] px-4 py-2.5 font-sans text-sm font-medium text-[#F6F5F1] transition-colors hover:bg-[#2F2E2A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFFFFF] disabled:opacity-50"
                       >
-                        Already asked an AI? Check its answer against your logs
-                      </Link>
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-4 pt-1 text-[11px] text-[#b4b4bd]">
-                    <Link
-                      href="/benchmark"
-                      className="underline decoration-white/30 underline-offset-4 transition-colors hover:text-[#f4f4f5]"
-                    >
-                      {BENCHMARK_SCORECARD_LINK_LABEL}
-                    </Link>
-                    <Link
-                      href="/about"
-                      className="underline decoration-white/30 underline-offset-4 transition-colors hover:text-[#f4f4f5]"
-                    >
-                      Architecture &amp; limits
-                    </Link>
-                  </div>
-                </div>
-              </section>
-
-              <p className="px-1 font-sans text-xs leading-relaxed text-[#b4b4bd]">
-                Built on AWS Amplify Gen 3 · Postgres with row-level security · deterministic rules
-                engine, no LLM in production
-              </p>
-
-              {/* Secondary Paths: Or try your own */}
-              <section className="space-y-3">
-                <div className="flex items-center gap-3">
-                  <div className="h-px flex-1 bg-white/[0.06]" />
-                  <span className="font-sans text-xs font-medium uppercase tracking-[0.06em] text-[#b4b4bd]">
-                    Or try your own
-                  </span>
-                  <div className="h-px flex-1 bg-white/[0.06]" />
-                </div>
-
-                <DataSafetyNotice isSignedIn={isSignedIn} />
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <button
-                    type="button"
-                    disabled={isRunning}
-                    onClick={onTryCheckout502}
-                    className="flex flex-col items-start gap-1.5 rounded-xl border border-white/[0.08] bg-[#111113] p-4 text-left transition-colors hover:border-white/[0.18] hover:bg-[#16161a] disabled:opacity-50"
-                  >
-                    <div className="flex items-center gap-2">
-                      <Activity className="h-4 w-4 text-rose-400" />
-                      <span className="font-sans text-xs font-medium text-[#f4f4f5]">
-                        Checkout 502 (PgBouncer)
-                      </span>
+                        {isRunning ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                            <span>Running 5-stage line-verified check...</span>
+                          </>
+                        ) : (
+                          <>
+                            <span>Open incident logs</span>
+                            <ArrowRight className="h-4 w-4" />
+                          </>
+                        )}
+                      </button>
+                      <p className="font-sans text-xs text-[#625F58]">No sign-up needed.</p>
+                      <p className="pt-0.5 font-sans text-xs text-[#171715]">
+                        <Link
+                          href="/verify"
+                          className="underline decoration-[#625F58] underline-offset-4 transition-colors hover:text-[#B91C1C] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
+                        >
+                          Already asked an AI? Check its answer against your logs
+                        </Link>
+                      </p>
                     </div>
-                    <p className="font-sans text-xs leading-relaxed text-[#b4b4bd]">
-                      Jump to a complete multi-file incident correlating rollout v2.18.4 and slow SQL.
-                    </p>
-                  </button>
+                  </div>
 
-                  <button
-                    type="button"
-                    disabled={isRunning}
-                    onClick={() => customFileRef.current?.click()}
-                    className="flex flex-col items-start gap-1.5 rounded-xl border border-white/[0.08] bg-[#111113] p-4 text-left transition-colors hover:border-white/[0.18] hover:bg-[#16161a] disabled:opacity-50"
-                  >
-                    <div className="flex items-center gap-2">
-                      <FileUp className="h-4 w-4 text-sky-400" />
-                      <span className="font-sans text-xs font-medium text-[#f4f4f5]">
-                        Upload custom log (.log, .json, .txt)
-                      </span>
+                  {/* Direct secondary workspace & custom log actions */}
+                  <div className="space-y-3 border-t border-[#D6D3CB] pt-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-[0.05em] text-[#625F58]">
+                      <span>Other inputs</span>
                     </div>
-                    <p className="font-sans text-xs leading-relaxed text-[#b4b4bd]">
-                      Analyze your own logs directly in the open workbench with fail-closed citations.
-                    </p>
-                  </button>
+
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <button
+                        type="button"
+                        disabled={isRunning}
+                        onClick={onTryCheckout502}
+                        className="flex items-center gap-2 rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] px-3 py-2 text-left font-sans text-xs font-medium text-[#171715] transition-colors hover:border-[#171715] hover:bg-[#EFECE6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715] disabled:opacity-50"
+                      >
+                        <Activity className="h-3.5 w-3.5 shrink-0 text-[#B91C1C]" />
+                        <span>Checkout 502 (PgBouncer)</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={isRunning}
+                        onClick={() => customFileRef.current?.click()}
+                        className="flex items-center gap-2 rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] px-3 py-2 text-left font-sans text-xs font-medium text-[#171715] transition-colors hover:border-[#171715] hover:bg-[#EFECE6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715] disabled:opacity-50"
+                      >
+                        <FileUp className="h-3.5 w-3.5 shrink-0 text-[#171715]" />
+                        <span>Upload custom log</span>
+                      </button>
+                    </div>
+
+                    <DataSafetyNotice isSignedIn={isSignedIn} compact />
+                  </div>
                 </div>
-              </section>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-[#D6D3CB] pt-3 text-left">
+                <p className="font-mono text-[11px] leading-relaxed text-[#625F58]">
+                  Amplify Gen 3 · Postgres RLS · deterministic rules, no LLM in prod
+                </p>
+                <div className="flex flex-wrap items-center gap-4 font-sans text-xs text-[#57554E]">
+                  <Link
+                    href="/benchmark"
+                    className="underline decoration-[#D6D3CB] underline-offset-4 transition-colors hover:text-[#171715] hover:decoration-[#171715]"
+                  >
+                    {BENCHMARK_SCORECARD_LINK_LABEL}
+                  </Link>
+                  <Link
+                    href="/about"
+                    className="underline decoration-[#D6D3CB] underline-offset-4 transition-colors hover:text-[#171715] hover:decoration-[#171715]"
+                  >
+                    Architecture &amp; limits
+                  </Link>
+                </div>
+              </div>
             </div>
           )}
 
           {/* STEP 2: INVESTIGATE */}
           {currentStep === 'investigate' && step2Result && (
-            <div className="space-y-4">
-              <div className="rounded-2xl border border-white/[0.08] bg-[#111113] p-5 sm:p-6 space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-4">
-                  <span className="inline-flex items-center gap-2 rounded-full border border-amber-500/25 bg-amber-500/[0.08] px-3 py-1 font-sans text-xs font-medium text-amber-300">
+            <div className="mx-auto max-w-3xl space-y-4">
+              <div className="rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] p-5 sm:p-6 space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D6D3CB] pb-4">
+                  <span className="inline-flex items-center gap-2 rounded-[2px] border border-[#9A3412]/35 bg-[#FFFBEB] px-2.5 py-1 font-mono text-[11px] font-medium text-[#9A3412]">
                     <ShieldAlert className="h-3.5 w-3.5" />
                     <span>Refused — Missing Evidence</span>
                   </span>
-                  <span className="font-mono text-xs text-[#a1a1aa] tabular-nums">
+                  <span className="font-mono text-xs text-[#625F58] tabular-nums">
                     {formatConfidence(step2Result.overallConfidence)} confidence ·{' '}
                     {step2Result.citations.length} verified citations
                   </span>
                 </div>
 
                 <div className="space-y-1.5">
-                  <h1 className="font-sans text-lg font-medium text-[#f4f4f5]">
+                  <h1 className="font-sans text-lg font-semibold text-[#171715]">
                     Why OpsTrace stopped before naming a cause
                   </h1>
-                  <p className="font-sans text-sm leading-relaxed text-[#d4d4d8]">
+                  <p className="font-sans text-sm leading-relaxed text-[#57554E]">
                     Healthy database pool and cache metrics ruled out a database-pool outage, and
                     upstream DNS/VPC logs are still missing.
                   </p>
                 </div>
 
                 {/* Missing evidence */}
-                <div className="rounded-xl border border-amber-500/20 bg-amber-500/[0.04] p-4 space-y-2">
-                  <span className="block font-sans text-xs font-semibold uppercase tracking-[0.05em] text-amber-300">
+                <div className="rounded-[2px] border border-[#9A3412]/30 bg-[#FFFBEB] p-4 space-y-2">
+                  <span className="block font-mono text-[11px] font-semibold uppercase tracking-[0.05em] text-[#9A3412]">
                     Missing evidence needed before mitigating
                   </span>
                   <div className="flex flex-wrap gap-1.5">
                     {step2Result.missingEvidence.map((item) => (
                       <code
                         key={item}
-                        className="rounded-md border border-amber-500/25 bg-black/70 px-2 py-0.5 font-mono text-[11px] text-amber-200"
+                        className="rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-2 py-0.5 font-mono text-[11px] text-[#171715]"
                       >
                         {item}
                       </code>
@@ -516,26 +566,26 @@ export function StoryFlow({
                   <button
                     type="button"
                     onClick={() => setStep2DetailsOpen((v) => !v)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-black px-3 py-1.5 font-sans text-xs text-[#d4d4d8] transition-colors hover:border-white/[0.2] hover:text-white"
+                    className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] px-3 py-1.5 font-sans text-xs font-medium text-[#171715] transition-colors hover:border-[#171715] hover:bg-[#EFECE6]"
                   >
                     <span>{step2DetailsOpen ? 'Hide details' : 'Show details'}</span>
                   </button>
 
                   {step2DetailsOpen && (
-                    <div className="mt-3 space-y-3 rounded-xl border border-white/[0.06] bg-black/70 p-4">
-                      <p className="font-sans text-xs leading-relaxed text-[#d4d4d8]">
+                    <div className="mt-3 space-y-3 rounded-[2px] border border-[#D6D3CB] bg-[#EFECE6]/55 p-4">
+                      <p className="font-sans text-xs leading-relaxed text-[#57554E]">
                         {sanitizePlainStoryText(step2Result.summary)}
                       </p>
-                      <div className="space-y-2 border-t border-white/[0.06] pt-3">
-                        <span className="block font-sans text-xs font-semibold uppercase tracking-[0.05em] text-emerald-300">
+                      <div className="space-y-2 border-t border-[#D6D3CB] pt-3">
+                        <span className="block font-mono text-[11px] font-semibold uppercase tracking-[0.05em] text-[#166534]">
                           Ruled out by uploaded telemetry
                         </span>
-                        <ul className="space-y-1.5 font-sans text-xs leading-relaxed text-[#d4d4d8]">
+                        <ul className="space-y-1.5 font-sans text-xs leading-relaxed text-[#57554E]">
                           {step2Result.refutedHypotheses.map((item, idx) => (
                             <li key={idx} className="flex items-start gap-2">
-                              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
+                              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 bg-[#166534]" />
                               <span>
-                                <strong className="font-medium text-[#f4f4f5]">
+                                <strong className="font-medium text-[#171715]">
                                   {item.hypothesis}:
                                 </strong>{' '}
                                 {sanitizePlainStoryText(item.counterEvidence)}
@@ -549,13 +599,13 @@ export function StoryFlow({
                 </div>
 
                 {/* Tempting wrong action test: Restart DB pool */}
-                <div className="rounded-xl border border-white/[0.08] bg-black/60 p-4 space-y-3">
+                <div className="rounded-[2px] border border-[#D6D3CB] bg-[#EFECE6]/55 p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="space-y-0.5">
-                      <span className="block font-sans text-xs font-medium text-[#f4f4f5]">
+                      <span className="block font-sans text-xs font-semibold text-[#171715]">
                         Test an unverified mitigation at 3 a.m.
                       </span>
-                      <span className="block font-sans text-xs text-[#a1a1aa]">
+                      <span className="block font-sans text-xs text-[#57554E]">
                         What happens if you restart the database pool anyway?
                       </span>
                     </div>
@@ -563,23 +613,23 @@ export function StoryFlow({
                       type="button"
                       onClick={() => setRestartPoolExplained((v) => !v)}
                       className={cn(
-                        'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 font-sans text-xs font-medium transition-colors',
+                        'inline-flex items-center gap-1.5 rounded-[2px] border px-3 py-1.5 font-sans text-xs font-medium transition-colors',
                         restartPoolExplained
-                          ? 'border-rose-500/40 bg-rose-500/[0.12] text-rose-200'
-                          : 'border-white/[0.14] bg-[#16161a] text-[#f4f4f5] hover:border-rose-500/40 hover:bg-rose-500/[0.08]'
+                          ? 'border-[#B91C1C] bg-[#FEF2F2] text-[#B91C1C]'
+                          : 'border-[#D6D3CB] bg-[#FFFFFF] text-[#171715] hover:border-[#B91C1C] hover:text-[#B91C1C]'
                       )}
                     >
-                      <AlertTriangle className="h-3.5 w-3.5 text-amber-400" />
+                      <AlertTriangle className="h-3.5 w-3.5 text-[#B91C1C]" />
                       <span>Restart DB pool</span>
                     </button>
                   </div>
 
                   {restartPoolExplained && (
-                    <div className="rounded-lg border border-rose-500/25 bg-rose-500/[0.06] p-3.5 space-y-2">
-                      <div className="font-sans text-xs font-semibold text-rose-200">
+                    <div className="rounded-[2px] border border-[#B91C1C]/40 bg-[#FEF2F2] p-3.5 space-y-2">
+                      <div className="font-sans text-xs font-semibold text-[#B91C1C]">
                         Not supported by cited evidence — restart avoided
                       </div>
-                      <p className="font-sans text-xs leading-relaxed text-[#e4e4e7]">
+                      <p className="font-sans text-xs leading-relaxed text-[#171715]">
                         Current cited logs show <code className="font-mono">auth-db-pool</code> is
                         healthy (<code className="font-mono">active_conns=12/50</code>,{' '}
                         <code className="font-mono">wait_ms=4</code>,{' '}
@@ -591,7 +641,7 @@ export function StoryFlow({
                         <code className="font-mono">idp-jwks.internal:443</code> timeout.
                       </p>
                       {dbPoolCitation && (
-                        <div className="rounded border border-white/[0.06] bg-black/80 px-2.5 py-1.5 font-mono text-[11px] text-[#d4d4d8]">
+                        <div className="rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-2.5 py-1.5 font-mono text-[11px] text-[#171715]">
                           {dbPoolCitation.fileName} (
                           {formatLineRange(dbPoolCitation.startLine, dbPoolCitation.endLine)}):{' '}
                           {dbPoolCitation.excerpt.split('\n')[0]}
@@ -602,18 +652,18 @@ export function StoryFlow({
                 </div>
 
                 {/* Primary next action */}
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#D6D3CB] pt-4">
                   <button
                     type="button"
                     onClick={() => onSelectStep('alert')}
-                    className="font-sans text-xs text-[#a1a1aa] hover:text-[#f4f4f5]"
+                    className="font-sans text-xs text-[#57554E] hover:text-[#171715]"
                   >
                     ← Back to Alert
                   </button>
                   <button
                     type="button"
                     onClick={() => onSelectStep('add-evidence')}
-                    className="inline-flex items-center gap-2 rounded-full bg-[#f4f4f5] px-4 py-2 font-sans text-xs font-medium text-black transition-colors hover:bg-white"
+                    className="inline-flex items-center gap-2 rounded-[2px] border border-[#171715] bg-[#171715] px-4 py-2 font-sans text-xs font-medium text-[#F6F5F1] transition-colors hover:bg-[#2F2E2A]"
                   >
                     <span>Continue to Add evidence</span>
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -625,184 +675,187 @@ export function StoryFlow({
 
           {/* STEP 3: ADD EVIDENCE */}
           {currentStep === 'add-evidence' && step2Result && (
-            <div className="rounded-2xl border border-white/[0.08] bg-[#111113] p-5 sm:p-6 space-y-5">
-              <div className="space-y-1.5">
-                <h1 className="font-sans text-lg font-medium text-[#f4f4f5]">
-                  Collect one missing read-only diagnostic check
-                </h1>
-                <p className="font-sans text-sm leading-relaxed text-[#a1a1aa]">
-                  Run this read-only DNS command in your terminal, or load the simulated sample DNS
-                  output below to test how the real analyzer responds.
-                </p>
-              </div>
+            <div className="mx-auto max-w-3xl">
+              <div className="rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] p-5 sm:p-6 space-y-5">
+                <div className="space-y-1.5">
+                  <h1 className="font-sans text-lg font-semibold text-[#171715]">
+                    Collect one missing read-only diagnostic check
+                  </h1>
+                  <p className="font-sans text-sm leading-relaxed text-[#57554E]">
+                    Run this read-only DNS command in your terminal, or load the simulated sample DNS
+                    output below to test how the real analyzer responds.
+                  </p>
+                </div>
 
-              {/* Read-only DNS command box */}
-              <div className="rounded-xl border border-sky-500/25 bg-black/80 p-3.5 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 font-sans text-xs font-medium text-sky-300">
-                    <Terminal className="h-3.5 w-3.5" />
-                    <span>{dnsCommand.label}</span>
-                  </span>
+                {/* Read-only DNS command box */}
+                <div className="rounded-[2px] border border-[#D6D3CB] bg-[#EFECE6]/70 p-3.5 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 font-mono text-xs font-medium text-[#171715]">
+                      <Terminal className="h-3.5 w-3.5 text-[#57554E]" />
+                      <span>{dnsCommand.label}</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void handleCopyText(dnsCommand.command, () => {
+                          setCopiedCmdId(dnsCommand.id);
+                          window.setTimeout(() => setCopiedCmdId(null), 1600);
+                        })
+                      }
+                      className="inline-flex items-center gap-1 rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-2 py-0.5 font-sans text-[11px] text-[#57554E] hover:border-[#171715] hover:text-[#171715]"
+                    >
+                      {copiedCmdId === dnsCommand.id ? (
+                        <>
+                          <Check className="h-3 w-3 text-[#166534]" />
+                          <span className="text-[#166534]">Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3" />
+                          <span>Copy command</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <pre className="whitespace-pre-wrap break-all border border-[#D6D3CB] bg-[#FFFFFF] p-2.5 font-mono text-xs leading-relaxed text-[#171715]">
+                    <code>{dnsCommand.command}</code>
+                  </pre>
                   <button
                     type="button"
-                    onClick={() =>
-                      void handleCopyText(dnsCommand.command, () => {
-                        setCopiedCmdId(dnsCommand.id);
-                        window.setTimeout(() => setCopiedCmdId(null), 1600);
-                      })
-                    }
-                    className="inline-flex items-center gap-1 rounded px-2 py-0.5 font-sans text-[11px] text-[#a1a1aa] hover:bg-white/[0.06] hover:text-[#f4f4f5]"
+                    onClick={() => setStep3DetailsOpen((v) => !v)}
+                    className="font-sans text-[11px] text-[#57554E] underline decoration-[#D6D3CB] underline-offset-4 hover:text-[#171715]"
                   >
-                    {copiedCmdId === dnsCommand.id ? (
+                    {step3DetailsOpen ? 'Hide details' : 'Show details'}
+                  </button>
+                  {step3DetailsOpen && (
+                    <p className="font-sans text-[11px] text-[#57554E]">{dnsCommand.note}</p>
+                  )}
+                </div>
+
+                {/* Simulated sample data loader + custom paste textarea */}
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label
+                      htmlFor="story-evidence-input"
+                      className="font-sans text-xs font-semibold text-[#171715]"
+                    >
+                      Diagnostic output to add to `auth-edge-prod`
+                    </label>
+                    {(draftSourceKind === 'simulated-dns' || draftSourceKind === 'simulated-noisy') && (
+                      <span className="inline-flex items-center rounded-[2px] border border-[#9A3412]/35 bg-[#FFFBEB] px-2 py-0.5 font-mono text-[11px] font-medium text-[#9A3412]">
+                        Simulated sample data
+                      </span>
+                    )}
+                  </div>
+
+                  <DataSafetyNotice isSignedIn={isSignedIn} />
+
+                  <textarea
+                    id="story-evidence-input"
+                    rows={4}
+                    disabled={isRunning}
+                    value={evidenceText}
+                    onChange={(e) => {
+                      setEvidenceText(e.target.value);
+                      setDraftSourceKind('custom-paste');
+                    }}
+                    placeholder="Paste dig / CoreDNS / kubectl logs here, or click a simulated sample below..."
+                    className="w-full min-w-0 resize-y rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-3.5 py-2.5 font-mono text-xs leading-relaxed text-[#171715] placeholder:text-[#625F58] focus:border-[#171715] focus:outline-none disabled:opacity-60"
+                  />
+
+                  {evidenceTooLarge && (
+                    <p className="font-sans text-xs text-[#B91C1C]">
+                      Pasted diagnostic output exceeds the{' '}
+                      {Math.round(MAX_PASTED_LOG_BYTES / 1024)} KB per-artifact limit. Trim lines
+                      before running.
+                    </p>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={isRunning}
+                      onClick={() => {
+                        setEvidenceText(SAMPLE_EVIDENCE_FOLLOWUPS.dnsTimeoutOutput);
+                        setDraftSourceKind('simulated-dns');
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] px-3 py-1.5 font-sans text-xs text-[#171715] transition-colors hover:border-[#171715] hover:bg-[#EFECE6] disabled:opacity-50"
+                    >
+                      <span>Load DNS timeout sample</span>
+                      <span className="font-mono text-[10px] text-[#625F58]">
+                        (simulated)
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={isRunning}
+                      onClick={() => {
+                        setEvidenceText(SAMPLE_EVIDENCE_FOLLOWUPS.noisyUnrelatedOutput);
+                        setDraftSourceKind('simulated-noisy');
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] px-3 py-1.5 font-sans text-xs text-[#57554E] transition-colors hover:border-[#171715] hover:text-[#171715] disabled:opacity-50"
+                    >
+                      <span>Load healthy/noisy sample</span>
+                      <span className="font-mono text-[10px] text-[#625F58]">
+                        (simulated)
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#D6D3CB] pt-4">
+                  <button
+                    type="button"
+                    disabled={isRunning}
+                    onClick={() => onSelectStep('investigate')}
+                    className="font-sans text-xs text-[#57554E] hover:text-[#171715]"
+                  >
+                    ← Back to Investigate
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={!evidenceText.trim() || evidenceTooLarge || isRunning}
+                    onClick={() => void onRunCombinedEvidence(evidenceText.trim(), draftSourceKind)}
+                    className="inline-flex items-center gap-2 rounded-[2px] border border-[#171715] bg-[#171715] px-4 py-2 font-sans text-xs font-medium text-[#F6F5F1] transition-colors hover:bg-[#2F2E2A] disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {isRunning ? (
                       <>
-                        <Check className="h-3 w-3 text-emerald-400" />
-                        <span className="text-emerald-400">Copied</span>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        <span>Re-running engine on combined logs...</span>
                       </>
                     ) : (
                       <>
-                        <Copy className="h-3 w-3" />
-                        <span>Copy command</span>
+                        <ShieldCheck className="h-3.5 w-3.5" />
+                        <span>Run engine on combined logs</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
                       </>
                     )}
                   </button>
                 </div>
-                <pre className="whitespace-pre-wrap break-all font-mono text-xs leading-relaxed text-[#f4f4f5]">
-                  <code>{dnsCommand.command}</code>
-                </pre>
-                <button
-                  type="button"
-                  onClick={() => setStep3DetailsOpen((v) => !v)}
-                  className="font-sans text-[11px] text-[#a1a1aa] underline decoration-white/20 underline-offset-4 hover:text-[#f4f4f5]"
-                >
-                  {step3DetailsOpen ? 'Hide details' : 'Show details'}
-                </button>
-                {step3DetailsOpen && (
-                  <p className="font-sans text-[11px] text-[#a1a1aa]">{dnsCommand.note}</p>
-                )}
-              </div>
-
-              {/* Simulated sample data loader + custom paste textarea */}
-              <div className="space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label
-                    htmlFor="story-evidence-input"
-                    className="font-sans text-xs font-medium text-[#e4e4e7]"
-                  >
-                    Diagnostic output to add to `auth-edge-prod`
-                  </label>
-                  {(draftSourceKind === 'simulated-dns' || draftSourceKind === 'simulated-noisy') && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/[0.1] px-2.5 py-0.5 font-sans text-[11px] font-medium text-amber-300">
-                      Simulated sample data
-                    </span>
-                  )}
-                </div>
-
-                <DataSafetyNotice isSignedIn={isSignedIn} />
-                <textarea
-                  id="story-evidence-input"
-                  rows={4}
-                  disabled={isRunning}
-                  value={evidenceText}
-                  onChange={(e) => {
-                    setEvidenceText(e.target.value);
-                    setDraftSourceKind('custom-paste');
-                  }}
-                  placeholder="Paste dig / CoreDNS / kubectl logs here, or click a simulated sample below..."
-                  className="w-full min-w-0 resize-y rounded-xl border border-white/[0.1] bg-black px-3.5 py-2.5 font-mono text-xs leading-relaxed text-[#f4f4f5] placeholder:text-[#a1a1aa] focus:border-white/[0.25] focus:outline-none disabled:opacity-60"
-                />
-
-                {evidenceTooLarge && (
-                  <p className="font-sans text-xs text-rose-300">
-                    Pasted diagnostic output exceeds the{' '}
-                    {Math.round(MAX_PASTED_LOG_BYTES / 1024)} KB per-artifact limit. Trim lines
-                    before running.
-                  </p>
-                )}
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={isRunning}
-                    onClick={() => {
-                      setEvidenceText(SAMPLE_EVIDENCE_FOLLOWUPS.dnsTimeoutOutput);
-                      setDraftSourceKind('simulated-dns');
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/[0.06] px-3 py-1.5 font-sans text-xs text-amber-200 transition-colors hover:border-amber-400/50 hover:bg-amber-500/[0.12] disabled:opacity-50"
-                  >
-                    <span>Load DNS timeout sample</span>
-                    <span className="rounded bg-black/70 px-1.5 py-0.5 text-[10px] text-amber-300">
-                      Simulated sample data
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={isRunning}
-                    onClick={() => {
-                      setEvidenceText(SAMPLE_EVIDENCE_FOLLOWUPS.noisyUnrelatedOutput);
-                      setDraftSourceKind('simulated-noisy');
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-black px-3 py-1.5 font-sans text-xs text-[#a1a1aa] transition-colors hover:border-white/[0.2] hover:text-[#f4f4f5] disabled:opacity-50"
-                  >
-                    <span>Load healthy/noisy sample</span>
-                    <span className="rounded bg-white/[0.06] px-1.5 py-0.5 text-[10px] text-[#a1a1aa]">
-                      Simulated sample data
-                    </span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-4">
-                <button
-                  type="button"
-                  disabled={isRunning}
-                  onClick={() => onSelectStep('investigate')}
-                  className="font-sans text-xs text-[#a1a1aa] hover:text-[#f4f4f5]"
-                >
-                  ← Back to Investigate
-                </button>
-
-                <button
-                  type="button"
-                  disabled={!evidenceText.trim() || evidenceTooLarge || isRunning}
-                  onClick={() => void onRunCombinedEvidence(evidenceText.trim(), draftSourceKind)}
-                  className="inline-flex items-center gap-2 rounded-full bg-[#f4f4f5] px-4 py-2 font-sans text-xs font-medium text-black transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  {isRunning ? (
-                    <>
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      <span>Re-running engine on combined logs...</span>
-                    </>
-                  ) : (
-                    <>
-                      <ShieldCheck className="h-3.5 w-3.5" />
-                      <span>Run engine on combined logs</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </>
-                  )}
-                </button>
               </div>
             </div>
           )}
 
           {/* STEP 4: VERDICT */}
           {currentStep === 'verdict' && step2Result && step4Result && (
-            <div className="space-y-4">
-              <div className="rounded-2xl border border-white/[0.08] bg-[#111113] p-5 sm:p-6 space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-4">
+            <div className="mx-auto max-w-3xl space-y-4">
+              <div className="rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] p-5 sm:p-6 space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D6D3CB] pb-4">
                   <div className="flex flex-wrap items-center gap-2">
                     <span
                       className={cn(
-                        'inline-flex items-center gap-2 rounded-full border px-3 py-1 font-sans text-xs font-medium',
+                        'inline-flex items-center gap-2 rounded-[2px] border px-2.5 py-1 font-mono text-[11px] font-medium',
                         step4Result.verdict === 'grounded'
-                          ? 'border-sky-500/25 bg-sky-500/[0.08] text-sky-300'
-                          : 'border-amber-500/25 bg-amber-500/[0.08] text-amber-300'
+                          ? 'border-[#166534]/40 bg-[#F0FDF4] text-[#166534]'
+                          : 'border-[#9A3412]/35 bg-[#FFFBEB] text-[#9A3412]'
                       )}
                     >
                       <span
                         className={cn(
-                          'h-1.5 w-1.5 rounded-full',
-                          step4Result.verdict === 'grounded' ? 'bg-sky-400' : 'bg-amber-400'
+                          'h-1.5 w-1.5',
+                          step4Result.verdict === 'grounded' ? 'bg-[#166534]' : 'bg-[#9A3412]'
                         )}
                       />
                       <span>
@@ -816,20 +869,20 @@ export function StoryFlow({
 
                     {(evidenceSourceKind === 'simulated-dns' ||
                       evidenceSourceKind === 'simulated-noisy') && (
-                      <span className="rounded-full border border-amber-500/25 bg-amber-500/[0.08] px-2.5 py-0.5 font-sans text-[11px] text-amber-300">
+                      <span className="rounded-[2px] border border-[#D6D3CB] bg-[#EFECE6] px-2 py-0.5 font-mono text-[11px] text-[#57554E]">
                         Simulated sample data
                       </span>
                     )}
                   </div>
 
-                  <span className="font-mono text-xs text-[#a1a1aa] tabular-nums">
+                  <span className="font-mono text-xs text-[#625F58] tabular-nums">
                     {combinedDocs.length} artifacts analyzed · {step4Result.citations.length}{' '}
                     citations
                   </span>
                 </div>
 
                 {/* Diagnosis headline */}
-                <h1 className="font-sans text-lg font-medium text-[#f4f4f5]">
+                <h1 className="font-sans text-lg font-semibold text-[#171715]">
                   {step4Result.verdict === 'grounded'
                     ? 'Combined telemetry points to a likely cause (verify manually)'
                     : 'Engine stayed refused — evidence still insufficient'}
@@ -848,42 +901,42 @@ export function StoryFlow({
                   <button
                     type="button"
                     onClick={() => setStep4DetailsOpen((v) => !v)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-black px-3 py-1.5 font-sans text-xs text-[#d4d4d8] transition-colors hover:border-white/[0.2] hover:text-white"
+                    className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] px-3 py-1.5 font-sans text-xs font-medium text-[#171715] transition-colors hover:border-[#171715] hover:bg-[#EFECE6]"
                   >
                     <span>{step4DetailsOpen ? 'Hide details' : 'Show details'}</span>
                   </button>
                 </div>
 
                 {step4DetailsOpen && (
-                  <div className="space-y-4 border-t border-white/[0.06] pt-4">
-                    <p className="font-sans text-sm leading-relaxed text-[#d4d4d8]">
+                  <div className="space-y-4 border-t border-[#D6D3CB] pt-4">
+                    <p className="font-sans text-sm leading-relaxed text-[#57554E]">
                       {sanitizePlainStoryText(step4Result.summary)}
                     </p>
 
                     {/* Dependency chain */}
                     {dependencyChain.length > 0 && (
                       <div className="space-y-2">
-                        <span className="block font-sans text-xs font-medium uppercase tracking-[0.05em] text-[#a1a1aa]">
+                        <span className="block font-mono text-[11px] font-semibold uppercase tracking-[0.05em] text-[#57554E]">
                           Dependency Path
                         </span>
-                        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/[0.06] bg-black/75 p-3">
+                        <div className="flex flex-wrap items-center gap-2 rounded-[2px] border border-[#D6D3CB] bg-[#EFECE6]/55 p-3">
                           {dependencyChain.map((node, idx) => (
                             <div key={`${node.name}-${idx}`} className="inline-flex items-center gap-2">
                               <span
                                 className={cn(
-                                  'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-[11.5px]',
+                                  'inline-flex items-center gap-1.5 rounded-[2px] border px-2.5 py-1 font-mono text-[11.5px]',
                                   node.status === 'healthy'
-                                    ? 'border-emerald-500/30 bg-emerald-500/[0.08] text-emerald-200'
+                                    ? 'border-[#166534]/40 bg-[#F0FDF4] text-[#166534]'
                                     : node.status === 'saturated'
-                                      ? 'border-rose-500/35 bg-rose-500/[0.1] text-rose-200'
-                                      : 'border-amber-500/30 bg-amber-500/[0.08] text-amber-200'
+                                      ? 'border-[#B91C1C]/40 bg-[#FEF2F2] text-[#B91C1C]'
+                                      : 'border-[#9A3412]/35 bg-[#FFFBEB] text-[#9A3412]'
                                 )}
                               >
                                 <span>{node.name}</span>
                                 <span className="text-[10px]">({node.status})</span>
                               </span>
                               {idx < dependencyChain.length - 1 && (
-                                <span className="font-mono text-xs text-[#a1a1aa]">→</span>
+                                <span className="font-mono text-xs text-[#625F58]">→</span>
                               )}
                             </div>
                           ))}
@@ -894,7 +947,7 @@ export function StoryFlow({
                     {/* Clickable Citations */}
                     {step4Result.citations.length > 0 && (
                       <div className="space-y-2.5">
-                        <span className="block font-sans text-xs font-medium text-[#a1a1aa]">
+                        <span className="block font-sans text-xs font-medium text-[#57554E]">
                           Verified Citations (click to inspect exact lines)
                         </span>
                         <div className="flex flex-wrap gap-1.5">
@@ -908,22 +961,22 @@ export function StoryFlow({
                                   setSelectedCitationId((curr) => (curr === cit.id ? null : cit.id))
                                 }
                                 className={cn(
-                                  'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-sans text-xs transition-colors',
+                                  'inline-flex items-center gap-1.5 rounded-[2px] border px-2.5 py-0.5 font-sans text-xs transition-colors',
                                   selectedCitationId === cit.id
-                                    ? 'border-white/[0.28] bg-white/[0.12] text-white'
+                                    ? 'border-[#171715] bg-[#171715] text-[#F6F5F1]'
                                     : isNew
-                                      ? 'border-emerald-500/35 bg-emerald-500/[0.08] text-emerald-200 hover:border-emerald-400'
-                                      : 'border-white/[0.08] bg-black text-[#a1a1aa] hover:text-[#f4f4f5]'
+                                      ? 'border-[#166534]/45 bg-[#F0FDF4] text-[#166534] hover:border-[#166534]'
+                                      : 'border-[#D6D3CB] bg-[#F6F5F1] text-[#171715] hover:border-[#171715]'
                                 )}
                               >
-                                <span className="font-mono text-[11px] text-[#d4d4d8]">
+                                <span className="font-mono text-[11px]">
                                   [{idx + 1}]
                                 </span>
                                 <span>
                                   {cit.fileName} · {formatLineRange(cit.startLine, cit.endLine)}
                                 </span>
                                 {isNew && (
-                                  <span className="rounded bg-emerald-500/20 px-1 text-[10px] text-emerald-300">
+                                  <span className="font-mono text-[10px] font-semibold">
                                     NEW
                                   </span>
                                 )}
@@ -933,22 +986,22 @@ export function StoryFlow({
                         </div>
 
                         {inspectedCitation && (
-                          <div className="rounded-xl border border-white/[0.08] bg-black p-3 space-y-1.5">
+                          <div className="rounded-[2px] border border-[#D6D3CB] bg-[#EFECE6]/55 p-3 space-y-1.5">
                             <div className="flex items-center justify-between gap-2 text-xs">
-                              <span className="font-mono text-[#e4e4e7]">
+                              <span className="font-mono text-[#171715]">
                                 {inspectedCitation.fileName}:
                                 {formatLineRange(
                                   inspectedCitation.startLine,
                                   inspectedCitation.endLine
                                 )}
                               </span>
-                              <span className="font-sans text-[#a1a1aa]">
+                              <span className="font-sans text-[#57554E]">
                                 {inspectedCitation.reason}
                               </span>
                             </div>
                             <pre
                               tabIndex={0}
-                              className="overflow-x-auto rounded-lg bg-[#0d0d0f] px-3 py-2 font-mono text-[11.5px] leading-relaxed text-[#f4f4f5] focus:outline-none focus:ring-1 focus:ring-white/25"
+                              className="overflow-x-auto rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-3 py-2 font-mono text-[11.5px] leading-relaxed text-[#171715] focus:outline-none focus:ring-2 focus:ring-[#171715]"
                             >
                               {inspectedCitation.excerpt}
                             </pre>
@@ -959,11 +1012,11 @@ export function StoryFlow({
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#D6D3CB] pt-4">
                   <button
                     type="button"
                     onClick={() => onSelectStep('add-evidence')}
-                    className="inline-flex items-center gap-1.5 font-sans text-xs text-[#a1a1aa] hover:text-[#f4f4f5]"
+                    className="inline-flex items-center gap-1.5 font-sans text-xs text-[#57554E] hover:text-[#171715]"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     <span>Try different evidence</span>
@@ -972,7 +1025,7 @@ export function StoryFlow({
                   <button
                     type="button"
                     onClick={() => onSelectStep('report')}
-                    className="inline-flex items-center gap-2 rounded-full bg-[#f4f4f5] px-4 py-2 font-sans text-xs font-medium text-black transition-colors hover:bg-white"
+                    className="inline-flex items-center gap-2 rounded-[2px] border border-[#171715] bg-[#171715] px-4 py-2 font-sans text-xs font-medium text-[#F6F5F1] transition-colors hover:bg-[#2F2E2A]"
                   >
                     <FileText className="h-3.5 w-3.5" />
                     <span>Continue to Report</span>
@@ -985,102 +1038,104 @@ export function StoryFlow({
 
           {/* STEP 5: REPORT */}
           {currentStep === 'report' && step4Session && step4Result && (
-            <div className="rounded-2xl border border-white/[0.08] bg-[#111113] p-5 sm:p-6 space-y-5">
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.06] pb-4">
-                <div className="space-y-1">
-                  <h1 className="font-sans text-lg font-medium text-[#f4f4f5]">
-                    Correction of Errors (COE) Report Ready
-                  </h1>
-                  <p className="font-sans text-xs leading-relaxed text-[#a1a1aa]">
-                    Includes the refusal-first audit trail, telemetry-ruled-out checks,{' '}
-                    {step4Result.citations.length} verified line citations, and manual verification
-                    notes.
-                  </p>
+            <div className="mx-auto max-w-3xl">
+              <div className="rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] p-5 sm:p-6 space-y-5">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#D6D3CB] pb-4">
+                  <div className="space-y-1">
+                    <h1 className="font-sans text-lg font-semibold text-[#171715]">
+                      Correction of Errors (COE) Report Ready
+                    </h1>
+                    <p className="font-sans text-xs leading-relaxed text-[#57554E]">
+                      Includes the refusal-first audit trail, telemetry-ruled-out checks,{' '}
+                      {step4Result.citations.length} verified line citations, and manual verification
+                      notes.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setReportPreviewVisible((v) => !v)}
+                      className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] px-2.5 py-1.5 font-sans text-xs font-medium text-[#171715] hover:border-[#171715]"
+                    >
+                      <FileCode2 className="h-3.5 w-3.5 text-[#57554E]" />
+                      <span>{reportPreviewVisible ? 'Hide details' : 'Show details'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void handleCopyText(sanitizePlainStoryText(coeMarkdown), () => {
+                          setCoeCopied(true);
+                          window.setTimeout(() => setCoeCopied(false), 1800);
+                        })
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#D6D3CB] bg-[#EFECE6] px-2.5 py-1.5 font-sans text-xs font-medium text-[#171715] hover:border-[#171715]"
+                    >
+                      {coeCopied ? (
+                        <>
+                          <Check className="h-3.5 w-3.5 text-[#166534]" />
+                          <span className="text-[#166534]">Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3.5 w-3.5 text-[#57554E]" />
+                          <span>Copy Markdown</span>
+                        </>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        downloadPostMortemMarkdown(
+                          step4Session,
+                          AUTH_TIMEOUT_WORKSPACE,
+                          step4Result.citations,
+                          {
+                            dependencyChain,
+                            controlVerification,
+                          }
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#D6D3CB] bg-[#EFECE6] px-3 py-1.5 font-sans text-xs font-medium text-[#171715] hover:border-[#171715]"
+                    >
+                      <Download className="h-3.5 w-3.5 text-[#57554E]" />
+                      <span>Download .md</span>
+                    </button>
+                  </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                {reportPreviewVisible && (
+                  <div
+                    tabIndex={0}
+                    aria-label="Correction of Errors report markdown preview"
+                    className="max-h-[420px] overflow-y-auto rounded-[2px] border border-[#D6D3CB] bg-[#EFECE6]/55 p-4 focus:outline-none focus:ring-2 focus:ring-[#171715]"
+                  >
+                    <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-[#171715]">
+                      {sanitizePlainStoryText(coeMarkdown)}
+                    </pre>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#D6D3CB] pt-4">
                   <button
                     type="button"
-                    onClick={() => setReportPreviewVisible((v) => !v)}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.1] bg-black px-2.5 py-1.5 font-sans text-xs text-[#e4e4e7] hover:border-white/[0.2]"
+                    onClick={() => onSelectStep('verdict')}
+                    className="font-sans text-xs text-[#57554E] hover:text-[#171715]"
                   >
-                    <FileCode2 className="h-3.5 w-3.5 text-[#a1a1aa]" />
-                    <span>{reportPreviewVisible ? 'Hide details' : 'Show details'}</span>
+                    ← Back to Verdict
                   </button>
 
                   <button
                     type="button"
-                    onClick={() =>
-                      void handleCopyText(sanitizePlainStoryText(coeMarkdown), () => {
-                        setCoeCopied(true);
-                        window.setTimeout(() => setCoeCopied(false), 1800);
-                      })
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.1] bg-white/[0.06] px-2.5 py-1.5 font-sans text-xs font-medium text-[#f4f4f5] hover:bg-white/[0.1]"
+                    onClick={onFinishStory}
+                    className="inline-flex items-center gap-2 rounded-[2px] border border-[#171715] bg-[#171715] px-4 py-2 font-sans text-xs font-medium text-[#F6F5F1] transition-colors hover:bg-[#2F2E2A]"
                   >
-                    {coeCopied ? (
-                      <>
-                        <Check className="h-3.5 w-3.5 text-emerald-400" />
-                        <span>Copied</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3.5 w-3.5 text-[#a1a1aa]" />
-                        <span>Copy Markdown</span>
-                      </>
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      downloadPostMortemMarkdown(
-                        step4Session,
-                        AUTH_TIMEOUT_WORKSPACE,
-                        step4Result.citations,
-                        {
-                          dependencyChain,
-                          controlVerification,
-                        }
-                      )
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.1] bg-white/[0.06] px-3 py-1.5 font-sans text-xs font-medium text-[#f4f4f5] hover:bg-white/[0.1]"
-                  >
-                    <Download className="h-3.5 w-3.5 text-[#a1a1aa]" />
-                    <span>Download .md</span>
+                    <span>Finish story &amp; open workspace</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
                   </button>
                 </div>
-              </div>
-
-              {reportPreviewVisible && (
-                <div
-                  tabIndex={0}
-                  aria-label="Correction of Errors report markdown preview"
-                  className="max-h-[420px] overflow-y-auto rounded-xl border border-white/[0.08] bg-black p-4 focus:outline-none focus:ring-1 focus:ring-white/25"
-                >
-                  <pre className="whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-[#d4d4d8]">
-                    {sanitizePlainStoryText(coeMarkdown)}
-                  </pre>
-                </div>
-              )}
-
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-4">
-                <button
-                  type="button"
-                  onClick={() => onSelectStep('verdict')}
-                  className="font-sans text-xs text-[#a1a1aa] hover:text-[#f4f4f5]"
-                >
-                  ← Back to Verdict
-                </button>
-
-                <button
-                  type="button"
-                  onClick={onFinishStory}
-                  className="inline-flex items-center gap-2 rounded-full bg-[#f4f4f5] px-4 py-2 font-sans text-xs font-medium text-black transition-colors hover:bg-white"
-                >
-                  <span>Finish story &amp; open workspace</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </button>
               </div>
             </div>
           )}

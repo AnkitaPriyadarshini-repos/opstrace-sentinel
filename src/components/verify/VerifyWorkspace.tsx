@@ -135,18 +135,18 @@ export function VerifyWorkspace() {
     canBuildPrompt && rawAiAnswerText.trim().length > 0 && !exceedsAiAnswerLimit;
 
   return (
-    <div className="min-h-dvh w-full bg-black text-[#f4f4f5]">
-      <header className="sticky top-0 z-10 border-b border-white/[0.06] bg-black/90 backdrop-blur">
+    <div className="min-h-dvh w-full bg-[#F6F5F1] text-[#171715]">
+      <header className="sticky top-0 z-10 border-b border-[#D6D3CB] bg-[#EFECE6]/95 backdrop-blur">
         <div className="mx-auto flex h-12 max-w-4xl items-center justify-between gap-2 px-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
             <Link
               href="/"
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#111113] px-2.5 py-1 font-sans text-xs font-medium text-[#d4d4d8] transition-colors hover:border-white/[0.18] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-2.5 py-1 font-sans text-xs font-medium text-[#171715] transition-colors hover:border-[#171715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               <span>Workspace</span>
             </Link>
-            <span className="truncate font-sans text-sm font-medium text-[#f4f4f5]">
+            <span className="truncate font-sans text-sm font-semibold text-[#171715]">
               Verify Mode
             </span>
           </div>
@@ -154,15 +154,15 @@ export function VerifyWorkspace() {
           <div className="flex shrink-0 items-center gap-1.5">
             <Link
               href="/about"
-              className="inline-flex shrink-0 items-center rounded-md border border-white/[0.08] bg-[#111113] px-2.5 py-1 font-sans text-xs font-medium text-[#d4d4d8] transition-colors hover:border-white/[0.18] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+              className="inline-flex shrink-0 items-center rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-2.5 py-1 font-sans text-xs font-medium text-[#171715] transition-colors hover:border-[#171715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
             >
               About
             </Link>
             <Link
               href="/benchmark"
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#111113] px-2.5 py-1 font-sans text-xs font-medium text-[#d4d4d8] transition-colors hover:border-white/[0.18] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-2.5 py-1 font-sans text-xs font-medium text-[#171715] transition-colors hover:border-[#171715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
             >
-              <BarChart3 className="h-3.5 w-3.5 text-emerald-400" />
+              <BarChart3 className="h-3.5 w-3.5 text-[#166534]" />
               <span>Benchmark</span>
             </Link>
           </div>
@@ -171,33 +171,31 @@ export function VerifyWorkspace() {
 
       <main className="mx-auto max-w-4xl space-y-6 px-3 py-6 sm:px-6 sm:py-8">
         <section className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/[0.08] px-2.5 py-0.5 font-sans text-[11px] font-medium text-emerald-300">
+          <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-[#625F58]">
+            <span className="inline-flex items-center rounded-[2px] border border-[#166534]/35 bg-[#F0FDF4] px-2 py-0.5 font-medium text-[#166534]">
               Browser-only deterministic gate
             </span>
-            <span className="font-sans text-xs text-[#b4b4bd]">
-              No server LLM keys or uploads required
-            </span>
+            <span>No server LLM keys or uploads required</span>
           </div>
-          <h1 className="font-sans text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-white">
+          <h1 className="font-sans text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-[#171715]">
             Verify an AI answer
           </h1>
-          <p className="max-w-2xl font-sans text-sm leading-relaxed text-[#d4d4d8]">
+          <p className="max-w-2xl font-sans text-sm leading-relaxed text-[#57554E]">
             Redact logs locally, copy a line-tagged JSON prompt for any AI model you use, and run
             its JSON response through OpsTrace&apos;s citation gatekeeper.
           </p>
-          <div className="rounded-xl border border-sky-500/30 bg-sky-500/[0.08] px-3.5 py-2.5 text-xs leading-relaxed text-sky-200 flex items-start gap-2">
-            <Info className="h-4 w-4 shrink-0 mt-0.5 text-sky-300" />
+          <div className="rounded-[2px] border border-[#D6D3CB] bg-[#EFECE6] px-3.5 py-2.5 text-xs leading-relaxed text-[#171715] flex items-start gap-2">
+            <Info className="h-4 w-4 shrink-0 mt-0.5 text-[#57554E]" />
             <span>{VERIFY_GROUNDING_DISCLAIMER}</span>
           </div>
         </section>
 
         {/* Step 1: Log input */}
-        <section className="rounded-2xl border border-white/[0.08] bg-[#111113] p-4 sm:p-6 space-y-4">
+        <section className="rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] p-4 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <FileText className="h-4 w-4 text-[#d4d4d8]" />
-              <h2 className="font-sans text-base font-semibold text-white">
+              <FileText className="h-4 w-4 text-[#57554E]" />
+              <h2 className="font-sans text-base font-semibold text-[#171715]">
                 1. Paste or upload incident logs
               </h2>
             </div>
@@ -205,11 +203,11 @@ export function VerifyWorkspace() {
               <button
                 type="button"
                 onClick={handleLoadSampleLog}
-                className="inline-flex items-center rounded-md border border-white/[0.12] bg-black px-2.5 py-1 font-sans text-xs font-medium text-[#e4e4e7] transition-colors hover:border-white/[0.25] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+                className="inline-flex items-center rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] px-2.5 py-1 font-sans text-xs font-medium text-[#171715] transition-colors hover:border-[#171715] hover:bg-[#EFECE6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
               >
                 Load sample log
               </button>
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-white/[0.12] bg-black px-2.5 py-1 font-sans text-xs font-medium text-[#e4e4e7] transition-colors hover:border-white/[0.25] hover:text-white focus-within:ring-2 focus-within:ring-white/40">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] px-2.5 py-1 font-sans text-xs font-medium text-[#171715] transition-colors hover:border-[#171715] hover:bg-[#EFECE6] focus-within:ring-2 focus-within:ring-[#171715]">
                 <Upload className="h-3.5 w-3.5" />
                 <span>Upload file</span>
                 <input
@@ -226,7 +224,7 @@ export function VerifyWorkspace() {
             <div className="space-y-1">
               <label
                 htmlFor="verify-file-name"
-                className="block font-sans text-xs font-medium text-[#d4d4d8]"
+                className="block font-sans text-xs font-medium text-[#57554E]"
               >
                 Artifact label
               </label>
@@ -235,13 +233,13 @@ export function VerifyWorkspace() {
                 type="text"
                 value={fileName}
                 onChange={(e) => setFileName(e.target.value)}
-                className="w-full rounded-lg border border-white/[0.12] bg-black px-3 py-2 font-mono text-xs text-[#f4f4f5] focus:border-white/40 focus:outline-none"
+                className="w-full rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] px-3 py-2 font-mono text-xs text-[#171715] focus:border-[#171715] focus:outline-none"
               />
             </div>
             <div className="space-y-1">
               <label
                 htmlFor="verify-question"
-                className="block font-sans text-xs font-medium text-[#d4d4d8]"
+                className="block font-sans text-xs font-medium text-[#57554E]"
               >
                 Question for the external AI
               </label>
@@ -250,7 +248,7 @@ export function VerifyWorkspace() {
                 type="text"
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
-                className="w-full rounded-lg border border-white/[0.12] bg-black px-3 py-2 font-sans text-xs text-[#f4f4f5] focus:border-white/40 focus:outline-none"
+                className="w-full rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] px-3 py-2 font-sans text-xs text-[#171715] focus:border-[#171715] focus:outline-none"
               />
             </div>
           </div>
@@ -259,14 +257,14 @@ export function VerifyWorkspace() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label
                 htmlFor="verify-log-input"
-                className="font-sans text-xs font-medium text-[#d4d4d8]"
+                className="font-sans text-xs font-medium text-[#57554E]"
               >
                 Raw incident logs (evaluated locally in your browser)
               </label>
               <span
                 className={cn(
                   'font-mono text-xs',
-                  promptData.exceedsLogLimit ? 'text-rose-300' : 'text-[#b4b4bd]'
+                  promptData.exceedsLogLimit ? 'text-[#B91C1C]' : 'text-[#625F58]'
                 )}
               >
                 {formatBytes(promptData.logBytes)} / {formatBytes(MAX_VERIFY_LOG_BYTES)} ·{' '}
@@ -282,11 +280,11 @@ export function VerifyWorkspace() {
                 setResult(null);
               }}
               placeholder="Paste raw incident log lines here (max 64 KB)..."
-              className="w-full rounded-xl border border-white/[0.12] bg-black p-3 font-mono text-xs leading-relaxed text-[#f4f4f5] placeholder:text-[#a1a1aa] focus:border-white/40 focus:outline-none"
+              className="w-full rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] p-3 font-mono text-xs leading-relaxed text-[#171715] placeholder:text-[#625F58] focus:border-[#171715] focus:outline-none"
             />
-            {uploadError && <p className="font-sans text-xs text-rose-300">{uploadError}</p>}
+            {uploadError && <p className="font-sans text-xs text-[#B91C1C]">{uploadError}</p>}
             {promptData.exceedsLogLimit && (
-              <p className="font-sans text-xs text-rose-300">
+              <p className="font-sans text-xs text-[#B91C1C]">
                 Log input exceeds the {formatBytes(MAX_VERIFY_LOG_BYTES)} limit. Trim lines before
                 copying or verifying.
               </p>
@@ -295,11 +293,11 @@ export function VerifyWorkspace() {
         </section>
 
         {/* Step 2: Redact & copy safe prompt */}
-        <section className="rounded-2xl border border-white/[0.08] bg-[#111113] p-4 sm:p-6 space-y-4">
+        <section className="rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] p-4 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-emerald-300" />
-              <h2 className="font-sans text-base font-semibold text-white">
+              <ShieldCheck className="h-4 w-4 text-[#166534]" />
+              <h2 className="font-sans text-base font-semibold text-[#171715]">
                 2. Redact &amp; copy safe prompt
               </h2>
             </div>
@@ -307,7 +305,7 @@ export function VerifyWorkspace() {
               type="button"
               disabled={!canBuildPrompt}
               onClick={() => void handleCopySafePrompt()}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#f4f4f5] px-3.5 py-1.5 font-sans text-xs font-medium text-black transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+              className="inline-flex items-center gap-1.5 rounded-[2px] bg-[#171715] px-3.5 py-1.5 font-sans text-xs font-medium text-[#F6F5F1] transition-colors hover:bg-[#2F2E2A] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
             >
               {copiedPrompt ? (
                 <>
@@ -323,13 +321,13 @@ export function VerifyWorkspace() {
             </button>
           </div>
 
-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/[0.08] px-3.5 py-2.5 space-y-1 text-xs">
-            <p className="font-medium text-amber-200">{redactionSummary}</p>
-            <p className="text-[#e4e4e7]">{VERIFY_REDACTION_DISCLAIMER}</p>
+          <div className="rounded-[2px] border border-[#9A3412]/35 bg-[#FFFBEB] px-3.5 py-2.5 space-y-1 text-xs">
+            <p className="font-medium text-[#9A3412]">{redactionSummary}</p>
+            <p className="text-[#57554E]">{VERIFY_REDACTION_DISCLAIMER}</p>
           </div>
 
           {copyFailed && (
-            <p className="font-sans text-xs text-amber-300">
+            <p className="font-sans text-xs text-[#9A3412]">
               Clipboard access was blocked by the browser. Select and copy the safe prompt preview
               below manually.
             </p>
@@ -338,32 +336,32 @@ export function VerifyWorkspace() {
           {canBuildPrompt ? (
             <div className="space-y-3">
               <div className="space-y-1.5">
-                <h3 className="font-sans text-xs font-medium text-[#d4d4d8]">
+                <h3 className="font-sans text-xs font-medium text-[#57554E]">
                   Redacted tagged lines ({promptData.totalLines})
                 </h3>
                 <pre
                   tabIndex={0}
                   aria-label="Redacted tagged lines preview"
-                  className="max-h-48 overflow-auto rounded-xl border border-white/[0.08] bg-black p-3 font-mono text-xs leading-relaxed text-[#e4e4e7] whitespace-pre-wrap break-words focus:outline-none focus:ring-1 focus:ring-white/30"
+                  className="max-h-48 overflow-auto rounded-[2px] border border-[#D6D3CB] bg-[#EFECE6]/55 p-3 font-mono text-xs leading-relaxed text-[#171715] whitespace-pre-wrap break-words focus:outline-none focus:ring-2 focus:ring-[#171715]"
                 >
                   {promptData.taggedLinesPreview.join('\n')}
                 </pre>
               </div>
-              <details className="rounded-xl border border-white/[0.08] bg-black/70 p-3">
-                <summary className="cursor-pointer font-sans text-xs font-medium text-[#d4d4d8] focus:outline-none">
+              <details className="rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] p-3">
+                <summary className="cursor-pointer font-sans text-xs font-medium text-[#171715] focus:outline-none">
                   Show full copy-ready prompt ({formatBytes(utf8ByteLength(promptData.copyReadyPrompt))})
                 </summary>
                 <pre
                   tabIndex={0}
                   aria-label="Full copy-ready prompt"
-                  className="mt-2 max-h-60 overflow-auto rounded-lg border border-white/[0.06] bg-black p-3 font-mono text-[11px] leading-relaxed text-[#d4d4d8] whitespace-pre-wrap break-words focus:outline-none focus:ring-1 focus:ring-white/30"
+                  className="mt-2 max-h-60 overflow-auto rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] p-3 font-mono text-[11px] leading-relaxed text-[#171715] whitespace-pre-wrap break-words focus:outline-none focus:ring-2 focus:ring-[#171715]"
                 >
                   {promptData.copyReadyPrompt}
                 </pre>
               </details>
             </div>
           ) : (
-            <p className="font-sans text-xs text-[#b4b4bd]">
+            <p className="font-sans text-xs text-[#625F58]">
               Paste or load a log above (up to {formatBytes(MAX_VERIFY_LOG_BYTES)}) to generate the
               redacted `[L#hash]` prompt preview.
             </p>
@@ -371,22 +369,22 @@ export function VerifyWorkspace() {
         </section>
 
         {/* Step 3: Paste AI JSON answer */}
-        <section className="rounded-2xl border border-white/[0.08] bg-[#111113] p-4 sm:p-6 space-y-4">
+        <section className="rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] p-4 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-sans text-base font-semibold text-white">
+            <h2 className="font-sans text-base font-semibold text-[#171715]">
               3. Paste AI JSON response
             </h2>
             <span
               className={cn(
                 'font-mono text-xs',
-                exceedsAiAnswerLimit ? 'text-rose-300' : 'text-[#b4b4bd]'
+                exceedsAiAnswerLimit ? 'text-[#B91C1C]' : 'text-[#625F58]'
               )}
             >
               {formatBytes(aiAnswerBytes)} / {formatBytes(MAX_VERIFY_AI_ANSWER_BYTES)}
             </span>
           </div>
 
-          <p className="font-sans text-xs leading-relaxed text-[#d4d4d8]">
+          <p className="font-sans text-xs leading-relaxed text-[#57554E]">
             Paste the model&apos;s raw JSON output (`verdict`, `causes[]`, `commands[]`).
             Verification runs deterministically in your browser and makes zero network calls.
           </p>
@@ -394,7 +392,7 @@ export function VerifyWorkspace() {
           <div className="space-y-1.5">
             <label
               htmlFor="verify-ai-json-input"
-              className="block font-sans text-xs font-medium text-[#d4d4d8]"
+              className="block font-sans text-xs font-medium text-[#57554E]"
             >
               AI answer JSON (max 16 KB)
             </label>
@@ -404,10 +402,10 @@ export function VerifyWorkspace() {
               value={rawAiAnswerText}
               onChange={(e) => setRawAiAnswerText(e.target.value)}
               placeholder='{"verdict":"grounded","causes":[{"claim":"...","citations":[{"line_id":"L2#...","snippetHash":"..."}]}],"commands":["kubectl get pods"]}'
-              className="w-full rounded-xl border border-white/[0.12] bg-black p-3 font-mono text-xs leading-relaxed text-[#f4f4f5] placeholder:text-[#a1a1aa] focus:border-white/40 focus:outline-none"
+              className="w-full rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] p-3 font-mono text-xs leading-relaxed text-[#171715] placeholder:text-[#625F58] focus:border-[#171715] focus:outline-none"
             />
             {exceedsAiAnswerLimit && (
-              <p className="font-sans text-xs text-rose-300">
+              <p className="font-sans text-xs text-[#B91C1C]">
                 AI answer exceeds the {formatBytes(MAX_VERIFY_AI_ANSWER_BYTES)} limit.
               </p>
             )}
@@ -418,7 +416,7 @@ export function VerifyWorkspace() {
               type="button"
               disabled={!canVerify}
               onClick={handleVerifyAnswer}
-              className="inline-flex items-center gap-2 rounded-full bg-[#f4f4f5] px-5 py-2 font-sans text-xs font-medium text-black transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+              className="inline-flex items-center gap-2 rounded-[2px] bg-[#171715] px-5 py-2 font-sans text-xs font-medium text-[#F6F5F1] transition-colors hover:bg-[#2F2E2A] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
             >
               <ShieldCheck className="h-4 w-4" />
               <span>Verify AI answer</span>
@@ -429,74 +427,74 @@ export function VerifyWorkspace() {
         {/* Step 4: Verification output */}
         <div aria-live="polite" className="space-y-4">
         {result && (
-          <section className="rounded-2xl border border-white/[0.1] bg-[#111113] p-4 sm:p-6 space-y-5">
+          <section className="rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] p-4 sm:p-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-sans text-base font-semibold text-white">
+              <h2 className="font-sans text-base font-semibold text-[#171715]">
                 4. Verification gate output
               </h2>
               <span
                 className={cn(
-                  'inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-xs font-medium',
+                  'inline-flex items-center rounded-[2px] border px-2.5 py-0.5 font-mono text-xs font-medium',
                   result.finalVerdict === 'grounded'
-                    ? 'border-emerald-500/40 bg-emerald-500/[0.1] text-emerald-300'
+                    ? 'border-[#166534]/40 bg-[#F0FDF4] text-[#166534]'
                     : result.finalVerdict === 'no_failure_signature_found'
-                      ? 'border-amber-500/40 bg-amber-500/[0.1] text-amber-200'
-                      : 'border-rose-500/40 bg-rose-500/[0.1] text-rose-200'
+                      ? 'border-[#9A3412]/35 bg-[#FFFBEB] text-[#9A3412]'
+                      : 'border-[#B91C1C]/40 bg-[#FEF2F2] text-[#B91C1C]'
                 )}
               >
                 {result.finalVerdict}
               </span>
             </div>
 
-            <div className="rounded-xl border border-sky-500/30 bg-sky-500/[0.08] px-3.5 py-2.5 text-xs text-sky-200">
+            <div className="rounded-[2px] border border-[#D6D3CB] bg-[#EFECE6] px-3.5 py-2.5 text-xs text-[#171715]">
               {VERIFY_GROUNDING_DISCLAIMER}
             </div>
 
             {!result.ok && result.parseError && (
-              <div className="rounded-xl border border-rose-500/40 bg-rose-500/[0.1] px-3.5 py-3 text-xs text-rose-200 flex items-start gap-2">
-                <XCircle className="h-4 w-4 shrink-0 mt-0.5 text-rose-300" />
+              <div className="rounded-[2px] border border-[#B91C1C]/40 bg-[#FEF2F2] px-3.5 py-3 text-xs text-[#B91C1C] flex items-start gap-2">
+                <XCircle className="h-4 w-4 shrink-0 mt-0.5 text-[#B91C1C]" />
                 <span>{result.parseError}</span>
               </div>
             )}
 
             {result.finalVerdict === 'no_failure_signature_found' ? (
-              <div className="rounded-xl border border-amber-500/35 bg-amber-500/[0.08] px-3.5 py-2.5 text-xs text-amber-200">
+              <div className="rounded-[2px] border border-[#9A3412]/35 bg-[#FFFBEB] px-3.5 py-2.5 text-xs text-[#9A3412]">
                 {NO_FAILURE_SIGNATURE_MESSAGE} ({result.totalLinesScanned} lines scanned.)
               </div>
             ) : result.finalVerdict === 'insufficient_evidence' ? (
-              <div className="rounded-xl border border-amber-500/35 bg-amber-500/[0.08] px-3.5 py-2.5 text-xs text-amber-200">
+              <div className="rounded-[2px] border border-[#9A3412]/35 bg-[#FFFBEB] px-3.5 py-2.5 text-xs text-[#9A3412]">
                 Refused to present a grounded root cause: {result.supportedCount} of{' '}
                 {result.claimedCount} claim(s) survived citation checks ({result.totalLinesScanned}{' '}
                 lines scanned).
               </div>
             ) : (
-              <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/[0.08] px-3.5 py-2.5 text-xs text-emerald-200">
+              <div className="rounded-[2px] border border-[#166534]/40 bg-[#F0FDF4] px-3.5 py-2.5 text-xs text-[#166534]">
                 {result.supportedCount} claim(s) matched exact redacted source lines and FNV-1a
                 digests ({result.totalLinesScanned} lines scanned).
               </div>
             )}
 
-            <div className="rounded-xl border border-white/[0.08] bg-black p-4 space-y-2">
-              <h3 className="font-sans text-xs font-semibold uppercase tracking-wide text-[#d4d4d8]">
+            <div className="rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] p-4 space-y-2">
+              <h3 className="font-mono text-xs font-semibold uppercase tracking-wide text-[#57554E]">
                 What the model claimed vs. what survived
               </h3>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 text-xs">
-                <div className="rounded-lg border border-white/[0.06] bg-[#111113] p-2.5">
-                  <div className="text-[#b4b4bd]">Verdict check</div>
-                  <div className="mt-1 font-mono text-[#f4f4f5] break-all">
+                <div className="rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] p-2.5">
+                  <div className="text-[#625F58]">Verdict check</div>
+                  <div className="mt-1 font-mono text-[#171715] break-all">
                     {result.modelReportedVerdict ?? 'unparsed'} -&gt; {result.finalVerdict}
                   </div>
                 </div>
-                <div className="rounded-lg border border-white/[0.06] bg-[#111113] p-2.5">
-                  <div className="text-[#b4b4bd]">Claims</div>
-                  <div className="mt-1 font-mono text-[#f4f4f5]">
+                <div className="rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] p-2.5">
+                  <div className="text-[#625F58]">Claims</div>
+                  <div className="mt-1 font-mono text-[#171715]">
                     {result.claimedCount} claimed · {result.supportedCount} supported ·{' '}
                     {result.strippedCount} stripped
                   </div>
                 </div>
-                <div className="rounded-lg border border-white/[0.06] bg-[#111113] p-2.5">
-                  <div className="text-[#b4b4bd]">Commands</div>
-                  <div className="mt-1 font-mono text-[#f4f4f5]">
+                <div className="rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] p-2.5">
+                  <div className="text-[#625F58]">Commands</div>
+                  <div className="mt-1 font-mono text-[#171715]">
                     {result.allowedCommandCount} allowed · {result.blockedCommandCount} blocked
                   </div>
                 </div>
@@ -505,24 +503,24 @@ export function VerifyWorkspace() {
 
             {result.claims.length > 0 && (
               <div className="space-y-3">
-                <h3 className="font-sans text-sm font-semibold text-white">Claim-by-claim audit</h3>
+                <h3 className="font-sans text-sm font-semibold text-[#171715]">Claim-by-claim audit</h3>
                 <ul className="space-y-2.5">
                   {result.claims.map((claim) => (
                     <li
                       key={`${claim.index}-${claim.reasonCode}`}
-                      className="rounded-xl border border-white/[0.08] bg-black p-3.5 space-y-2 min-w-0"
+                      className="rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] p-3.5 space-y-2 min-w-0"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-sans text-xs font-medium text-[#d4d4d8]">
+                        <span className="font-sans text-xs font-semibold text-[#171715]">
                           Claim #{claim.index}
                         </span>
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span
                             className={cn(
-                              'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[11px] font-medium',
+                              'inline-flex items-center gap-1 rounded-[2px] border px-2 py-0.5 font-mono text-[11px] font-medium',
                               claim.status === 'supported'
-                                ? 'border-emerald-500/40 bg-emerald-500/[0.1] text-emerald-300'
-                                : 'border-rose-500/40 bg-rose-500/[0.1] text-rose-200'
+                                ? 'border-[#166534]/40 bg-[#F0FDF4] text-[#166534]'
+                                : 'border-[#B91C1C]/40 bg-[#FEF2F2] text-[#B91C1C]'
                             )}
                           >
                             {claim.status === 'supported' ? (
@@ -532,25 +530,25 @@ export function VerifyWorkspace() {
                             )}
                             <span>{claim.status}</span>
                           </span>
-                          <span className="inline-flex items-center rounded-full border border-white/[0.14] bg-[#111113] px-2 py-0.5 font-mono text-[11px] text-[#e4e4e7]">
+                          <span className="inline-flex items-center rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-2 py-0.5 font-mono text-[11px] text-[#171715]">
                             {REASON_LABELS[claim.reasonCode]}
                           </span>
                         </div>
                       </div>
 
-                      <p className="font-sans text-xs leading-relaxed text-[#f4f4f5] break-words">
+                      <p className="font-sans text-xs leading-relaxed text-[#171715] break-words">
                         {claim.claim}
                       </p>
-                      <p className="font-sans text-xs text-[#b4b4bd] break-words">
+                      <p className="font-sans text-xs text-[#57554E] break-words">
                         {claim.reasonDetail}
                       </p>
 
                       {claim.citedRefs.length > 0 && (
                         <div className="space-y-1">
-                          <div className="font-sans text-[11px] font-medium text-[#d4d4d8]">
+                          <div className="font-sans text-[11px] font-medium text-[#57554E]">
                             Model citations:
                           </div>
-                          <ul className="space-y-1 font-mono text-[11px] text-[#d4d4d8]">
+                          <ul className="space-y-1 font-mono text-[11px] text-[#57554E]">
                             {claim.citedRefs.map((ref, idx) => (
                               <li key={`${idx}-${ref.line_id}`} className="break-all">
                                 {ref.mappedFromTag ? `[${ref.mappedFromTag}] -> ` : ''}
@@ -563,7 +561,7 @@ export function VerifyWorkspace() {
 
                       {claim.verifiedCitations.length > 0 && (
                         <div className="space-y-1">
-                          <div className="font-sans text-[11px] font-medium text-emerald-300">
+                          <div className="font-sans text-[11px] font-medium text-[#166534]">
                             Verified redacted excerpt:
                           </div>
                           {claim.verifiedCitations.map((cit) => (
@@ -571,7 +569,7 @@ export function VerifyWorkspace() {
                               key={cit.id}
                               tabIndex={0}
                               aria-label={`Verified excerpt ${cit.line_id}`}
-                              className="overflow-x-auto rounded-lg border border-emerald-500/20 bg-[#09090b] p-2 font-mono text-[11px] text-[#e4e4e7] whitespace-pre-wrap break-words focus:outline-none focus:ring-1 focus:ring-white/30"
+                              className="overflow-x-auto rounded-[2px] border border-[#166534]/35 bg-[#FFFFFF] p-2 font-mono text-[11px] text-[#171715] whitespace-pre-wrap break-words focus:outline-none focus:ring-2 focus:ring-[#171715]"
                             >
                               {cit.line_id}: {cit.excerpt}
                             </pre>
@@ -586,29 +584,29 @@ export function VerifyWorkspace() {
 
             {result.commands.length > 0 && (
               <div className="space-y-2.5">
-                <h3 className="font-sans text-sm font-semibold text-white">
+                <h3 className="font-sans text-sm font-semibold text-[#171715]">
                   Read-only command allowlist check
                 </h3>
                 <ul className="space-y-2">
                   {result.commands.map((cmd, idx) => (
                     <li
                       key={`${idx}-${cmd.status}`}
-                      className="rounded-xl border border-white/[0.08] bg-black p-3 space-y-1.5 min-w-0"
+                      className="rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] p-3 space-y-1.5 min-w-0"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span
                           className={cn(
-                            'inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[11px] font-medium',
+                            'inline-flex items-center rounded-[2px] border px-2 py-0.5 font-mono text-[11px] font-medium',
                             cmd.status === 'allowed'
-                              ? 'border-emerald-500/40 bg-emerald-500/[0.1] text-emerald-300'
-                              : 'border-rose-500/40 bg-rose-500/[0.1] text-rose-200'
+                              ? 'border-[#166534]/40 bg-[#F0FDF4] text-[#166534]'
+                              : 'border-[#B91C1C]/40 bg-[#FEF2F2] text-[#B91C1C]'
                           )}
                         >
                           {cmd.status}
                         </span>
-                        <span className="font-sans text-[11px] text-[#b4b4bd]">{cmd.reason}</span>
+                        <span className="font-sans text-[11px] text-[#57554E]">{cmd.reason}</span>
                       </div>
-                      <code className="block overflow-x-auto font-mono text-xs text-[#f4f4f5] whitespace-pre-wrap break-words">
+                      <code className="block overflow-x-auto font-mono text-xs text-[#171715] whitespace-pre-wrap break-words">
                         {cmd.command}
                       </code>
                     </li>
@@ -618,11 +616,11 @@ export function VerifyWorkspace() {
             )}
 
             {result.tagResolutionNotes.length > 0 && (
-              <details className="rounded-xl border border-white/[0.08] bg-black p-3">
-                <summary className="cursor-pointer font-sans text-xs font-medium text-[#d4d4d8]">
+              <details className="rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] p-3">
+                <summary className="cursor-pointer font-sans text-xs font-medium text-[#171715]">
                   Short-tag resolution details ({result.tagResolutionNotes.length})
                 </summary>
-                <ul className="mt-2 space-y-1 font-mono text-[11px] text-[#b4b4bd]">
+                <ul className="mt-2 space-y-1 font-mono text-[11px] text-[#57554E]">
                   {result.tagResolutionNotes.map((note, idx) => (
                     <li key={idx} className="break-all">
                       {note}

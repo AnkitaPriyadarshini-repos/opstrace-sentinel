@@ -6,18 +6,24 @@
 }
 
 :root {
-  color-scheme: dark;
-  --bg-canvas: #000000;
-  --bg-sidebar: #0d0d0f;
-  --bg-panel: #111113;
-  --border-hairline: rgba(255, 255, 255, 0.06);
+  color-scheme: light;
+  --bg-canvas: #F6F5F1;
+  --bg-sidebar: #EFECE6;
+  --bg-panel: #FFFFFF;
+  --bg-muted: #EFECE6;
+  --border-hairline: #D6D3CB;
+  --ink-primary: #171715;
+  --ink-secondary: #57554E;
+  --ink-meta: #625F58;
+  --accent-alert: #B91C1C;
+  --accent-verified: #166534;
 }
 
 html,
 body {
   height: 100%;
-  background-color: #000000;
-  color: #f4f4f5;
+  background-color: #F6F5F1;
+  color: #171715;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -26,7 +32,7 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Neutral matte zinc scrollbars */
+/* Warm paper engineering scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -37,10 +43,10 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #27272a;
-  border-radius: 3px;
+  background: #D6D3CB;
+  border-radius: 2px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #3f3f46;
+  background: #ABA79D;
 }

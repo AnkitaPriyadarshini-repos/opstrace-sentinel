@@ -21,11 +21,11 @@ interface BadgeProps {
 }
 
 const VARIANT_CLASSES: Record<NonNullable<BadgeProps['variant']>, string> = {
-  default: 'border-[#26262a] bg-[#141416] text-[#a1a1aa]',
-  emerald: 'border-emerald-500/20 bg-emerald-500/[0.06] text-emerald-400',
-  amber: 'border-amber-500/20 bg-amber-500/[0.06] text-amber-400',
-  red: 'border-rose-500/20 bg-rose-500/[0.06] text-rose-400',
-  sky: 'border-[#3f3f46] bg-[#1c1c20] text-[#f4f4f5]',
+  default: 'border-[#D6D3CB] bg-[#EFECE6] text-[#57554E]',
+  emerald: 'border-[#166534]/35 bg-[#F0FDF4] text-[#166534]',
+  amber: 'border-[#9A3412]/35 bg-[#FFFBEB] text-[#9A3412]',
+  red: 'border-[#B91C1C]/40 bg-[#FEF2F2] text-[#B91C1C]',
+  sky: 'border-[#171715]/30 bg-[#FFFFFF] text-[#171715]',
 };
 
 export function Badge({ children, variant = 'default', className, title }: BadgeProps) {
@@ -33,7 +33,7 @@ export function Badge({ children, variant = 'default', className, title }: Badge
     <span
       title={title}
       className={cn(
-        'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[4px] border px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase leading-none tracking-[0.06em] tabular-nums',
+        'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[2px] border px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase leading-none tracking-[0.06em] tabular-nums',
         VARIANT_CLASSES[variant],
         className
       )}
@@ -45,7 +45,7 @@ export function Badge({ children, variant = 'default', className, title }: Badge
 
 export function LatencyBadge({ ms }: { ms: number }) {
   return (
-    <Badge variant="default" className="text-[#a1a1aa]">
+    <Badge variant="default" className="text-[#57554E]">
       {formatLatency(ms)}
     </Badge>
   );
@@ -55,11 +55,11 @@ export function ConfidenceBadge({ score }: { score: number }) {
   const variant: BadgeProps['variant'] =
     score >= 0.75 ? 'emerald' : score >= 0.45 ? 'amber' : 'red';
   const barColor =
-    score >= 0.75 ? 'bg-emerald-500' : score >= 0.45 ? 'bg-amber-500' : 'bg-rose-500';
+    score >= 0.75 ? 'bg-[#166534]' : score >= 0.45 ? 'bg-[#9A3412]' : 'bg-[#B91C1C]';
 
   return (
     <Badge variant={variant} className="gap-1.5">
-      <span className="h-1 w-5 overflow-hidden rounded-[2px] bg-[#26262a]">
+      <span className="h-1 w-5 overflow-hidden rounded-[1px] bg-[#D6D3CB]">
         <span
           className={cn('block h-full', barColor)}
           style={{ width: `${Math.round(Math.max(0, Math.min(1, score)) * 100)}%` }}

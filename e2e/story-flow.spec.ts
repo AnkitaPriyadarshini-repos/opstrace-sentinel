@@ -61,13 +61,14 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
     expect(headers['x-content-type-options']).toBe('nosniff');
 
     const html = await res.text();
-    expect(html).toContain('Logins are timing out.');
-    expect(html).toContain('restarting the database is tempting');
-    expect(html).toContain('See what the evidence supports first.');
-    expect(html).toContain('Simulated incident');
+    expect(html).toContain('auth-edge-prod — 19.2% HTTP 504 (JWKSFetchTimeout)');
+    expect(html).toContain('token-service is returning 504s.');
+    expect(html).toContain('fix a TLS handshake timeout.');
+    expect(html).toContain('Check which log lines are cited before acting.');
+    expect(html).toContain('simulated fixture');
     expect(html).toContain('No sign-up needed.');
     expect(html).toContain(
-      'Built on AWS Amplify Gen 3 · Postgres with row-level security · deterministic rules engine, no LLM in production'
+      'Amplify Gen 3 · Postgres RLS · deterministic rules, no LLM in prod'
     );
     expect(html).toContain('Benchmark scorecard — honest numbers, including 2/8 on held-out');
     expect(html).toContain('/benchmark');
@@ -100,11 +101,13 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
     const internalEnumRe = /\b(insufficient_evidence|no_failure_signature_found|refuted_alternative)\b/;
 
     await page.goto('/', { waitUntil: 'networkidle' });
-    await expect(page.getByRole('heading', { name: /Logins are timing out/i })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: /auth-edge-prod — 19\.2% HTTP 504 \(JWKSFetchTimeout\)/i })
+    ).toBeVisible();
     await expect(page.locator('body')).not.toHaveText(internalEnumRe);
     await runAxeCriticalCheck(page, '/ (Step 1: Alert)');
 
-    await page.getByRole('button', { name: /Start the 3 a\.m\. incident/i }).click();
+    await page.getByRole('button', { name: /Open incident logs/i }).click();
     await expect(page.getByRole('button', { name: /Restart DB pool/i })).toBeVisible({ timeout: 25_000 });
     await expect(page.getByRole('button', { name: /Show details/i })).toBeVisible();
     await page.getByRole('button', { name: /Restart DB pool/i }).click();

@@ -1460,7 +1460,7 @@ function OpsTraceDashboardInner() {
   const isSignedIn = Boolean(user && mode === 'aws' && user.provider !== 'local');
 
   return (
-    <div className="flex h-dvh w-full overflow-hidden overflow-x-hidden bg-black text-[#f4f4f5]">
+    <div className="flex h-dvh w-full overflow-hidden overflow-x-hidden bg-[#F6F5F1] text-[#171715]">
       {!isStoryActive && isSidebarOpen && (
         <Sidebar
           isSignedIn={isSignedIn}
@@ -1538,7 +1538,7 @@ function OpsTraceDashboardInner() {
         {awsWakeState.status === 'waking' && (
           <div
             role="status"
-            className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/30 bg-amber-500/[0.08] px-4 py-2 font-sans text-xs text-amber-200"
+            className="flex flex-wrap items-center justify-between gap-2 border-b border-[#9A3412]/35 bg-[#FFFBEB] px-4 py-2 font-sans text-xs text-[#9A3412]"
           >
             <span>
               {awsWakeState.message} (attempt {awsWakeState.attempt} of {awsWakeState.maxAttempts})
@@ -1549,13 +1549,13 @@ function OpsTraceDashboardInner() {
         {awsWakeState.status === 'error' && (
           <div
             role="alert"
-            className="flex flex-wrap items-center justify-between gap-2 border-b border-rose-500/35 bg-rose-500/[0.1] px-4 py-2 font-sans text-xs text-rose-200"
+            className="flex flex-wrap items-center justify-between gap-2 border-b border-[#B91C1C]/40 bg-[#FEF2F2] px-4 py-2 font-sans text-xs text-[#B91C1C]"
           >
             <span>{awsWakeState.message}</span>
             <button
               type="button"
               onClick={() => void connectAwsWithRetries()}
-              className="shrink-0 rounded-md border border-rose-400/40 bg-black/70 px-3 py-1 font-sans text-xs font-medium text-rose-100 hover:bg-black"
+              className="shrink-0 rounded-[2px] border border-[#B91C1C]/40 bg-[#FFFFFF] px-3 py-1 font-sans text-xs font-medium text-[#B91C1C] hover:bg-[#FEF2F2]"
             >
               Retry
             </button>

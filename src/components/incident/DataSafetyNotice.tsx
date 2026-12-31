@@ -28,13 +28,13 @@ export function DataSafetyNotice({
       data-testid="data-safety-notice"
       data-mode={isSignedIn ? 'signed-in' : 'guest'}
       className={cn(
-        'flex items-start gap-2 rounded-lg border border-white/[0.08] bg-[#09090b] text-left text-[#a1a1aa]',
+        'flex items-start gap-2 rounded-[2px] border border-[#D6D3CB] bg-[#EFECE6] text-left text-[#57554E]',
         compact ? 'px-2.5 py-2 text-[11px] leading-snug' : 'px-3 py-2.5 text-xs leading-relaxed',
         className
       )}
     >
       <ShieldCheck
-        className={cn('shrink-0 text-emerald-400', compact ? 'mt-0.5 h-3.5 w-3.5' : 'mt-0.5 h-4 w-4')}
+        className={cn('shrink-0 text-[#166534]', compact ? 'mt-0.5 h-3.5 w-3.5' : 'mt-0.5 h-4 w-4')}
         aria-hidden="true"
       />
       <span>{copy}</span>
