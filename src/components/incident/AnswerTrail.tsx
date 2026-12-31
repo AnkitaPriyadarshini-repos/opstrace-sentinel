@@ -170,9 +170,9 @@ export function AnswerTrail({
       aria-label="How this answer was reached"
       className="min-w-0 rounded-xl border border-white/[0.08] bg-black/75 p-4 space-y-3"
     >
-      <h3 className="font-sans text-xs font-semibold uppercase tracking-[0.05em] text-[#e4e4e7]">
+      <h2 className="font-sans text-xs font-semibold uppercase tracking-[0.05em] text-[#e4e4e7]">
         How this answer was reached
-      </h3>
+      </h2>
 
       <ol className="space-y-3">
         {items.map((item, idx) => (

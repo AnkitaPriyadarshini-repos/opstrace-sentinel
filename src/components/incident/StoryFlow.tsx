@@ -468,9 +468,9 @@ export function StoryFlow({
                 </div>
 
                 <div className="space-y-1.5">
-                  <h2 className="font-sans text-lg font-medium text-[#f4f4f5]">
+                  <h1 className="font-sans text-lg font-medium text-[#f4f4f5]">
                     Why OpsTrace stopped before naming a cause
-                  </h2>
+                  </h1>
                   <p className="font-sans text-sm leading-relaxed text-[#d4d4d8]">
                     Healthy database pool and cache metrics ruled out a database-pool outage, and
                     upstream DNS/VPC logs are still missing.
@@ -609,9 +609,9 @@ export function StoryFlow({
           {currentStep === 'add-evidence' && step2Result && (
             <div className="rounded-2xl border border-white/[0.08] bg-[#111113] p-5 sm:p-6 space-y-5">
               <div className="space-y-1.5">
-                <h2 className="font-sans text-lg font-medium text-[#f4f4f5]">
+                <h1 className="font-sans text-lg font-medium text-[#f4f4f5]">
                   Collect one missing read-only diagnostic check
-                </h2>
+                </h1>
                 <p className="font-sans text-sm leading-relaxed text-[#a1a1aa]">
                   Run this read-only DNS command in your terminal, or load the simulated sample DNS
                   output below to test how the real analyzer responds.
@@ -810,6 +810,13 @@ export function StoryFlow({
                   </span>
                 </div>
 
+                {/* Diagnosis headline */}
+                <h1 className="font-sans text-lg font-medium text-[#f4f4f5]">
+                  {step4Result.verdict === 'grounded'
+                    ? 'Combined telemetry points to a likely cause (verify manually)'
+                    : 'Engine stayed refused — evidence still insufficient'}
+                </h1>
+
                 {/* Real-engine numbered answer trail */}
                 <AnswerTrail
                   combinedDocs={combinedDocs}
@@ -818,14 +825,8 @@ export function StoryFlow({
                   newlyAddedCitations={newlyAddedCitations}
                 />
 
-                {/* Diagnosis headline + expandable long details */}
-                <div className="space-y-2">
-                  <h2 className="font-sans text-lg font-medium text-[#f4f4f5]">
-                    {step4Result.verdict === 'grounded'
-                      ? 'Combined telemetry points to a likely cause (verify manually)'
-                      : 'Engine stayed refused — evidence still insufficient'}
-                  </h2>
-
+                {/* Expandable long details */}
+                <div>
                   <button
                     type="button"
                     onClick={() => setStep4DetailsOpen((v) => !v)}
@@ -969,9 +970,9 @@ export function StoryFlow({
             <div className="rounded-2xl border border-white/[0.08] bg-[#111113] p-5 sm:p-6 space-y-5">
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.06] pb-4">
                 <div className="space-y-1">
-                  <h2 className="font-sans text-lg font-medium text-[#f4f4f5]">
+                  <h1 className="font-sans text-lg font-medium text-[#f4f4f5]">
                     Correction of Errors (COE) Report Ready
-                  </h2>
+                  </h1>
                   <p className="font-sans text-xs leading-relaxed text-[#a1a1aa]">
                     Includes the refusal-first audit trail, telemetry-ruled-out checks,{' '}
                     {step4Result.citations.length} verified line citations, and manual verification
