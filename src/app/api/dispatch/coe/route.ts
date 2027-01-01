@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { resolveVerifiedSessionUser } from '@/lib/security/authGuard';
+import { checkCoeDispatchRateLimit, extractClientKeys } from '@/lib/security/rateLimit';
 import { readBoundedJsonBody, sanitizeLogText } from '@/lib/security/validation';
 
 export const dynamic = 'force-dynamic';
@@ -18,6 +19,21 @@ interface DispatchCoeBody {
 }
 
 const SIMPLE_EMAIL_RX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PLACEHOLDER_EMAIL_RX = /@(example\.org|example\.com)$/i;
+const REDACTED_SENDER_EMAIL = 'redacted-sender@example.org';
+
+function isAllowedCoeRecipient(recipientEmail: string): boolean {
+  const normalized = recipientEmail.trim().toLowerCase();
+  const atIdx = normalized.lastIndexOf('@');
+  if (atIdx === -1) return false;
+  const domain = normalized.slice(atIdx + 1);
+  const configured = (process.env.OPSTRACE_COE_ALLOWED_DOMAINS || '')
+    .split(',')
+    .map((d) => d.trim().toLowerCase())
+    .filter(Boolean);
+  const allowedDomains = new Set(['example.org', 'example.com', ...configured]);
+  return allowedDomains.has(domain);
+}
 
 export async function POST(request: NextRequest) {
   const parsedJson = await readBoundedJsonBody(request, 64 * 1024);
@@ -59,10 +75,13 @@ export async function POST(request: NextRequest) {
     typeof body.recipientName === 'string' && body.recipientName.trim()
       ? sanitizeLogText(body.recipientName).trim().slice(0, 100)
       : 'On-Call Engineering';
-  const senderEmail =
-    typeof body.senderEmail === 'string' && SIMPLE_EMAIL_RX.test(body.senderEmail.trim())
-      ? body.senderEmail.trim()
-      : process.env.BREVO_SENDER_EMAIL?.trim() || 'opstrace-sentinel@example.org';
+  const envSenderEmail = process.env.BREVO_SENDER_EMAIL?.trim() || 'opstrace-sentinel@example.org';
+  const senderEmail = SIMPLE_EMAIL_RX.test(envSenderEmail)
+    ? envSenderEmail
+    : 'opstrace-sentinel@example.org';
+  const responseSenderEmail = PLACEHOLDER_EMAIL_RX.test(senderEmail)
+    ? senderEmail
+    : REDACTED_SENDER_EMAIL;
   const senderName =
     typeof body.senderName === 'string' && body.senderName.trim()
       ? sanitizeLogText(body.senderName).trim().slice(0, 100)
@@ -80,7 +99,7 @@ export async function POST(request: NextRequest) {
 
   const subjectPrefix = verdict === 'grounded' ? '[Verified COE]' : '[Escalated Triage COE]';
   const brevoPayload = {
-    sender: { name: senderName, email: senderEmail },
+    sender: { name: senderName, email: responseSenderEmail },
     to: [{ email: recipientEmail, name: recipientName }],
     subject: `${subjectPrefix} ${title}`,
     textContent: markdown,
@@ -95,7 +114,18 @@ export async function POST(request: NextRequest) {
 
   const apiKey = process.env.BREVO_API_KEY?.trim() || '';
   const auth = await resolveVerifiedSessionUser(request);
-  const canTransmitBrevo = Boolean(apiKey) && (auth.verified || sandbox);
+  if (auth.verified && !isAllowedCoeRecipient(recipientEmail)) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error:
+          'Recipient domain is not permitted. Only allowlisted domains may receive COE dispatches.',
+      },
+      { status: 403 }
+    );
+  }
+
+  const canTransmitBrevo = Boolean(apiKey) && auth.verified;
 
   if (!canTransmitBrevo) {
     const reason = !apiKey
@@ -108,6 +138,28 @@ export async function POST(request: NextRequest) {
       reason,
       payload: brevoPayload,
     });
+  }
+
+  const clientKeys = extractClientKeys(request, {
+    sessionSubject: `user:${auth.userId}`,
+  });
+  const rateLimit = checkCoeDispatchRateLimit(clientKeys);
+  if (!rateLimit.allowed) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: `Too Many Requests: COE email dispatch limit exceeded (${rateLimit.scope}). Retry in ${rateLimit.retryAfterSec}s.`,
+        retryAfterSec: rateLimit.retryAfterSec,
+      },
+      {
+        status: 429,
+        headers: {
+          'Retry-After': String(rateLimit.retryAfterSec),
+          'X-RateLimit-Limit': String(rateLimit.limit),
+          'X-RateLimit-Remaining': '0',
+        },
+      }
+    );
   }
 
   try {
@@ -124,7 +176,7 @@ export async function POST(request: NextRequest) {
       method: 'POST',
       headers: upstreamHeaders,
       body: JSON.stringify({
-        sender: brevoPayload.sender,
+        sender: { name: senderName, email: senderEmail },
         to: brevoPayload.to,
         subject: brevoPayload.subject,
         textContent: brevoPayload.textContent,

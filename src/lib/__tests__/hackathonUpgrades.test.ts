@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { POST as dispatchCoePost } from '@/app/api/dispatch/coe/route';
+import * as authGuard from '@/lib/security/authGuard';
+import { resetRateLimitStores } from '@/lib/security/rateLimit';
 import {
   buildPostMortemMarkdown,
   buildStructuredPostMortem,
@@ -207,15 +209,19 @@ describe('Brevo COE Email Dispatch Route (/api/dispatch/coe)', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', fetchSpy);
     fetchSpy.mockReset();
+    resetRateLimitStores();
   });
 
   afterEach(() => {
     process.env = { ...originalEnv };
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    resetRateLimitStores();
   });
 
-  it('returns clean dry-run preview payload when BREVO_API_KEY is unset', async () => {
+  it('returns clean dry-run preview payload when BREVO_API_KEY is unset and redacts personal BREVO_SENDER_EMAIL', async () => {
     delete process.env.BREVO_API_KEY;
+    process.env.BREVO_SENDER_EMAIL = 'private-owner@company-internal.io';
     const req = new NextRequest('http://localhost:3000/api/dispatch/coe', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -233,40 +239,53 @@ describe('Brevo COE Email Dispatch Route (/api/dispatch/coe)', () => {
     const json = (await res.json()) as {
       ok: boolean;
       mode: string;
-      payload: { subject: string; to: Array<{ email: string }> };
+      payload: { sender: { email: string }; subject: string; to: Array<{ email: string }> };
     };
     expect(res.status).toBe(200);
     expect(json.ok).toBe(true);
     expect(json.mode).toBe('dry-run');
+    expect(json.payload.sender.email).toBe('redacted-sender@example.org');
+    expect(json.payload.sender.email).not.toContain('private-owner@company-internal.io');
     expect(json.payload.to[0]?.email).toBe('sre-lead@example.org');
     expect(json.payload.subject).toContain('[Verified COE]');
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it('suppresses live Brevo email to dry-run for unauthenticated guest when sandbox is false', async () => {
+  it('suppresses Brevo email to dry-run for unauthenticated or fake-token requests even when sandbox is true', async () => {
     process.env.BREVO_API_KEY = 'xkeysib-synthetic-test-key';
-    const req = new NextRequest('http://localhost:3000/api/dispatch/coe', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        recipientEmail: 'oncall@example.org',
-        title: 'Auth 504 COE',
-        verdict: 'insufficient_evidence',
-        markdown: '# Escalated COE',
-        sandbox: false,
-      }),
-    });
+    const headerVariants: Array<Record<string, string>> = [
+      { 'Content-Type': 'application/json' },
+      { 'Content-Type': 'application/json', Authorization: 'Bearer fake.invalid.jwt' },
+    ];
+    for (const headers of headerVariants) {
+      const req = new NextRequest('http://localhost:3000/api/dispatch/coe', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          recipientEmail: 'oncall@example.org',
+          title: 'Auth 504 COE',
+          verdict: 'insufficient_evidence',
+          markdown: '# Escalated COE',
+          sandbox: true,
+        }),
+      });
 
-    const res = await dispatchCoePost(req);
-    const json = (await res.json()) as { ok: boolean; mode: string };
-    expect(res.status).toBe(200);
-    expect(json.ok).toBe(true);
-    expect(json.mode).toBe('dry-run');
+      const res = await dispatchCoePost(req);
+      const json = (await res.json()) as { ok: boolean; mode: string };
+      expect(res.status).toBe(200);
+      expect(json.ok).toBe(true);
+      expect(json.mode).toBe('dry-run');
+    }
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it('sends via Brevo API with X-Sib-Sandbox: drop when BREVO_API_KEY is configured and sandbox is true', async () => {
+  it('sends via Brevo API with X-Sib-Sandbox: drop ONLY when verified user and BREVO_API_KEY are set', async () => {
     process.env.BREVO_API_KEY = 'xkeysib-synthetic-test-key';
+    process.env.BREVO_SENDER_EMAIL = 'personal@private-domain.net';
+    vi.spyOn(authGuard, 'resolveVerifiedSessionUser').mockResolvedValue({
+      verified: true,
+      userId: 'usr_verified_1',
+    });
     fetchSpy.mockResolvedValue(
       new Response(JSON.stringify({ messageId: '<msg-sandbox-123@brevo.com>' }), {
         status: 201,
@@ -276,7 +295,10 @@ describe('Brevo COE Email Dispatch Route (/api/dispatch/coe)', () => {
 
     const req = new NextRequest('http://localhost:3000/api/dispatch/coe', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'x-forwarded-for': '203.0.113.10',
+      },
       body: JSON.stringify({
         recipientEmail: 'judge-demo@example.org',
         title: 'Checkout 502 Verified COE',
@@ -292,12 +314,14 @@ describe('Brevo COE Email Dispatch Route (/api/dispatch/coe)', () => {
       mode: string;
       sandbox: boolean;
       messageId: string;
+      payload: { sender: { email: string } };
     };
     expect(res.status).toBe(200);
     expect(json.ok).toBe(true);
     expect(json.mode).toBe('sandbox');
     expect(json.sandbox).toBe(true);
     expect(json.messageId).toBe('<msg-sandbox-123@brevo.com>');
+    expect(json.payload.sender.email).toBe('redacted-sender@example.org');
 
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     const [url, init] = fetchSpy.mock.calls[0];
@@ -305,6 +329,83 @@ describe('Brevo COE Email Dispatch Route (/api/dispatch/coe)', () => {
     const hdrs = (init?.headers ?? {}) as Record<string, string>;
     expect(hdrs['X-Sib-Sandbox']).toBe('drop');
     expect(hdrs['api-key']).toBe('xkeysib-synthetic-test-key');
+  });
+
+  it('enforces per-IP/per-user 5/min rate limit (HTTP 429) on verified Brevo sends', async () => {
+    process.env.BREVO_API_KEY = 'xkeysib-synthetic-test-key';
+    vi.spyOn(authGuard, 'resolveVerifiedSessionUser').mockResolvedValue({
+      verified: true,
+      userId: 'usr_ratelimit_1',
+    });
+    fetchSpy.mockImplementation(
+      async () =>
+        new Response(JSON.stringify({ messageId: '<msg-ok@brevo.com>' }), {
+          status: 201,
+          headers: { 'Content-Type': 'application/json' },
+        })
+    );
+
+    for (let i = 0; i < 5; i++) {
+      const okReq = new NextRequest('http://localhost:3000/api/dispatch/coe', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-forwarded-for': '203.0.113.55',
+        },
+        body: JSON.stringify({
+          recipientEmail: 'judge-demo@example.org',
+          markdown: '# Verified COE Markdown',
+          sandbox: true,
+        }),
+      });
+      const res = await dispatchCoePost(okReq);
+      expect(res.status).toBe(200);
+    }
+
+    const blockedReq = new NextRequest('http://localhost:3000/api/dispatch/coe', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-forwarded-for': '203.0.113.55',
+      },
+      body: JSON.stringify({
+        recipientEmail: 'judge-demo@example.org',
+        markdown: '# Verified COE Markdown',
+        sandbox: true,
+      }),
+    });
+    const blockedRes = await dispatchCoePost(blockedReq);
+    const blockedJson = (await blockedRes.json()) as { ok: boolean; error: string };
+    expect(blockedRes.status).toBe(429);
+    expect(blockedJson.ok).toBe(false);
+    expect(blockedJson.error).toContain('Too Many Requests');
+    expect(blockedRes.headers.get('Retry-After')).toBeTruthy();
+    expect(fetchSpy).toHaveBeenCalledTimes(5);
+  });
+
+  it('blocks authenticated users from emailing arbitrary non-allowlisted addresses with HTTP 403', async () => {
+    process.env.BREVO_API_KEY = 'xkeysib-synthetic-test-key';
+    vi.spyOn(authGuard, 'resolveVerifiedSessionUser').mockResolvedValue({
+      verified: true,
+      userId: 'usr_domain_check',
+    });
+
+    const req = new NextRequest('http://localhost:3000/api/dispatch/coe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        recipientEmail: 'arbitrary-target@external-domain.net',
+        markdown: '# Verified COE Markdown',
+        sandbox: true,
+      }),
+    });
+
+    const res = await dispatchCoePost(req);
+    const json = (await res.json()) as { ok: boolean; error: string };
+    expect(res.status).toBe(403);
+    expect(json.ok).toBe(false);
+    expect(json.error).toContain('Recipient domain is not permitted');
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it('rejects malformed recipient emails and empty markdown payloads with HTTP 400', async () => {

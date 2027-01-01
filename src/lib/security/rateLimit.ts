@@ -50,6 +50,7 @@ const bedrockGlobalStore = new Map<string, CounterWindow>();
 const gen3SignUpStore = new Map<string, CounterWindow>();
 const gen3ResendStore = new Map<string, CounterWindow>();
 const gen3SignInStore = new Map<string, CounterWindow>();
+const coeDispatchStore = new Map<string, CounterWindow>();
 
 let sharedExecutorOverride: SharedRateLimitExecutor | null = null;
 let cachedBackendUrl = '';
@@ -621,6 +622,24 @@ export async function checkGen3AuthRateLimitAsync(
   return evaluateDualKeysAsync(`gen3-auth:${action}`, store, ipOnlyKeys, config, now);
 }
 
+export function getCoeDispatchRateLimitConfig(): RateLimitBucketConfig {
+  return {
+    windowMs: parsePositiveIntEnv('OPSTRACE_COE_DISPATCH_WINDOW_MS', 60_000),
+    maxRequests: parsePositiveIntEnv('OPSTRACE_COE_DISPATCH_RATE_LIMIT', 5),
+  };
+}
+
+/**
+ * Lightweight in-memory per-IP / per-user rate limit protecting live/sandbox Brevo COE sends.
+ */
+export function checkCoeDispatchRateLimit(
+  keys: ClientRateKeys,
+  config = getCoeDispatchRateLimitConfig(),
+  now = Date.now()
+): RateLimitDecision {
+  return evaluateDualKeys(coeDispatchStore, keys, config, now);
+}
+
 export function resetRateLimitStores(): void {
   publicApiStore.clear();
   bedrockIpStore.clear();
@@ -629,5 +648,6 @@ export function resetRateLimitStores(): void {
   gen3SignUpStore.clear();
   gen3ResendStore.clear();
   gen3SignInStore.clear();
+  coeDispatchStore.clear();
   sharedExecutorOverride = null;
 }
