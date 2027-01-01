@@ -47,6 +47,7 @@ export type StoryStepId = 'alert' | 'investigate' | 'add-evidence' | 'verdict' |
 
 interface StoryFlowProps {
   isSignedIn?: boolean;
+  isHydrated?: boolean;
   currentStep: StoryStepId;
   isRunning: boolean;
   errorMessage: string | null;
@@ -89,13 +90,13 @@ function sanitizePlainStoryText(text: string): string {
 }
 
 function renderHighlightedAlertLine(line: string): React.ReactNode {
-  const token = 'JWKSFetchTimeout';
-  const idx = line.indexOf(token);
-  if (idx === -1) {
+  const match = /\b(CRITICAL|ERROR|status=504)\b/.exec(line);
+  if (!match || match.index === undefined) {
     return line;
   }
-  const before = line.slice(0, idx);
-  const after = line.slice(idx + token.length);
+  const token = match[0];
+  const before = line.slice(0, match.index);
+  const after = line.slice(match.index + token.length);
   return (
     <>
       {before}
@@ -109,6 +110,7 @@ function renderHighlightedAlertLine(line: string): React.ReactNode {
 
 export function StoryFlow({
   isSignedIn = false,
+  isHydrated = true,
   currentStep,
   isRunning,
   errorMessage,
@@ -248,8 +250,10 @@ export function StoryFlow({
     return pool.find((c) => c.id === selectedCitationId) ?? null;
   }, [selectedCitationId, step2Result, step4Result]);
 
+  const controlsDisabled = isRunning || !isHydrated;
+
   function canJumpTo(idx: number): boolean {
-    if (isRunning) return false;
+    if (controlsDisabled) return false;
     if (idx === 0) return true;
     if (idx === 1) return Boolean(step2Result);
     if (idx === 2) return Boolean(step2Result);
@@ -272,6 +276,7 @@ export function StoryFlow({
         ref={customFileRef}
         type="file"
         multiple
+        disabled={controlsDisabled}
         accept=".md,.txt,.json,.log"
         onChange={(e) => {
           const files = e.target.files;
@@ -333,8 +338,9 @@ export function StoryFlow({
 
         <button
           type="button"
+          disabled={controlsDisabled}
           onClick={onSkipStory}
-          className="ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-2.5 py-1 font-sans text-[11px] font-medium text-[#171715] transition-colors hover:bg-[#F6F5F1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
+          className="ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-2.5 py-1 font-sans text-[11px] font-medium text-[#171715] transition-colors hover:bg-[#F6F5F1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715] disabled:cursor-not-allowed disabled:opacity-60"
         >
           <SkipForward className="h-3 w-3 text-[#57554E]" />
           <span>Skip story</span>
@@ -412,7 +418,7 @@ export function StoryFlow({
 
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#D6D3CB] pt-2.5 font-mono text-[11px] text-[#625F58]">
                     <span>svc=token-service · db_pool=12/50 · redis_p99=1.8ms</span>
-                    <span>highlight: JWKSFetchTimeout</span>
+                    <span>lines to check</span>
                   </div>
                 </div>
 
@@ -426,20 +432,20 @@ export function StoryFlow({
 
                     <div className="space-y-2.5">
                       <h1 className="font-sans text-xl sm:text-2xl font-semibold tracking-[-0.02em] leading-snug text-[#171715]">
-                        auth-edge-prod — 19.2% HTTP 504 (JWKSFetchTimeout)
+                        auth-edge-prod: 19.2% of login requests are returning HTTP 504
                       </h1>
                       <p className="font-sans text-sm leading-relaxed text-[#57554E]">
-                        token-service is returning 504s. Restarting Postgres won&apos;t fix a TLS
-                        handshake timeout. Check which log lines are cited before acting.
+                        You&apos;re the only engineer on call. Restarting the database is tempting.
+                        See what the evidence supports first.
                       </p>
                     </div>
 
                     <div className="space-y-2 pt-1">
                       <button
                         type="button"
-                        disabled={isRunning}
+                        disabled={controlsDisabled}
                         onClick={() => void onStartIncident()}
-                        className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-[2px] border border-[#171715] bg-[#171715] px-4 py-2.5 font-sans text-sm font-medium text-[#F6F5F1] transition-colors hover:bg-[#2F2E2A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFFFFF] disabled:opacity-50"
+                        className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-[2px] border border-[#171715] bg-[#171715] px-4 py-2.5 font-sans text-sm font-medium text-[#F6F5F1] transition-colors hover:bg-[#2F2E2A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFFFFF] disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         {isRunning ? (
                           <>
@@ -474,9 +480,9 @@ export function StoryFlow({
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <button
                         type="button"
-                        disabled={isRunning}
+                        disabled={controlsDisabled}
                         onClick={onTryCheckout502}
-                        className="flex items-center gap-2 rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] px-3 py-2 text-left font-sans text-xs font-medium text-[#171715] transition-colors hover:border-[#171715] hover:bg-[#EFECE6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715] disabled:opacity-50"
+                        className="flex items-center gap-2 rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] px-3 py-2 text-left font-sans text-xs font-medium text-[#171715] transition-colors hover:border-[#171715] hover:bg-[#EFECE6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715] disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         <Activity className="h-3.5 w-3.5 shrink-0 text-[#B91C1C]" />
                         <span>Checkout 502 (PgBouncer)</span>
@@ -484,9 +490,9 @@ export function StoryFlow({
 
                       <button
                         type="button"
-                        disabled={isRunning}
+                        disabled={controlsDisabled}
                         onClick={() => customFileRef.current?.click()}
-                        className="flex items-center gap-2 rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] px-3 py-2 text-left font-sans text-xs font-medium text-[#171715] transition-colors hover:border-[#171715] hover:bg-[#EFECE6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715] disabled:opacity-50"
+                        className="flex items-center gap-2 rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] px-3 py-2 text-left font-sans text-xs font-medium text-[#171715] transition-colors hover:border-[#171715] hover:bg-[#EFECE6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715] disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         <FileUp className="h-3.5 w-3.5 shrink-0 text-[#171715]" />
                         <span>Upload custom log</span>

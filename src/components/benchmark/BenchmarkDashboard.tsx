@@ -40,6 +40,7 @@ import {
 import { HELD_OUT_V2_CASES } from '@/data/heldOutV2';
 import type { RealModelGateReport } from '@/lib/verify/realModelGate';
 import { TOTAL_VITEST_SUITES, TOTAL_VITEST_TESTS } from '@/lib/verify/testCounts';
+import { useIsHydrated } from '@/lib/useIsHydrated';
 import { cn } from '@/lib/utils';
 
 type FilterMode = 'all' | 'diagnosed' | 'refused' | 'negation';
@@ -49,6 +50,7 @@ export function BenchmarkDashboard({
 }: {
   realModelGateResults?: RealModelGateReport | null;
 }) {
+  const isHydrated = useIsHydrated();
   const [filter, setFilter] = useState<FilterMode>('all');
   const [expandedId, setExpandedId] = useState<string | null>('bm-lambda-bare-timeout');
   const [selectedStageStep, setSelectedStageStep] = useState<number>(2);
@@ -70,7 +72,10 @@ export function BenchmarkDashboard({
     EVIDENCE_LOOP_STAGES.find((s) => s.step === selectedStageStep) ?? EVIDENCE_LOOP_STAGES[1];
 
   return (
-    <div className="min-h-dvh w-full overflow-x-hidden bg-[#F6F5F1] text-[#171715]">
+    <div
+      data-hydrated={isHydrated ? 'true' : 'false'}
+      className="min-h-dvh w-full overflow-x-hidden bg-[#F6F5F1] text-[#171715]"
+    >
       {/* Minimal Top Bar */}
       <header className="sticky top-0 z-20 flex h-12 w-full items-center justify-between gap-2 border-b border-[#D6D3CB] bg-[#EFECE6]/95 px-3 sm:px-6 backdrop-blur">
         <div className="flex min-w-0 items-center gap-3">
@@ -211,9 +216,10 @@ export function BenchmarkDashboard({
                 <button
                   key={stage.step}
                   type="button"
+                  disabled={!isHydrated}
                   onClick={() => setSelectedStageStep(stage.step)}
                   className={cn(
-                    'relative flex flex-col items-start gap-1.5 rounded-[2px] border p-3.5 text-left transition-colors',
+                    'relative flex flex-col items-start gap-1.5 rounded-[2px] border p-3.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-75',
                     stage.highlight
                       ? isSelected
                         ? 'border-[#9A3412] bg-[#FFFBEB]'
@@ -726,9 +732,10 @@ export function BenchmarkDashboard({
                 <button
                   key={key}
                   type="button"
+                  disabled={!isHydrated}
                   onClick={() => setFilter(key)}
                   className={cn(
-                    'rounded-[2px] border px-3 py-1 font-sans text-xs font-medium transition-colors',
+                    'rounded-[2px] border px-3 py-1 font-sans text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-75',
                     filter === key
                       ? 'border-[#171715] bg-[#171715] text-[#F6F5F1]'
                       : 'border-[#D6D3CB] bg-[#F6F5F1] text-[#57554E] hover:border-[#171715] hover:text-[#171715]'
@@ -752,8 +759,9 @@ export function BenchmarkDashboard({
                 >
                   <button
                     type="button"
+                    disabled={!isHydrated}
                     onClick={() => setExpandedId((curr) => (curr === entry.id ? null : entry.id))}
-                    className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+                    className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left disabled:cursor-not-allowed disabled:opacity-80"
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
                       {isExpanded ? (

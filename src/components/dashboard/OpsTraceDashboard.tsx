@@ -45,6 +45,7 @@ import {
   runControlVerification,
 } from '@/lib/incident/verification';
 import { createId } from '@/lib/utils';
+import { useIsHydrated } from '@/lib/useIsHydrated';
 import {
   AnalyzeIncidentResponse,
   AuthUser,
@@ -63,6 +64,7 @@ import {
 } from '@/types/opstrace';
 
 function OpsTraceDashboardInner() {
+  const isHydrated = useIsHydrated();
   const [isBootstrapping, setIsBootstrapping] = useState(true);
   const [mode, setMode] = useState<ExecutionMode>('local');
   const [health, setHealth] = useState<RuntimeHealth | null>(null);
@@ -83,6 +85,7 @@ function OpsTraceDashboardInner() {
 
   const [selectedScenarioId, setSelectedScenarioId] = useState<DemoScenarioId>('checkout-502');
   const pendingScenarioRef = useRef<DemoScenarioId | null>(null);
+  const userSelectedStoryStepRef = useRef(false);
   const [storyStep, setStoryStep] = useState<StoryStepId | null>('alert');
   const [isStoryRunning, setIsStoryRunning] = useState(false);
   const [storyError, setStoryError] = useState<string | null>(null);
@@ -362,69 +365,89 @@ function OpsTraceDashboardInner() {
     async function bootstrap() {
       let detectedMode: ExecutionMode = 'local';
       let detectedProvider: RuntimeHealth['backendProvider'] = 'local';
+      const healthTimeout = new AbortController();
+      const healthTimer = window.setTimeout(() => healthTimeout.abort(), 8000);
       try {
-        const res = await fetch('/api/health', { cache: 'no-store' });
-        if (res.ok) {
-          const data = (await res.json()) as RuntimeHealth;
-          if (!cancelled) {
-            setHealth(data);
-            if (data.backendStatus === 'waking' || data.backendStatus === 'ready') {
-              setAwsBackendState(data.backendStatus);
-            }
-            detectedProvider = data.backendProvider;
-            if (data.recommendedMode === 'aws') {
-              try {
-                const existingAwsUser = await getBackendService(
-                  'aws',
-                  data.backendProvider
-                ).getCurrentUser();
-                detectedMode = existingAwsUser ? 'aws' : 'local';
-              } catch (err) {
-                // If an active AWS session hits a waking backend, stay in AWS mode and retry cleanly.
-                detectedMode = isBackendWakingError(err) ? 'aws' : 'local';
+        try {
+          const res = await fetch('/api/health', {
+            cache: 'no-store',
+            signal: healthTimeout.signal,
+          });
+          if (res.ok) {
+            const data = (await res.json()) as RuntimeHealth;
+            if (!cancelled) {
+              setHealth(data);
+              if (data.backendStatus === 'waking' || data.backendStatus === 'ready') {
+                setAwsBackendState(data.backendStatus);
               }
+              detectedProvider = data.backendProvider;
+              if (data.recommendedMode === 'aws') {
+                try {
+                  const existingAwsUser = await Promise.race([
+                    getBackendService('aws', data.backendProvider).getCurrentUser(),
+                    new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 8000)),
+                  ]);
+                  detectedMode = existingAwsUser ? 'aws' : 'local';
+                } catch (err) {
+                  // If an active AWS session hits a waking backend, stay in AWS mode and retry cleanly.
+                  detectedMode = isBackendWakingError(err) ? 'aws' : 'local';
+                }
+              } else {
+                detectedMode = 'local';
+              }
+            }
+          }
+        } catch {
+          // Initial health check error only defaults when not already committed to AWS mode
+        }
+
+        if (!cancelled) {
+          const params =
+            typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+          const rawScenario = params?.get('scenario');
+          const scenarioParam: DemoScenarioId | null =
+            rawScenario === 'auth-timeout-ambiguous' || rawScenario === 'checkout-502'
+              ? rawScenario
+              : null;
+          const initialWorkspaceId =
+            scenarioParam === 'auth-timeout-ambiguous' ? AUTH_WORKSPACE_ID : DEMO_WORKSPACE_ID;
+
+          setMode(detectedMode);
+          let hasPersistedAwsSessions = false;
+          try {
+            hasPersistedAwsSessions = await Promise.race([
+              hydrateWorkspaceData(
+                detectedMode,
+                detectedMode === 'aws' ? undefined : initialWorkspaceId,
+                detectedMode !== 'aws',
+                detectedProvider
+              ),
+              new Promise<boolean>((resolve) => window.setTimeout(() => resolve(false), 10_000)),
+            ]);
+          } catch {
+            hasPersistedAwsSessions = false;
+          }
+
+          if (!cancelled && !userSelectedStoryStepRef.current) {
+            if (scenarioParam) {
+              setSelectedScenarioId(scenarioParam);
+              pendingScenarioRef.current = scenarioParam;
+              setStoryStep(null);
+              setIsSidebarOpen(typeof window !== 'undefined' && window.innerWidth >= 1280);
+            } else if (detectedMode === 'aws' && hasPersistedAwsSessions) {
+              setStoryStep(null);
+              setIsSidebarOpen(typeof window !== 'undefined' && window.innerWidth >= 768);
             } else {
-              detectedMode = 'local';
+              setStoryStep('alert');
+              setIsSidebarOpen(false);
             }
           }
         }
-      } catch {
-        // Initial health check error only defaults when not already committed to AWS mode
-      }
-
-      if (!cancelled) {
-        const params =
-          typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
-        const rawScenario = params?.get('scenario');
-        const scenarioParam: DemoScenarioId | null =
-          rawScenario === 'auth-timeout-ambiguous' || rawScenario === 'checkout-502'
-            ? rawScenario
-            : null;
-        const initialWorkspaceId =
-          scenarioParam === 'auth-timeout-ambiguous' ? AUTH_WORKSPACE_ID : DEMO_WORKSPACE_ID;
-
-        setMode(detectedMode);
-        const hasPersistedAwsSessions = await hydrateWorkspaceData(
-          detectedMode,
-          detectedMode === 'aws' ? undefined : initialWorkspaceId,
-          detectedMode !== 'aws',
-          detectedProvider
-        );
-
-        if (scenarioParam) {
-          setSelectedScenarioId(scenarioParam);
-          pendingScenarioRef.current = scenarioParam;
-          setStoryStep(null);
-          setIsSidebarOpen(typeof window !== 'undefined' && window.innerWidth >= 1280);
-        } else if (detectedMode === 'aws' && hasPersistedAwsSessions) {
-          setStoryStep(null);
-          setIsSidebarOpen(typeof window !== 'undefined' && window.innerWidth >= 768);
-        } else {
-          setStoryStep('alert');
-          setIsSidebarOpen(false);
+      } finally {
+        window.clearTimeout(healthTimer);
+        if (!cancelled) {
+          setIsBootstrapping(false);
         }
-
-        if (!cancelled) setIsBootstrapping(false);
       }
     }
     void bootstrap();
@@ -1195,22 +1218,30 @@ function OpsTraceDashboardInner() {
     }));
 
     const authHeaders = await getClientAuthHeaders();
-    const response = await fetch('/api/analyze', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...authHeaders,
-      },
-      body: JSON.stringify({
-        workspaceId: AUTH_TIMEOUT_WORKSPACE.id,
-        workspaceName: AUTH_TIMEOUT_WORKSPACE.name,
-        query,
-        documents: payloadDocs,
-        history: [],
-        preferLocalEngine: mode === 'local' && !health?.llmConfigured,
-        useLiveCloudWatch: mode === 'aws' && health?.ingestionMode === 'LIVE',
-      }),
-    });
+    const analyzeController = new AbortController();
+    const analyzeTimer = window.setTimeout(() => analyzeController.abort(), 25_000);
+    let response: Response;
+    try {
+      response = await fetch('/api/analyze', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...authHeaders,
+        },
+        signal: analyzeController.signal,
+        body: JSON.stringify({
+          workspaceId: AUTH_TIMEOUT_WORKSPACE.id,
+          workspaceName: AUTH_TIMEOUT_WORKSPACE.name,
+          query,
+          documents: payloadDocs,
+          history: [],
+          preferLocalEngine: mode === 'local' && !health?.llmConfigured,
+          useLiveCloudWatch: mode === 'aws' && health?.ingestionMode === 'LIVE',
+        }),
+      });
+    } finally {
+      window.clearTimeout(analyzeTimer);
+    }
 
     if (!response.ok) {
       const errPayload = (await response.json().catch(() => ({}))) as { error?: string };
@@ -1224,6 +1255,7 @@ function OpsTraceDashboardInner() {
 
   async function handleStartStoryIncident() {
     if (isStoryRunning) return;
+    userSelectedStoryStepRef.current = true;
     setIsStoryRunning(true);
     setStoryError(null);
     setStoryStep4Result(null);
@@ -1245,6 +1277,7 @@ function OpsTraceDashboardInner() {
     sourceKind: 'simulated-dns' | 'simulated-noisy' | 'custom-paste'
   ) {
     if (isStoryRunning) return;
+    userSelectedStoryStepRef.current = true;
     const outputBytes = new Blob([rawOutput]).size;
     if (outputBytes > MAX_PASTED_LOG_BYTES) {
       setStoryError(
@@ -1293,12 +1326,14 @@ function OpsTraceDashboardInner() {
   }
 
   function handleSkipStory() {
+    userSelectedStoryStepRef.current = true;
     setStoryStep(null);
     setStoryError(null);
     restoreSidebarAfterStory();
   }
 
   async function handleFinishStory() {
+    userSelectedStoryStepRef.current = true;
     const finalResult = storyStep4Result ?? storyStep2Result;
     setStoryStep(null);
     setStoryError(null);
@@ -1442,6 +1477,7 @@ function OpsTraceDashboardInner() {
     }
 
     setStoryStep(null);
+    userSelectedStoryStepRef.current = true;
     restoreSidebarAfterStory();
     const nextDocs = [...uploadedDocs, ...documents];
     setDocuments(nextDocs);
@@ -1456,11 +1492,15 @@ function OpsTraceDashboardInner() {
     );
   }
 
+  const isReadyForInteraction = isHydrated && !isBootstrapping;
   const isStoryActive = storyStep !== null;
   const isSignedIn = Boolean(user && mode === 'aws' && user.provider !== 'local');
 
   return (
-    <div className="flex h-dvh w-full overflow-hidden overflow-x-hidden bg-[#F6F5F1] text-[#171715]">
+    <div
+      data-hydrated={isReadyForInteraction ? 'true' : 'false'}
+      className="flex h-dvh w-full overflow-hidden overflow-x-hidden bg-[#F6F5F1] text-[#171715]"
+    >
       {!isStoryActive && isSidebarOpen && (
         <Sidebar
           isSignedIn={isSignedIn}
@@ -1511,6 +1551,7 @@ function OpsTraceDashboardInner() {
           awsBackendState={awsBackendState}
           user={user}
           isSidebarOpen={isSidebarOpen}
+          isHydrated={isReadyForInteraction}
           hideSidebarToggle={isStoryActive}
           hideModeToggle={isStoryActive}
           onToggleSidebar={() => setIsSidebarOpen((v) => !v)}
@@ -1566,6 +1607,7 @@ function OpsTraceDashboardInner() {
           {isStoryActive && storyStep ? (
             <StoryFlow
               isSignedIn={isSignedIn}
+              isHydrated={isReadyForInteraction}
               currentStep={storyStep}
               isRunning={isStoryRunning}
               errorMessage={storyError}
@@ -1574,11 +1616,15 @@ function OpsTraceDashboardInner() {
               combinedDocs={storyCombinedDocs}
               evidenceSourceKind={storyEvidenceKind}
               onStartIncident={handleStartStoryIncident}
-              onSelectStep={(step) => setStoryStep(step)}
+              onSelectStep={(step) => {
+                userSelectedStoryStepRef.current = true;
+                setStoryStep(step);
+              }}
               onRunCombinedEvidence={handleStoryRunCombinedEvidence}
               onSkipStory={handleSkipStory}
               onFinishStory={() => void handleFinishStory()}
               onTryCheckout502={() => {
+                userSelectedStoryStepRef.current = true;
                 setStoryStep(null);
                 setStoryError(null);
                 restoreSidebarAfterStory();

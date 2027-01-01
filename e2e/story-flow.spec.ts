@@ -50,6 +50,7 @@ async function runAxeCriticalCheck(page: Page, label: string): Promise<AxeResult
 
 test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () => {
   test('serves SSR HTML + security headers on /, renders /about and ordered /benchmark', async ({
+    browser,
     page,
     request,
   }) => {
@@ -61,10 +62,11 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
     expect(headers['x-content-type-options']).toBe('nosniff');
 
     const html = await res.text();
-    expect(html).toContain('auth-edge-prod — 19.2% HTTP 504 (JWKSFetchTimeout)');
-    expect(html).toContain('token-service is returning 504s.');
-    expect(html).toContain('fix a TLS handshake timeout.');
-    expect(html).toContain('Check which log lines are cited before acting.');
+    expect(html).toContain('auth-edge-prod: 19.2% of login requests are returning HTTP 504');
+    expect(html).toContain('Restarting the database is tempting.');
+    expect(html).toContain('See what the evidence supports first.');
+    expect(html).toContain('lines to check');
+    expect(html).toContain('Verify an AI answer');
     expect(html).toContain('simulated fixture');
     expect(html).toContain('No sign-up needed.');
     expect(html).toContain(
@@ -77,11 +79,34 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
     expect(html).toContain('Already asked an AI? Check its answer against your logs');
     expect(html).toContain('Amazon Bedrock integration is disabled and not benchmarked');
 
+    // Verify SSR controls stay disabled before hydration while native links work with JS disabled
+    const noJsCtx = await browser.newContext({ javaScriptEnabled: false });
+    const noJsPage = await noJsCtx.newPage();
+    try {
+      await noJsPage.goto('/', { waitUntil: 'domcontentloaded' });
+      await expect(
+        noJsPage.getByRole('heading', {
+          name: /auth-edge-prod: 19\.2% of login requests are returning HTTP 504/i,
+        })
+      ).toBeVisible();
+      await expect(noJsPage.getByRole('button', { name: /Open incident logs/i })).toBeDisabled();
+      await expect(noJsPage.getByRole('button', { name: /Skip story/i })).toBeDisabled();
+      await noJsPage.getByRole('link', { name: /Verify an AI answer/i }).click();
+      await expect(noJsPage).toHaveURL(/\/verify$/);
+      await expect(
+        noJsPage.getByRole('heading', { level: 1, name: /Verify an AI answer/i })
+      ).toBeVisible();
+      await expect(noJsPage.getByRole('button', { name: 'Load sample log' })).toBeDisabled();
+    } finally {
+      await noJsCtx.close();
+    }
+
     await page.goto('/about', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { name: /Architecture, Proof, Real Cost/i })).toBeVisible();
     await runAxeCriticalCheck(page, '/about');
 
     await page.goto('/benchmark', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
     const h2Texts = await page.locator('main h2').allTextContents();
     const idx1 = h2Texts.findIndex((t) => t.includes('1. Pre-Registered 15-Case Untuned Baseline'));
     const idx2 = h2Texts.findIndex((t) => t.includes('2. Held-Out v2'));
@@ -92,6 +117,8 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
     await expect(
       page.getByText(/Rules written with knowledge of these cases; measures coverage, not generalization/i).first()
     ).toBeVisible();
+    await page.getByRole('button', { name: /Refused \(/i }).click();
+    await page.getByRole('button', { name: /All \(/i }).click();
     await runAxeCriticalCheck(page, '/benchmark');
   });
 
@@ -100,10 +127,21 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
   }) => {
     const internalEnumRe = /\b(insufficient_evidence|no_failure_signature_found|refuted_alternative)\b/;
 
-    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
     await expect(
-      page.getByRole('heading', { name: /auth-edge-prod — 19\.2% HTTP 504 \(JWKSFetchTimeout\)/i })
+      page.getByRole('heading', {
+        name: /auth-edge-prod: 19\.2% of login requests are returning HTTP 504/i,
+      })
     ).toBeVisible();
+    await expect(page.getByText(/Restarting the database is tempting\./i)).toBeVisible();
+    await expect(page.getByText('lines to check', { exact: true })).toBeVisible();
+    const topVerifyLink = page.getByRole('link', { name: 'Verify an AI answer' });
+    await expect(topVerifyLink).toBeVisible();
+    await expect(topVerifyLink).toHaveAttribute(
+      'title',
+      'Redact logs locally and verify an external AI JSON response'
+    );
     await expect(page.locator('body')).not.toHaveText(internalEnumRe);
     await runAxeCriticalCheck(page, '/ (Step 1: Alert)');
 
@@ -147,6 +185,7 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
     page,
   }) => {
     await page.goto('/?scenario=checkout-502', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
     await expect(page.getByLabel('Delete workspace checkout-core-prod')).toBeVisible({
       timeout: 15_000,
     });
@@ -249,6 +288,7 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
     });
 
     await page.goto('/?scenario=checkout-502', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
     const awsDeleteWs = page.getByLabel('Delete workspace aws-err-ws').first();
     await expect(awsDeleteWs).toBeVisible({ timeout: 15_000 });
     await awsDeleteWs.click();
@@ -290,7 +330,8 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
     });
     page.on('pageerror', (err) => pageErrors.push(String(err)));
 
-    await page.goto('/?scenario=checkout-502', { waitUntil: 'networkidle' });
+    await page.goto('/?scenario=checkout-502', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
     await page.getByRole('button', { name: /AWS · Auth\/DB/i }).click();
     const authDialog = page.getByRole('dialog');
     await expect(authDialog).toBeVisible({ timeout: 10_000 });
@@ -316,7 +357,8 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
     });
     await expect(page.getByText('csp-persist-check.log')).toBeVisible({ timeout: 15_000 });
 
-    await page.reload({ waitUntil: 'networkidle' });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
     await expect(page.getByRole('button', { name: wsName, exact: true })).toBeVisible({
       timeout: 15_000,
     });
@@ -368,7 +410,8 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
       });
     });
 
-    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
     await page.getByRole('button', { name: /Skip story/i }).click();
     await page.evaluate(() => window.localStorage.clear());
 
@@ -510,7 +553,8 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
       await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
     });
 
-    await page.goto('/?scenario=checkout-502', { waitUntil: 'networkidle' });
+    await page.goto('/?scenario=checkout-502', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
     await page.getByRole('button', { name: /AWS · Auth\/DB/i }).click();
     const authDialog = page.getByRole('dialog');
     await expect(authDialog).toBeVisible({ timeout: 10_000 });
@@ -559,5 +603,82 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
     await page.getByRole('button', { name: 'Create' }).click();
     await expect(page.getByRole('button', { name: 'race-ws', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'checkout-core-prod', exact: true })).toBeVisible();
+  });
+
+  test('disables story controls until bootstrap completes, clears on health failure, and preserves immediate Skip story / Open incident logs choice', async ({
+    page,
+  }) => {
+    let releaseHealth: (() => void) | null = null;
+    let healthGate = new Promise<void>((resolve) => {
+      releaseHealth = resolve;
+    });
+    let healthStatus = 200;
+
+    await page.route('**/api/health', async (route) => {
+      await healthGate;
+      await route.fulfill({
+        status: healthStatus,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          healthStatus === 200
+            ? {
+                amplifyConfigured: false,
+                gen3Configured: false,
+                backendProvider: 'local',
+                backendStatus: 'ready',
+                llmConfigured: false,
+                llmProvider: 'local-engine',
+                cloudwatchConfigured: false,
+                ingestionMode: 'SIMULATED',
+                allowDemoMode: true,
+                forceLocalMode: true,
+                recommendedMode: 'local',
+              }
+            : { error: 'Simulated health error' }
+        ),
+      });
+    });
+
+    // Part A: gated bootstrap -> controls disabled until data-hydrated="true" -> Skip story preserved
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('[data-hydrated="false"]')).toBeVisible();
+    const skipBtn = page.getByRole('button', { name: /Skip story/i });
+    const startBtn = page.getByRole('button', { name: /Open incident logs/i });
+    await expect(skipBtn).toBeDisabled();
+    await expect(startBtn).toBeDisabled();
+
+    releaseHealth!();
+    await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
+    await expect(skipBtn).toBeEnabled();
+    await skipBtn.click();
+    await expect(
+      page.getByRole('heading', { name: /What incident are we investigating\?/i })
+    ).toBeVisible();
+    await expect(
+      page.getByRole('heading', {
+        name: /auth-edge-prod: 19\.2% of login requests are returning HTTP 504/i,
+      })
+    ).toHaveCount(0);
+
+    // Part B: gated bootstrap -> Open incident logs preserved (Step 2 Investigate)
+    healthGate = new Promise<void>((resolve) => {
+      releaseHealth = resolve;
+    });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('[data-hydrated="false"]')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Open incident logs/i })).toBeDisabled();
+    releaseHealth!();
+    await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
+    await page.getByRole('button', { name: /Open incident logs/i }).click();
+    await expect(
+      page.getByRole('heading', { name: /Why OpsTrace stopped before naming a cause/i })
+    ).toBeVisible({ timeout: 25_000 });
+
+    // Part C: health failure must not leave controls disabled indefinitely
+    healthStatus = 500;
+    healthGate = Promise.resolve();
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Open incident logs/i })).toBeEnabled();
   });
 });

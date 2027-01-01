@@ -12,6 +12,7 @@ interface TopBarProps {
   awsBackendState?: 'ready' | 'waking' | 'unknown';
   user: AuthUser | null;
   isSidebarOpen: boolean;
+  isHydrated?: boolean;
   hideSidebarToggle?: boolean;
   hideModeToggle?: boolean;
   onToggleSidebar: () => void;
@@ -27,6 +28,7 @@ export function TopBar({
   awsBackendState = 'unknown',
   user,
   isSidebarOpen,
+  isHydrated = true,
   hideSidebarToggle = false,
   hideModeToggle = false,
   onToggleSidebar,
@@ -47,15 +49,16 @@ export function TopBar({
     : 'AWS Amplify persistence not configured on this environment — Local Demo Mode active';
 
   return (
-    <header className="flex h-11 w-full min-w-0 shrink-0 items-center justify-between gap-2 border-b border-[#D6D3CB] bg-[#EFECE6] px-3 overflow-hidden">
-      <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden text-xs">
+    <header className="flex h-11 w-full min-w-0 shrink-0 items-center justify-between gap-1 sm:gap-2 border-b border-[#D6D3CB] bg-[#EFECE6] px-2 sm:px-3">
+      <div className="flex min-w-0 shrink-0 sm:flex-1 items-center gap-1 sm:gap-1.5 text-xs">
         {!hideSidebarToggle && (
           <button
             type="button"
+            disabled={!isHydrated}
             onClick={onToggleSidebar}
             aria-label={isSidebarOpen ? 'Collapse workspace sidebar' : 'Expand workspace sidebar'}
             title={isSidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] text-[#57554E] transition-colors hover:bg-[#FFFFFF] hover:text-[#171715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
+            className="inline-flex h-6 w-6 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-[2px] text-[#57554E] transition-colors hover:bg-[#FFFFFF] hover:text-[#171715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715] disabled:cursor-not-allowed disabled:opacity-60"
           >
             <PanelLeft className="h-3.5 w-3.5" />
           </button>
@@ -69,13 +72,17 @@ export function TopBar({
         </span>
       </div>
 
-      <div className="flex shrink-0 items-center gap-1 sm:gap-1.5 whitespace-nowrap">
+      <div className="flex min-w-0 items-center gap-1 sm:gap-1.5 whitespace-nowrap">
         <Link
           href="/verify"
+          aria-label="Verify an AI answer"
           title="Redact logs locally and verify an external AI JSON response"
           className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-1.5 sm:px-2 py-0.5 font-sans text-[11px] font-medium text-[#171715] transition-colors hover:border-[#171715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
         >
-          <span>Verify</span>
+          <span className="sm:hidden" aria-hidden="true">
+            Verify AI
+          </span>
+          <span className="hidden sm:inline">Verify an AI answer</span>
         </Link>
 
         <Link
@@ -88,11 +95,12 @@ export function TopBar({
 
         <Link
           href="/benchmark"
+          aria-label="Benchmark"
           title="View 15-log evaluation & reliability scorecard"
           className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-1.5 sm:px-2 py-0.5 font-sans text-[11px] font-medium text-[#171715] transition-colors hover:border-[#171715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
         >
           <BarChart3 className="h-3 w-3 text-[#166534]" />
-          <span>Benchmark</span>
+          <span className="hidden sm:inline">Benchmark</span>
         </Link>
 
         {!hideModeToggle && (
@@ -102,9 +110,10 @@ export function TopBar({
           >
             <button
               type="button"
+              disabled={!isHydrated}
               onClick={() => onToggleMode('local')}
               className={cn(
-                'whitespace-nowrap rounded-[1px] px-2 py-0.5 font-sans text-[11px] font-medium transition-colors duration-150',
+                'whitespace-nowrap rounded-[1px] px-1.5 sm:px-2 py-0.5 font-sans text-[11px] font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60',
                 mode === 'local'
                   ? 'bg-[#171715] text-[#F6F5F1]'
                   : 'text-[#57554E] hover:text-[#171715]'
@@ -114,10 +123,11 @@ export function TopBar({
             </button>
             <button
               type="button"
+              disabled={!isHydrated}
               onClick={() => onToggleMode('aws')}
               title={awsModeTitle}
               className={cn(
-                'whitespace-nowrap rounded-[1px] px-2 py-0.5 font-sans text-[11px] font-medium transition-colors duration-150',
+                'whitespace-nowrap rounded-[1px] px-1.5 sm:px-2 py-0.5 font-sans text-[11px] font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60',
                 mode === 'aws'
                   ? 'bg-[#171715] text-[#F6F5F1]'
                   : 'text-[#57554E] hover:text-[#171715]'
@@ -161,15 +171,20 @@ export function TopBar({
             <span>Demo</span>
           </span>
         ) : user ? (
-          <div className="flex shrink-0 items-center gap-1.5 rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-2 py-0.5">
-            <span className="max-w-[110px] sm:max-w-[140px] truncate font-mono text-[11px] text-[#171715]">
+          <div className="flex min-w-0 shrink items-center gap-1 sm:gap-1.5 rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-1.5 sm:px-2 py-0.5">
+            <span
+              title={user.email}
+              className="max-w-[68px] sm:max-w-[140px] truncate font-mono text-[11px] text-[#171715]"
+            >
               {user.email}
             </span>
             <button
               type="button"
+              disabled={!isHydrated}
               onClick={onSignOut}
+              aria-label="Sign out"
               title="Sign out"
-              className="text-[#57554E] transition-colors hover:text-[#171715]"
+              className="shrink-0 text-[#57554E] transition-colors hover:text-[#171715] disabled:cursor-not-allowed disabled:opacity-60"
             >
               <LogOut className="h-3 w-3" />
             </button>
@@ -177,8 +192,9 @@ export function TopBar({
         ) : (
           <button
             type="button"
+            disabled={!isHydrated}
             onClick={onOpenAuthModal}
-            className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-2 py-0.5 font-sans text-[11px] font-medium text-[#171715] transition-colors duration-150 hover:border-[#171715]"
+            className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-2 py-0.5 font-sans text-[11px] font-medium text-[#171715] transition-colors duration-150 hover:border-[#171715] disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Lock className="h-3 w-3 text-[#57554E]" />
             <span>Sign In</span>

@@ -15,7 +15,7 @@
 
 ## Core Loop
 
-1. **Guided Story (`/`):** Start the 3 a.m. `Auth 504` incident without signing in. OpsTrace checks Postgres/Redis health quantitatively, stops at `Refused — Missing Evidence`, blocks **`Restart DB pool`**, and only upgrades when matching CoreDNS timeout lines arrive inside the incident window (`Likely cause, verify manually` + 6-step `AnswerTrail`).
+1. **Guided Story (`/`):** Open the simulated `auth-edge-prod` 504 alert (`Open incident logs`) without signing in. OpsTrace checks Postgres/Redis health quantitatively, stops at `Refused — Missing Evidence`, blocks **`Restart DB pool`**, and only upgrades when matching CoreDNS timeout lines arrive inside the incident window (`Likely cause, verify manually` + 6-step `AnswerTrail`).
 2. **Workspace (`Skip story`):** Paste or drop raw logs (<= `64 KB`), get a citation-checked verdict (`grounded`, `insufficient_evidence`, or `no_failure_signature_found` rendered as *"No known failure signature matched. This is not evidence that the system is healthy."*), collapsed **`Reasoning details`** (`Citations` / `Open Trace` -> `Audit Proof`), and read-only follow-up commands.
 3. **Verify Mode (`/verify`):** Click **`Already asked an AI? Check its answer against your logs`** to redact secrets locally, copy a line-tagged `[L#hash]` prompt, and run pasted external AI JSON deterministically **in your browser (`0` network requests, `0` DB/localStorage writes verified by Playwright)**.
 

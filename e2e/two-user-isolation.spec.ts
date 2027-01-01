@@ -16,7 +16,8 @@ async function signInAwsMode(page: Page, email: string, password: string): Promi
   userId: string;
   jwt: string;
 }> {
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
   const skipBtn = page.getByRole('button', { name: /Skip story/i });
   if (await skipBtn.isVisible().catch(() => false)) {
     await skipBtn.click();
