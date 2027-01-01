@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { AUTH_TIMEOUT_DOCUMENTS, AUTH_TIMEOUT_WORKSPACE } from '@/data/demoIncident';
 import { AnswerTrail } from '@/components/incident/AnswerTrail';
+import { isReadOnlyCommandAllowed } from '@/lib/engine/bedrockContract';
 import {
   buildReadOnlyDiagnosticCommands,
   SAMPLE_EVIDENCE_FOLLOWUPS,
@@ -79,7 +80,10 @@ function sanitizePlainWords(text: string): string {
     .replace(/\b\d+(?:\.\d+)?%/g, '');
 }
 
-function toPlainConfidenceWords(result: AnalyzeIncidentResponse): string {
+function toPlainConfidenceWords(result: AnalyzeIncidentResponse): string | null {
+  if (typeof result.overallConfidence !== 'number' || !Number.isFinite(result.overallConfidence)) {
+    return null;
+  }
   if (result.verdict === 'grounded') {
     return result.overallConfidence >= 0.7
       ? 'High certainty across the attached logs — still verify before acting.'
@@ -181,12 +185,10 @@ export function StoryFlow({
   }, []);
 
   const diagnosticCommands = useMemo(() => {
-    const missing = activeResult?.missingEvidence ?? [
-      'coredns-metrics',
-      'vpc-flow-logs',
-      'idp-jwks-server-logs',
-    ];
-    return buildReadOnlyDiagnosticCommands(missing, activeDocs);
+    const missing = activeResult?.missingEvidence ?? [];
+    return buildReadOnlyDiagnosticCommands(missing, activeDocs).filter((cmd) =>
+      isReadOnlyCommandAllowed(cmd.command)
+    );
   }, [activeResult, activeDocs]);
 
   const primaryCommand =
@@ -626,9 +628,11 @@ export function StoryFlow({
                     {sanitizePlainWords(activeResult.summary)}
                   </p>
 
-                  <p className="font-sans text-xs font-medium text-[#625F58]">
-                    {toPlainConfidenceWords(activeResult)}
-                  </p>
+                  {toPlainConfidenceWords(activeResult) && (
+                    <p className="font-sans text-xs font-medium text-[#625F58]">
+                      {toPlainConfidenceWords(activeResult)}
+                    </p>
+                  )}
                 </div>
 
                 {/* Clickable citation chips + highlighted line viewer */}

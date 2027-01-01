@@ -71,9 +71,11 @@ export function TopBar({
         : 'AWS mode: Amplify auth & storage; deterministic local engine (Bedrock kill switch OFF)'
     : 'AWS Amplify persistence not configured on this environment — Local Demo Mode active';
 
+  const userInitial = (user?.email?.trim()?.[0] ?? 'U').toUpperCase();
+
   return (
-    <header className="relative z-30 flex h-12 w-full min-w-0 shrink-0 items-center justify-between gap-2 border-b border-[#D6D3CB] bg-[#EFECE6]/90 px-3 sm:px-5">
-      <div className="flex min-w-0 shrink-0 sm:flex-1 items-center gap-1.5 text-xs">
+    <header className="relative z-30 flex h-12 w-full min-w-0 shrink-0 items-center justify-between gap-1.5 sm:gap-2 border-b border-[#D6D3CB] bg-[#EFECE6]/90 px-2 sm:px-5">
+      <div className="flex min-w-0 shrink-0 sm:flex-1 items-center gap-1 sm:gap-1.5 text-xs">
         {!hideSidebarToggle && (
           <button
             type="button"
@@ -104,12 +106,12 @@ export function TopBar({
 
       <nav
         aria-label="Primary navigation"
-        className="flex min-w-0 items-center gap-1.5 sm:gap-2 whitespace-nowrap"
+        className="flex min-w-0 items-center gap-1 sm:gap-2 whitespace-nowrap"
       >
         <Link
           href="/about"
           title="Architecture, verification proof, cost breakdown, and honest limits"
-          className="inline-flex shrink-0 items-center rounded-md px-2 py-1 font-sans text-xs font-medium text-[#57554E] transition-colors duration-150 hover:bg-[#FFFFFF] hover:text-[#171715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
+          className="inline-flex shrink-0 items-center rounded-md px-1.5 sm:px-2 py-1 font-sans text-xs font-medium text-[#57554E] transition-colors duration-150 hover:bg-[#FFFFFF] hover:text-[#171715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
         >
           About
         </Link>
@@ -121,7 +123,7 @@ export function TopBar({
             aria-haspopup="menu"
             aria-expanded={moreOpen}
             onClick={() => setMoreOpen((v) => !v)}
-            className="inline-flex items-center gap-1 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-2.5 py-1 font-sans text-xs font-medium text-[#171715] transition-colors duration-150 hover:border-[#1D4ED8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center gap-1 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-2 sm:px-2.5 py-1 font-sans text-xs font-medium text-[#171715] transition-colors duration-150 hover:border-[#1D4ED8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] disabled:cursor-not-allowed disabled:opacity-60"
           >
             <span>More</span>
             <ChevronDown
@@ -229,10 +231,19 @@ export function TopBar({
                 <span>Demo</span>
               </span>
             ) : user ? (
-              <div className="flex min-w-0 shrink items-center gap-1 sm:gap-1.5 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-1.5 sm:px-2 py-0.5">
+              <div className="flex shrink-0 items-center gap-1 sm:gap-1.5 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-1.5 sm:px-2 py-0.5">
+                <span
+                  data-testid="signed-in-indicator"
+                  title={user.email}
+                  aria-label={`Signed in as ${user.email}`}
+                  className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[#1D4ED8]/35 bg-[#EFF6FF] font-mono text-[10px] font-semibold text-[#1E40AF]"
+                >
+                  {userInitial}
+                </span>
                 <span
                   title={user.email}
-                  className="max-w-[68px] sm:max-w-[140px] truncate font-mono text-[11px] text-[#171715]"
+                  aria-hidden="true"
+                  className="hidden sm:inline max-w-[140px] truncate font-mono text-[11px] text-[#171715]"
                 >
                   {user.email}
                 </span>

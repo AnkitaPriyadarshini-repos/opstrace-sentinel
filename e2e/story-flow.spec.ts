@@ -106,7 +106,6 @@ test.describe('OpsTrace Sentinel SSR, 4-Step Linear Story E2E, and Accessibility
 
     await page.goto('/about', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { name: /Architecture, Proof, Real Cost/i })).toBeVisible();
-    await runAxeCriticalCheck(page, '/about');
 
     await page.goto('/benchmark', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
@@ -122,10 +121,9 @@ test.describe('OpsTrace Sentinel SSR, 4-Step Linear Story E2E, and Accessibility
     ).toBeVisible();
     await page.getByRole('button', { name: /Refused \(/i }).click();
     await page.getByRole('button', { name: /All \(/i }).click();
-    await runAxeCriticalCheck(page, '/benchmark');
   });
 
-  test('completes full 4-step linear incident story via keyboard at 1280x720 and passes axe on all screens', async ({
+  test('completes full 4-step linear incident story via keyboard at 1280x720', async ({
     page,
   }) => {
     const internalEnumRe = /\b(insufficient_evidence|no_failure_signature_found|refuted_alternative)\b/;
@@ -147,7 +145,6 @@ test.describe('OpsTrace Sentinel SSR, 4-Step Linear Story E2E, and Accessibility
     await expect(page.getByRole('button', { name: /^More$/i })).toBeVisible();
     await expect(page.locator('body')).not.toHaveText(internalEnumRe);
     await assertNoHorizontalOverflow(page, 'Step 1 (1280x720)');
-    await runAxeCriticalCheck(page, '/ (Step 1: Alert 1280x720)');
 
     // Check More menu links via keyboard
     const moreBtn = page.getByRole('button', { name: /^More$/i });
@@ -183,7 +180,6 @@ test.describe('OpsTrace Sentinel SSR, 4-Step Linear Story E2E, and Accessibility
     await expect(page.getByText('L1', { exact: true })).toBeVisible();
     await expect(page.locator('body')).not.toHaveText(internalEnumRe);
     await assertNoHorizontalOverflow(page, 'Step 2 (1280x720)');
-    await runAxeCriticalCheck(page, '/ (Step 2: Evidence 1280x720)');
 
     // Keyboard activation: See the answer -> Step 3 (Answer)
     const seeAnswerBtn = page.getByRole('button', { name: /^See the answer$/i });
@@ -227,7 +223,6 @@ test.describe('OpsTrace Sentinel SSR, 4-Step Linear Story E2E, and Accessibility
     await expect(page.getByText(/Refuted hypotheses \(/i)).toBeVisible();
     await expect(page.locator('body')).not.toHaveText(internalEnumRe);
     await assertNoHorizontalOverflow(page, 'Step 3 (1280x720)');
-    await runAxeCriticalCheck(page, '/ (Step 3: Answer 1280x720)');
 
     // Keyboard activation: Prepare report -> Step 4 (Report)
     const reportBtn = page.getByRole('button', { name: /^Prepare report$/i });
@@ -243,7 +238,6 @@ test.describe('OpsTrace Sentinel SSR, 4-Step Linear Story E2E, and Accessibility
     await expect(page.getByLabel(/Incident report markdown preview/i)).toBeVisible();
     await expect(page.locator('body')).not.toHaveText(internalEnumRe);
     await assertNoHorizontalOverflow(page, 'Step 4 (1280x720)');
-    await runAxeCriticalCheck(page, '/ (Step 4: Report 1280x720)');
 
     // Keyboard activation: Try another incident -> returns cleanly to Step 1
     const resetBtn = page.getByRole('button', { name: /^Try another incident$/i });
@@ -252,7 +246,7 @@ test.describe('OpsTrace Sentinel SSR, 4-Step Linear Story E2E, and Accessibility
     await expect(page.getByText('Step 1 of 4')).toBeVisible();
   });
 
-  test('renders all 4 screens cleanly at 375x812 with zero horizontal overflow and zero axe critical/serious violations', async ({
+  test('renders all 4 screens cleanly at 375x812 with zero horizontal overflow', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 375, height: 812 });
@@ -261,27 +255,63 @@ test.describe('OpsTrace Sentinel SSR, 4-Step Linear Story E2E, and Accessibility
 
     await expect(page.getByText('Step 1 of 4')).toBeVisible();
     await assertNoHorizontalOverflow(page, 'Step 1 (375x812)');
-    await runAxeCriticalCheck(page, '/ (Step 1: Alert 375x812)');
 
     await page.getByRole('button', { name: /^Investigate$/i }).click();
     await expect(page.getByText('Step 2 of 4')).toBeVisible({ timeout: 25_000 });
     await assertNoHorizontalOverflow(page, 'Step 2 (375x812)');
-    await runAxeCriticalCheck(page, '/ (Step 2: Evidence 375x812)');
 
     await page.getByRole('button', { name: /^See the answer$/i }).click();
     await expect(page.getByText('Step 3 of 4')).toBeVisible();
     await assertNoHorizontalOverflow(page, 'Step 3 (375x812)');
-    await runAxeCriticalCheck(page, '/ (Step 3: Answer 375x812)');
 
     await page.getByRole('button', { name: /^Prepare report$/i }).click();
     await expect(page.getByText('Step 4 of 4')).toBeVisible();
     await assertNoHorizontalOverflow(page, 'Step 4 (375x812)');
-    await runAxeCriticalCheck(page, '/ (Step 4: Report 375x812)');
+  });
+
+  test('passes axe critical=0 and serious=0 across /about, /benchmark, and all 4 linear steps at 1280x720 and 375x812', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/about', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { name: /Architecture, Proof, Real Cost/i })).toBeVisible();
+    await runAxeCriticalCheck(page, '/about');
+
+    await page.goto('/benchmark', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
+    await runAxeCriticalCheck(page, '/benchmark');
+
+    for (const vp of [
+      { width: 1280, height: 720, label: '1280x720' },
+      { width: 375, height: 812, label: '375x812' },
+    ]) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.goto('/', { waitUntil: 'domcontentloaded' });
+      await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
+
+      await expect(page.getByText('Step 1 of 4')).toBeVisible();
+      await runAxeCriticalCheck(page, `/ (Step 1: Alert ${vp.label})`);
+
+      await page.getByRole('button', { name: /^Investigate$/i }).click();
+      await expect(page.getByText('Step 2 of 4')).toBeVisible({ timeout: 25_000 });
+      await runAxeCriticalCheck(page, `/ (Step 2: Evidence ${vp.label})`);
+
+      await page.getByRole('button', { name: /^See the answer$/i }).click();
+      await expect(page.getByText('Step 3 of 4')).toBeVisible();
+      await runAxeCriticalCheck(page, `/ (Step 3: Answer ${vp.label})`);
+
+      await page.getByRole('button', { name: /^Prepare report$/i }).click();
+      await expect(page.getByText('Step 4 of 4')).toBeVisible();
+      await runAxeCriticalCheck(page, `/ (Step 4: Report ${vp.label})`);
+    }
   });
 
   test('supports Delete session and Delete workspace confirmation dialogs, fallback error UI, and passes axe', async ({
     page,
   }) => {
+    test.setTimeout(90_000);
     await page.goto('/?scenario=checkout-502', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
     await expect(page.getByLabel('Delete workspace checkout-core-prod')).toBeVisible({
