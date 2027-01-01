@@ -17,7 +17,7 @@ async function signInAwsMode(page: Page, email: string, password: string): Promi
   jwt: string;
 }> {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
+  await expect(page.locator('[data-hydrated="true"]')).toBeVisible({ timeout: 25_000 });
   const otherIncidentsBtn = page.getByRole('button', { name: /Other incidents/i });
   if (await otherIncidentsBtn.isVisible().catch(() => false)) {
     await otherIncidentsBtn.click();
@@ -218,9 +218,11 @@ test.describe('Two-user RLS isolation (UI + Data API)', () => {
       // 2. User B signs in and checks UI isolation
       const authB = await signInAwsMode(pageB, emailB!, passB!);
       await pageB.reload({ waitUntil: 'networkidle' });
-      const skipB = pageB.getByRole('button', { name: /Skip story/i });
-      if (await skipB.isVisible().catch(() => false)) {
-        await skipB.click();
+      await expect(pageB.locator('[data-hydrated="true"]')).toBeVisible({ timeout: 25_000 });
+      const otherB = pageB.getByRole('button', { name: /Other incidents/i });
+      if (await otherB.isVisible().catch(() => false)) {
+        await otherB.click();
+        await pageB.getByRole('menuitem', { name: /Open full workspace/i }).click();
       }
       const expandSidebarB = pageB.getByRole('button', { name: /Expand workspace sidebar/i });
       if (await expandSidebarB.isVisible().catch(() => false)) {

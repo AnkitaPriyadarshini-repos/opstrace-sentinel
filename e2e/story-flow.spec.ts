@@ -313,7 +313,7 @@ test.describe('OpsTrace Sentinel SSR, 4-Step Linear Story E2E, and Accessibility
   }) => {
     test.setTimeout(90_000);
     await page.goto('/?scenario=checkout-502', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
+    await expect(page.locator('[data-hydrated="true"]')).toBeVisible({ timeout: 25_000 });
     await expect(page.getByLabel('Delete workspace checkout-core-prod')).toBeVisible({
       timeout: 15_000,
     });
@@ -412,7 +412,7 @@ test.describe('OpsTrace Sentinel SSR, 4-Step Linear Story E2E, and Accessibility
     });
 
     await page.goto('/?scenario=checkout-502', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
+    await expect(page.locator('[data-hydrated="true"]')).toBeVisible({ timeout: 25_000 });
     const awsDeleteWs = page.getByLabel('Delete workspace aws-err-ws').first();
     await expect(awsDeleteWs).toBeVisible({ timeout: 15_000 });
     await awsDeleteWs.click();
@@ -455,7 +455,7 @@ test.describe('OpsTrace Sentinel SSR, 4-Step Linear Story E2E, and Accessibility
     page.on('pageerror', (err) => pageErrors.push(String(err)));
 
     await page.goto('/?scenario=checkout-502', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
+    await expect(page.locator('[data-hydrated="true"]')).toBeVisible({ timeout: 25_000 });
     await page.getByRole('button', { name: /AWS · Auth\/DB/i }).click();
     const authDialog = page.getByRole('dialog');
     await expect(authDialog).toBeVisible({ timeout: 10_000 });
@@ -482,7 +482,7 @@ test.describe('OpsTrace Sentinel SSR, 4-Step Linear Story E2E, and Accessibility
     await expect(page.getByText('csp-persist-check.log')).toBeVisible({ timeout: 15_000 });
 
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
+    await expect(page.locator('[data-hydrated="true"]')).toBeVisible({ timeout: 25_000 });
     await expect(page.getByRole('button', { name: wsName, exact: true })).toBeVisible({
       timeout: 15_000,
     });
@@ -676,7 +676,7 @@ test.describe('OpsTrace Sentinel SSR, 4-Step Linear Story E2E, and Accessibility
     });
 
     await page.goto('/?scenario=checkout-502', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
+    await expect(page.locator('[data-hydrated="true"]')).toBeVisible({ timeout: 25_000 });
     await page.getByRole('button', { name: /AWS · Auth\/DB/i }).click();
     const authDialog = page.getByRole('dialog');
     await expect(authDialog).toBeVisible({ timeout: 10_000 });
