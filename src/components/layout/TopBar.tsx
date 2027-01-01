@@ -55,7 +55,7 @@ export function TopBar({
             onClick={onToggleSidebar}
             aria-label={isSidebarOpen ? 'Collapse workspace sidebar' : 'Expand workspace sidebar'}
             title={isSidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] text-[#57554E] transition-colors hover:bg-[#FFFFFF] hover:text-[#171715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] text-[#57554E] transition-colors hover:bg-[#FFFFFF] hover:text-[#171715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A5F]"
           >
             <PanelLeft className="h-3.5 w-3.5" />
           </button>
@@ -73,7 +73,7 @@ export function TopBar({
         <Link
           href="/verify"
           title="Redact logs locally and verify an external AI JSON response"
-          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-1.5 sm:px-2 py-0.5 font-sans text-[11px] font-medium text-[#171715] transition-colors hover:border-[#171715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
+          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-1.5 sm:px-2 py-0.5 font-sans text-[11px] font-medium text-[#171715] transition-colors hover:border-[#1E3A5F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A5F]"
         >
           <span>Verify</span>
         </Link>
@@ -81,7 +81,7 @@ export function TopBar({
         <Link
           href="/about"
           title="Architecture, verification proof, cost breakdown, and honest limits"
-          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-1.5 sm:px-2 py-0.5 font-sans text-[11px] font-medium text-[#171715] transition-colors hover:border-[#171715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
+          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-1.5 sm:px-2 py-0.5 font-sans text-[11px] font-medium text-[#171715] transition-colors hover:border-[#1E3A5F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A5F]"
         >
           <span>About</span>
         </Link>
@@ -89,15 +89,15 @@ export function TopBar({
         <Link
           href="/benchmark"
           title="View 15-log evaluation & reliability scorecard"
-          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-1.5 sm:px-2 py-0.5 font-sans text-[11px] font-medium text-[#171715] transition-colors hover:border-[#171715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
+          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-1.5 sm:px-2 py-0.5 font-sans text-[11px] font-medium text-[#171715] transition-colors hover:border-[#1E3A5F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A5F]"
         >
-          <BarChart3 className="h-3 w-3 text-[#166534]" />
+          <BarChart3 className="h-3 w-3 text-[#0F766E]" />
           <span>Benchmark</span>
         </Link>
 
         {!hideModeToggle && (
           <div
-            className="flex shrink-0 items-center rounded-[2px] bg-[#F6F5F1] border border-[#D6D3CB] p-0.5"
+            className="flex shrink-0 items-center rounded-[2px] bg-[#F7F5F0] border border-[#D6D3CB] p-0.5"
             title={awsModeTitle}
           >
             <button
@@ -106,7 +106,7 @@ export function TopBar({
               className={cn(
                 'whitespace-nowrap rounded-[1px] px-2 py-0.5 font-sans text-[11px] font-medium transition-colors duration-150',
                 mode === 'local'
-                  ? 'bg-[#171715] text-[#F6F5F1]'
+                  ? 'bg-[#1E3A5F] text-[#F6F5F1]'
                   : 'text-[#57554E] hover:text-[#171715]'
               )}
             >
@@ -119,7 +119,7 @@ export function TopBar({
               className={cn(
                 'whitespace-nowrap rounded-[1px] px-2 py-0.5 font-sans text-[11px] font-medium transition-colors duration-150',
                 mode === 'aws'
-                  ? 'bg-[#171715] text-[#F6F5F1]'
+                  ? 'bg-[#1E3A5F] text-[#F6F5F1]'
                   : 'text-[#57554E] hover:text-[#171715]'
               )}
             >
@@ -140,9 +140,9 @@ export function TopBar({
         {awsBackendState === 'waking' && (
           <span
             title="Waking the database, a few seconds"
-            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[2px] border border-[#9A3412]/35 bg-[#FFFBEB] px-2 py-0.5 font-sans text-[11px] font-medium text-[#9A3412]"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[2px] border border-amber-200 bg-amber-50 px-2 py-0.5 font-sans text-[11px] font-medium text-[#B45309]"
           >
-            <span className="h-1.5 w-1.5 bg-[#9A3412] animate-pulse" />
+            <span className="h-1.5 w-1.5 bg-[#B45309] animate-pulse" />
             <span>Waking the database, a few seconds</span>
           </span>
         )}
@@ -155,7 +155,7 @@ export function TopBar({
             <span
               className={cn(
                 'h-1.5 w-1.5',
-                isLiveFeed ? 'bg-[#166534]' : 'bg-[#625F58]'
+                isLiveFeed ? 'bg-[#0F766E]' : 'bg-[#625F58]'
               )}
             />
             <span>Demo</span>

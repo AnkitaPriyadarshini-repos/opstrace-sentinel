@@ -101,7 +101,7 @@ export function CoeDispatchModal({
       >
         <div className="flex items-center justify-between border-b border-[#D6D3CB] bg-[#EFECE6] px-4 py-3">
           <div className="flex items-center gap-2">
-            <Mail className="h-4 w-4 text-[#166534]" />
+            <Mail className="h-4 w-4 text-[#0F766E]" />
             <span className="font-sans text-xs font-semibold text-[#171715]">
               Dispatch Verified COE (Brevo)
             </span>
@@ -121,8 +121,8 @@ export function CoeDispatchModal({
             className={cn(
               'flex flex-wrap items-center justify-between gap-2 rounded-[2px] border px-3 py-2 text-xs',
               isGrounded
-                ? 'border-[#166534]/35 bg-[#F0FDF4] text-[#166534]'
-                : 'border-[#9A3412]/35 bg-[#FFFBEB] text-[#9A3412]'
+                ? 'border-emerald-200 bg-emerald-50/70 text-[#0F766E]'
+                : 'border-amber-200 bg-amber-50 text-[#B45309]'
             )}
           >
             <span className="inline-flex items-center gap-1.5 font-medium">
@@ -185,8 +185,8 @@ export function CoeDispatchModal({
                 className={cn(
                   'rounded-[2px] border px-3 py-2 font-sans text-xs',
                   responseState.ok
-                    ? 'border-[#166534]/35 bg-[#F0FDF4] text-[#166534]'
-                    : 'border-[#B91C1C]/40 bg-[#FEF2F2] text-[#B91C1C]'
+                    ? 'border-emerald-200 bg-emerald-50/70 text-[#0F766E]'
+                    : 'border-red-200 bg-red-50 text-[#B91C1C]'
                 )}
               >
                 <div className="flex items-center gap-1.5 font-medium">
@@ -229,7 +229,7 @@ export function CoeDispatchModal({
           <button
             type="submit"
             disabled={isSending || !recipientEmail.trim()}
-            className="inline-flex items-center gap-1.5 rounded-[2px] bg-[#166534] px-3.5 py-1.5 font-sans text-xs font-medium text-[#FFFFFF] transition-colors hover:bg-[#14532D] disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-[2px] bg-[#0F766E] px-3.5 py-1.5 font-sans text-xs font-medium text-[#FFFFFF] transition-colors hover:bg-[#0D5F59] disabled:opacity-50"
           >
             {isSending ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />

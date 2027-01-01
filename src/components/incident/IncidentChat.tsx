@@ -1,6 +1,7 @@
 'use client';
 
 import { DataSafetyNotice } from './DataSafetyNotice';
+import { LogLineTokens } from './LogLineTokens';
 
 import Link from 'next/link';
 import { FormEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
@@ -906,7 +907,7 @@ export function IncidentChat({
       {/* Main Content Area: Clean Centered Workspace */}
       <div
         ref={scrollContainerRef}
-        className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden bg-[#F6F5F1]"
+        className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden bg-[#F7F5F0]"
       >
         {isWelcomeIdle ? (
           <div className="mx-auto flex min-h-full w-full min-w-0 max-w-2xl flex-col items-center justify-center px-4 py-8 sm:px-6 sm:py-10">
@@ -1008,9 +1009,9 @@ export function IncidentChat({
                   type="submit"
                   disabled={(!input.trim() && !pastedLogBuffer) || isAnalyzing}
                   className={cn(
-                    'inline-flex shrink-0 items-center gap-2 rounded-[2px] px-4 py-1.5 font-sans text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715] disabled:cursor-not-allowed disabled:opacity-40',
+                    'inline-flex shrink-0 items-center gap-2 rounded-[2px] px-4 py-1.5 font-sans text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A5F] disabled:cursor-not-allowed disabled:opacity-40',
                     (input.trim() || pastedLogBuffer) && !isAnalyzing
-                      ? 'bg-[#171715] text-[#F6F5F1] hover:bg-[#2F2E2A]'
+                      ? 'bg-[#1E3A5F] text-[#F6F5F1] hover:bg-[#162C49]'
                       : 'border border-[#D6D3CB] bg-[#EFECE6] text-[#57554E]'
                   )}
                 >
@@ -1030,9 +1031,9 @@ export function IncidentChat({
                 type="button"
                 disabled={isAnalyzing}
                 onClick={() => onLaunchScenario('auth-timeout-ambiguous')}
-                className="inline-flex items-center gap-2 rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-3.5 py-1.5 font-sans text-xs font-medium text-[#171715] transition-colors hover:border-[#171715] hover:bg-[#EFECE6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715] disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-3.5 py-1.5 font-sans text-xs font-medium text-[#171715] transition-colors hover:border-[#B45309] hover:bg-amber-50/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A5F] disabled:opacity-50"
               >
-                <ShieldAlert className="h-3.5 w-3.5 text-[#9A3412]" />
+                <ShieldAlert className="h-3.5 w-3.5 text-[#B45309]" />
                 <span>Example: Auth 504 refusal</span>
               </button>
 
@@ -1040,7 +1041,7 @@ export function IncidentChat({
                 type="button"
                 disabled={isAnalyzing}
                 onClick={() => onLaunchScenario('checkout-502')}
-                className="inline-flex items-center gap-2 rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-3.5 py-1.5 font-sans text-xs font-medium text-[#171715] transition-colors hover:border-[#171715] hover:bg-[#EFECE6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715] disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-3.5 py-1.5 font-sans text-xs font-medium text-[#171715] transition-colors hover:border-[#B91C1C] hover:bg-red-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A5F] disabled:opacity-50"
               >
                 <Activity className="h-3.5 w-3.5 text-[#B91C1C]" />
                 <span>Example: Checkout 502</span>
@@ -1049,9 +1050,9 @@ export function IncidentChat({
 
             <Link
               href="/benchmark"
-              className="mt-5 inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-3 py-1 font-sans text-xs text-[#57554E] transition-colors hover:text-[#171715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
+              className="mt-5 inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-3 py-1 font-sans text-xs text-[#57554E] transition-colors hover:text-[#171715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A5F]"
             >
-              <span className="inline-flex items-center gap-1.5 font-medium text-[#166534]">
+              <span className="inline-flex items-center gap-1.5 font-medium text-[#0F766E]">
                 <BarChart3 className="h-3 w-3" />
                 <span>Refuses to guess without evidence</span>
               </span>
@@ -1075,12 +1076,14 @@ export function IncidentChat({
                 /\b(ERROR|CRITICAL|OOMKilled|502|504|PGPoolExhaustedError|JWKSFetchTimeout)\b/i.test(
                   line
                 );
+              const isWarnLine = !isErrorLine && /\bWARN\b/.test(line);
               return (
                 <div
                   key={`${inspectedDoc.id}-L${lineNum}`}
                   className={cn(
-                    'flex min-w-0 items-baseline px-4 py-0.5 transition-colors hover:bg-[#F6F5F1]',
-                    isErrorLine && 'bg-[#B91C1C]/[0.05]'
+                    'flex min-w-0 items-baseline px-4 py-0.5 transition-colors hover:bg-[#F7F5F0]',
+                    isErrorLine && 'border-l-2 border-l-[#B91C1C] bg-red-50/45',
+                    isWarnLine && 'border-l-2 border-l-[#B45309]/60 bg-amber-50/35'
                   )}
                 >
                   <span className="w-10 shrink-0 select-none pr-4 text-right text-[11px] text-[#625F58] tabular-nums">
@@ -1089,10 +1092,10 @@ export function IncidentChat({
                   <span
                     className={cn(
                       'min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]',
-                      isErrorLine ? 'text-[#B91C1C] font-medium' : 'text-[#171715]'
+                      isErrorLine ? 'text-[#171715]' : 'text-[#57554E]'
                     )}
                   >
-                    {line.length > 0 ? line : ' '}
+                    <LogLineTokens line={line} />
                   </span>
                 </div>
               );
@@ -1142,10 +1145,10 @@ export function IncidentChat({
 
               const dotColor =
                 isInsufficient || isNoSignature
-                  ? 'bg-[#9A3412]'
+                  ? 'bg-[#B45309]'
                   : isVerifiedGrounded
-                    ? 'bg-[#166534]'
-                    : 'bg-[#171715]';
+                    ? 'bg-[#0F766E]'
+                    : 'bg-[#1E3A5F]';
               const verdictPillLabel = resolveUiVerdictLabel({
                 verdict: session?.verdict ?? 'grounded',
                 engineUsed,
@@ -1156,10 +1159,10 @@ export function IncidentChat({
               });
               const verdictPillClasses =
                 isInsufficient || isNoSignature
-                  ? 'border-[#9A3412]/35 bg-[#FFFBEB] text-[#9A3412]'
+                  ? 'border-amber-200 bg-amber-50 text-[#B45309]'
                   : isVerifiedGrounded
-                    ? 'border-[#166534]/40 bg-[#F0FDF4] text-[#166534]'
-                    : 'border-[#D6D3CB] bg-[#F6F5F1] text-[#171715]';
+                    ? 'border-emerald-200 bg-emerald-50/70 text-[#0F766E]'
+                    : 'border-[#D6D3CB] bg-[#F7F5F0] text-[#171715]';
 
               const takeawayHeadline = getTakeawayHeadline(session, msg.content);
               const missingBullets = (session?.missingEvidence ?? []).slice(0, 3);
@@ -1606,8 +1609,8 @@ export function IncidentChat({
                       )}
 
                       {isLastAssistant && session && isVerifiedGrounded && (
-                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-[#166534]/35 bg-[#F0FDF4]/70 px-3.5 py-2.5">
-                          <span className="inline-flex items-center gap-1.5 font-sans text-xs font-medium text-[#166534]">
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5">
+                          <span className="inline-flex items-center gap-1.5 font-sans text-xs font-medium text-[#0F766E]">
                             <Lock className="h-3.5 w-3.5 shrink-0" />
                             <span>
                               Verified timeline &amp; citations locked — ready for COE handoff
@@ -1617,7 +1620,7 @@ export function IncidentChat({
                             <button
                               type="button"
                               onClick={() => setCoePreviewOpen(true)}
-                              className="inline-flex items-center gap-1 rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-2.5 py-1 font-sans text-xs font-medium text-[#171715] hover:border-[#171715]"
+                              className="inline-flex items-center gap-1 rounded-[2px] border border-emerald-200 bg-[#FFFFFF] px-2.5 py-1 font-sans text-xs font-medium text-[#171715] hover:border-[#0F766E]"
                             >
                               <FileText className="h-3 w-3 text-[#57554E]" />
                               <span>Edit / Preview COE</span>
@@ -1625,7 +1628,7 @@ export function IncidentChat({
                             <button
                               type="button"
                               onClick={onExportPostMortem}
-                              className="inline-flex items-center gap-1 rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-2.5 py-1 font-sans text-xs font-medium text-[#171715] hover:border-[#171715]"
+                              className="inline-flex items-center gap-1 rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-2.5 py-1 font-sans text-xs font-medium text-[#171715] hover:border-[#1E3A5F]"
                             >
                               <Download className="h-3 w-3 text-[#57554E]" />
                               <span>Download .md</span>
@@ -1633,7 +1636,7 @@ export function IncidentChat({
                             <button
                               type="button"
                               onClick={() => setCoeDispatchOpen(true)}
-                              className="inline-flex items-center gap-1 rounded-[2px] bg-[#166534] px-2.5 py-1 font-sans text-xs font-medium text-[#FFFFFF] hover:bg-[#14532D]"
+                              className="inline-flex items-center gap-1 rounded-[2px] bg-[#0F766E] px-2.5 py-1 font-sans text-xs font-medium text-[#FFFFFF] hover:bg-[#0D5F59]"
                             >
                               <Send className="h-3 w-3" />
                               <span>Dispatch Verified COE</span>
@@ -1643,14 +1646,14 @@ export function IncidentChat({
                       )}
 
                       {isLastAssistant && session && isNeedsEscalation && escalationItem && (
-                        <div className="rounded-[2px] border border-[#9A3412]/40 bg-[#FFFBEB] p-3.5 space-y-2.5">
+                        <div className="rounded-[2px] border border-amber-200 bg-amber-50 p-3.5 space-y-2.5">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
-                              <AlertTriangle className="h-4 w-4 text-[#9A3412]" />
-                              <span className="font-sans text-xs font-semibold text-[#9A3412]">
+                              <AlertTriangle className="h-4 w-4 text-[#B45309]" />
+                              <span className="font-sans text-xs font-semibold text-[#B45309]">
                                 Needs On-Call Review / Escalated
                               </span>
-                              <span className="rounded-[2px] border border-[#9A3412]/35 bg-[#FFFFFF] px-1.5 py-0.5 font-mono text-[10.5px] text-[#9A3412]">
+                              <span className="rounded-[2px] border border-amber-200 bg-[#FFFFFF] px-1.5 py-0.5 font-mono text-[10.5px] text-[#B45309]">
                                 {escalationItem.reviewStatus === 'needs_review'
                                   ? 'Pending Review'
                                   : escalationItem.reviewStatus === 'approved'
@@ -1664,7 +1667,7 @@ export function IncidentChat({
                               <button
                                 type="button"
                                 onClick={onOpenEscalationQueue}
-                                className="font-sans text-xs font-medium text-[#9A3412] underline decoration-[#9A3412]/40 underline-offset-2 hover:text-[#171715]"
+                                className="font-sans text-xs font-medium text-[#B45309] underline decoration-amber-300 underline-offset-2 hover:text-[#171715]"
                               >
                                 Open On-Call Queue ({pendingEscalationsCount})
                               </button>
@@ -1704,7 +1707,7 @@ export function IncidentChat({
                                     });
                                     setInlineReviewEditOpen(false);
                                   }}
-                                  className="rounded-[2px] bg-[#171715] px-2.5 py-1 font-sans text-xs font-medium text-[#F6F5F1]"
+                                  className="rounded-[2px] bg-[#1E3A5F] px-2.5 py-1 font-sans text-xs font-medium text-[#F6F5F1] hover:bg-[#162C49]"
                                 >
                                   Save
                                 </button>
@@ -1719,7 +1722,7 @@ export function IncidentChat({
                                 onClick={() =>
                                   onReviewEscalation(escalationItem.id, { reviewStatus: 'approved' })
                                 }
-                                className="inline-flex items-center gap-1 rounded-[2px] border border-[#166534]/40 bg-[#FFFFFF] px-2.5 py-1 font-sans text-xs font-medium text-[#166534] hover:border-[#166534]"
+                                className="inline-flex items-center gap-1 rounded-[2px] border border-emerald-200 bg-[#FFFFFF] px-2.5 py-1 font-sans text-xs font-medium text-[#0F766E] hover:border-[#0F766E]"
                               >
                                 <Check className="h-3 w-3" />
                                 <span>Approve</span>
@@ -2052,20 +2055,20 @@ export function IncidentChat({
                     className={cn(
                       'flex min-w-0 items-baseline px-4 py-0.5',
                       isHighlighted
-                        ? 'border-l-2 border-[#166534] bg-[#F0FDF4] text-[#171715]'
-                        : 'text-[#57554E] hover:bg-[#F6F5F1]'
+                        ? 'border-l-2 border-[#0F766E] bg-emerald-50/70 text-[#171715]'
+                        : 'text-[#57554E] hover:bg-[#F7F5F0]'
                     )}
                   >
                     <span
                       className={cn(
                         'w-10 shrink-0 select-none pr-4 text-right text-[11px] tabular-nums',
-                        isHighlighted ? 'font-semibold text-[#166534]' : 'text-[#625F58]'
+                        isHighlighted ? 'font-semibold text-[#0F766E]' : 'text-[#625F58]'
                       )}
                     >
                       {lineNum}
                     </span>
                     <span className="min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]">
-                      {line.length > 0 ? line : ' '}
+                      <LogLineTokens line={line} />
                     </span>
                   </div>
                 );

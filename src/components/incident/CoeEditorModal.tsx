@@ -104,7 +104,7 @@ export function CoeEditorModal({
             <span className="font-sans text-xs font-semibold text-[#171715]">
               Checkpointed Correction of Errors (COE)
             </span>
-            <span className="inline-flex items-center gap-1 rounded-[2px] border border-[#166534]/40 bg-[#F0FDF4] px-2 py-0.5 font-mono text-[10.5px] font-medium text-[#166534]">
+            <span className="inline-flex items-center gap-1 rounded-[2px] border border-emerald-200 bg-emerald-50/70 px-2 py-0.5 font-mono text-[10.5px] font-medium text-[#0F766E]">
               <Lock className="h-3 w-3" />
               <span>Evidence Locked</span>
             </span>
@@ -122,11 +122,11 @@ export function CoeEditorModal({
             <button
               type="button"
               onClick={() => void handleCopy()}
-              className="inline-flex items-center gap-1.5 rounded-[2px] bg-[#171715] px-2.5 py-1 font-sans text-[11px] font-medium text-[#F6F5F1] transition-colors hover:bg-[#2F2E2A]"
+              className="inline-flex items-center gap-1.5 rounded-[2px] bg-[#1E3A5F] px-2.5 py-1 font-sans text-[11px] font-medium text-[#F6F5F1] transition-colors hover:bg-[#162C49]"
             >
               {copied ? (
                 <>
-                  <Check className="h-3 w-3 text-[#F0FDF4]" />
+                  <Check className="h-3 w-3 text-[#ECFDF5]" />
                   <span>Copied</span>
                 </>
               ) : (
@@ -140,7 +140,7 @@ export function CoeEditorModal({
             <button
               type="button"
               onClick={() => onDownload(fullMarkdown)}
-              className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-2.5 py-1 font-sans text-[11px] font-medium text-[#171715] hover:border-[#171715]"
+              className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-2.5 py-1 font-sans text-[11px] font-medium text-[#171715] hover:border-[#1E3A5F]"
             >
               <Download className="h-3 w-3 text-[#57554E]" />
               <span>Download .md</span>
@@ -152,7 +152,7 @@ export function CoeEditorModal({
                 onClose();
                 onOpenDispatchCoe();
               }}
-              className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#166534]/45 bg-[#F0FDF4] px-2.5 py-1 font-sans text-[11px] font-medium text-[#166534] hover:border-[#166534]"
+              className="inline-flex items-center gap-1.5 rounded-[2px] border border-emerald-200 bg-emerald-50/70 px-2.5 py-1 font-sans text-[11px] font-medium text-[#0F766E] hover:border-[#0F766E]"
             >
               <Send className="h-3 w-3" />
               <span>Dispatch Verified COE</span>
@@ -178,15 +178,15 @@ export function CoeEditorModal({
           ) : (
             <>
               {/* Immutable Evidence Blocks */}
-              <div className="rounded-[2px] border border-[#166534]/35 bg-[#FFFFFF] p-4 space-y-3">
+              <div className="rounded-[2px] border border-emerald-200 bg-[#FFFFFF] p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Lock className="h-3.5 w-3.5 text-[#166534]" />
+                    <Lock className="h-3.5 w-3.5 text-[#0F766E]" />
                     <span className="font-sans text-xs font-semibold text-[#171715]">
                       Verified Root Cause, Timeline &amp; Line Citations
                     </span>
                   </div>
-                  <span className="rounded-[2px] border border-[#166534]/40 bg-[#F0FDF4] px-2 py-0.5 font-mono text-[10.5px] font-medium text-[#166534]">
+                  <span className="rounded-[2px] border border-emerald-200 bg-emerald-50/70 px-2 py-0.5 font-mono text-[10.5px] font-medium text-[#0F766E]">
                     Audit-Proof Locked (Immutable)
                   </span>
                 </div>

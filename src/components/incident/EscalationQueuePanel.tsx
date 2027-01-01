@@ -37,19 +37,19 @@ const REVIEW_BADGE_MAP: Record<
 > = {
   needs_review: {
     label: 'Needs On-Call Review',
-    classes: 'border-[#9A3412]/40 bg-[#FFFBEB] text-[#9A3412]',
+    classes: 'border-amber-200 bg-amber-50 text-[#B45309]',
   },
   approved: {
     label: 'Approved Refusal',
-    classes: 'border-[#166534]/40 bg-[#F0FDF4] text-[#166534]',
+    classes: 'border-emerald-200 bg-emerald-50/70 text-[#0F766E]',
   },
   edited: {
     label: 'Reviewer Edited',
-    classes: 'border-[#171715]/40 bg-[#EFECE6] text-[#171715]',
+    classes: 'border-[#1E3A5F]/30 bg-[#EFECE6] text-[#1E3A5F]',
   },
   runbook_gap: {
     label: 'Runbook Gap Flagged',
-    classes: 'border-[#B91C1C]/40 bg-[#FEF2F2] text-[#B91C1C]',
+    classes: 'border-red-200 bg-red-50 text-[#B91C1C]',
   },
 };
 
@@ -71,14 +71,14 @@ export function EscalationQueuePanel({
       aria-label="On-Call Escalation Queue"
       className="mx-auto w-full max-w-4xl space-y-5 px-4 py-6 sm:px-6"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[2px] border border-[#9A3412]/35 bg-[#FFFBEB] px-4 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[2px] border border-amber-200 bg-amber-50 px-4 py-3.5">
         <div className="space-y-0.5">
           <div className="flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4 text-[#9A3412]" />
+            <AlertTriangle className="h-4 w-4 text-[#B45309]" />
             <h1 className="font-sans text-base font-semibold text-[#171715]">
               On-Call Escalation Queue &amp; Runbook Gaps
             </h1>
-            <span className="rounded-[2px] border border-[#9A3412]/35 bg-[#FFFFFF] px-2 py-0.5 font-mono text-[11px] font-medium text-[#9A3412] tabular-nums">
+            <span className="rounded-[2px] border border-amber-200 bg-[#FFFFFF] px-2 py-0.5 font-mono text-[11px] font-medium text-[#B45309] tabular-nums">
               {pendingCount} pending review
             </span>
           </div>
@@ -104,7 +104,7 @@ export function EscalationQueuePanel({
       <div className="rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <BookOpenCheck className="h-4 w-4 text-[#9A3412]" />
+            <BookOpenCheck className="h-4 w-4 text-[#B45309]" />
             <h2 className="font-sans text-sm font-semibold text-[#171715]">
               Top Documentation &amp; Runbook Gaps
             </h2>
@@ -132,7 +132,7 @@ export function EscalationQueuePanel({
               <tbody className="divide-y divide-[#D6D3CB]/70">
                 {runbookGaps.slice(0, 6).map((gap) => (
                   <tr key={gap.topic} className="align-top">
-                    <td className="py-2 pr-3 font-mono text-[11.5px] font-medium text-[#9A3412]">
+                    <td className="py-2 pr-3 font-mono text-[11.5px] font-medium text-[#B45309]">
                       {gap.topic}
                     </td>
                     <td className="py-2 px-3 font-mono text-[11.5px] text-[#171715] tabular-nums">
@@ -215,7 +215,7 @@ export function EscalationQueuePanel({
                     {item.missingEvidence.map((m) => (
                       <span
                         key={m}
-                        className="rounded-[2px] border border-[#9A3412]/30 bg-[#FFFBEB] px-2 py-0.5 text-[#9A3412]"
+                        className="rounded-[2px] border border-amber-200 bg-amber-50 px-2 py-0.5 text-[#B45309]"
                       >
                         {m}
                       </span>
