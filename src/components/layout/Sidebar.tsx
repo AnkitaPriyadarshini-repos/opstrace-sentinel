@@ -191,7 +191,7 @@ export function Sidebar({
                 onCloseMobileDrawer?.();
               }
             }}
-            className="inline-flex min-w-0 flex-1 items-center justify-center gap-2 rounded-[2px] border border-[#171715] bg-[#171715] px-3 py-2 font-sans text-xs font-medium text-[#F6F5F1] transition-colors hover:bg-[#2F2E2A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
+            className="inline-flex min-w-0 flex-1 items-center justify-center gap-2 rounded-md border border-[#1D4ED8] bg-[#1D4ED8] px-3 py-2 font-sans text-xs font-medium text-[#FFFFFF] transition-colors hover:bg-[#1E40AF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
           >
             <Plus className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">New investigation</span>
@@ -232,9 +232,9 @@ export function Sidebar({
                     <div
                       key={session.id}
                       className={cn(
-                        'group flex items-start gap-1 rounded-[2px] border px-2 py-1.5 transition-colors duration-150',
+                        'group flex items-start gap-1 rounded-md border px-2 py-1.5 transition-colors duration-150',
                         active
-                          ? 'border-[#171715] bg-[#FFFFFF] text-[#171715]'
+                          ? 'border-[#1D4ED8] bg-[#FFFFFF] text-[#171715]'
                           : 'border-transparent text-[#57554E] hover:border-[#D6D3CB] hover:bg-[#F6F5F1] hover:text-[#171715]'
                       )}
                     >

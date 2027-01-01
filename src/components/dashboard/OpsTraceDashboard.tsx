@@ -1264,7 +1264,7 @@ function OpsTraceDashboardInner() {
     try {
       const result = await executeStoryAnalyze(AUTH_DEFAULT_QUERY, AUTH_TIMEOUT_DOCUMENTS);
       setStoryStep2Result(result);
-      setStoryStep('investigate');
+      setStoryStep('evidence');
     } catch (err) {
       setStoryError(err instanceof Error ? err.message : 'Failed to analyze auth incident.');
     } finally {
@@ -1315,7 +1315,7 @@ function OpsTraceDashboardInner() {
       setStoryCombinedDocs(nextDocs);
       setStoryStep4Result(result);
       setStoryEvidenceKind(sourceKind);
-      setStoryStep('verdict');
+      setStoryStep('answer');
     } catch (err) {
       setStoryError(
         err instanceof Error ? err.message : 'Failed to re-evaluate combined evidence.'
@@ -1330,6 +1330,17 @@ function OpsTraceDashboardInner() {
     setStoryStep(null);
     setStoryError(null);
     restoreSidebarAfterStory();
+  }
+
+  function handleResetStory() {
+    userSelectedStoryStepRef.current = true;
+    setStoryStep('alert');
+    setStoryError(null);
+    setStoryStep2Result(null);
+    setStoryStep4Result(null);
+    setStoryEvidenceKind(null);
+    setStoryCombinedDocs(AUTH_TIMEOUT_DOCUMENTS);
+    setIsSidebarOpen(false);
   }
 
   async function handleFinishStory() {
@@ -1606,7 +1617,6 @@ function OpsTraceDashboardInner() {
         <main className="flex min-h-0 min-w-0 flex-1 overflow-hidden overflow-x-hidden">
           {isStoryActive && storyStep ? (
             <StoryFlow
-              isSignedIn={isSignedIn}
               isHydrated={isReadyForInteraction}
               currentStep={storyStep}
               isRunning={isStoryRunning}
@@ -1622,7 +1632,8 @@ function OpsTraceDashboardInner() {
               }}
               onRunCombinedEvidence={handleStoryRunCombinedEvidence}
               onSkipStory={handleSkipStory}
-              onFinishStory={() => void handleFinishStory()}
+              onOpenWorkspaceFromReport={() => void handleFinishStory()}
+              onResetStory={handleResetStory}
               onTryCheckout502={() => {
                 userSelectedStoryStepRef.current = true;
                 setStoryStep(null);

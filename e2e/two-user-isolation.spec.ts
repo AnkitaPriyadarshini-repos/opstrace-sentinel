@@ -18,9 +18,10 @@ async function signInAwsMode(page: Page, email: string, password: string): Promi
 }> {
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
-  const skipBtn = page.getByRole('button', { name: /Skip story/i });
-  if (await skipBtn.isVisible().catch(() => false)) {
-    await skipBtn.click();
+  const otherIncidentsBtn = page.getByRole('button', { name: /Other incidents/i });
+  if (await otherIncidentsBtn.isVisible().catch(() => false)) {
+    await otherIncidentsBtn.click();
+    await page.getByRole('menuitem', { name: /Open full workspace/i }).click();
   }
 
   const awsButton = page.getByRole('button', { name: /AWS · Auth\/DB/i });

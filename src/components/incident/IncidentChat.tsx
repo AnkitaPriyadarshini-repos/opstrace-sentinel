@@ -974,9 +974,9 @@ export function IncidentChat({
                   type="submit"
                   disabled={(!input.trim() && !pastedLogBuffer) || isAnalyzing}
                   className={cn(
-                    'inline-flex shrink-0 items-center gap-2 rounded-[2px] px-4 py-1.5 font-sans text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715] disabled:cursor-not-allowed disabled:opacity-40',
+                    'inline-flex shrink-0 items-center gap-2 rounded-md px-4 py-1.5 font-sans text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] disabled:cursor-not-allowed disabled:opacity-40',
                     (input.trim() || pastedLogBuffer) && !isAnalyzing
-                      ? 'bg-[#171715] text-[#F6F5F1] hover:bg-[#2F2E2A]'
+                      ? 'bg-[#1D4ED8] text-[#FFFFFF] hover:bg-[#1E40AF]'
                       : 'border border-[#D6D3CB] bg-[#EFECE6] text-[#57554E]'
                   )}
                 >

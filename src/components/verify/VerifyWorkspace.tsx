@@ -323,7 +323,7 @@ export function VerifyWorkspace() {
               type="button"
               disabled={!canBuildPrompt}
               onClick={() => void handleCopySafePrompt()}
-              className="inline-flex items-center gap-1.5 rounded-[2px] bg-[#171715] px-3.5 py-1.5 font-sans text-xs font-medium text-[#F6F5F1] transition-colors hover:bg-[#2F2E2A] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#1D4ED8] px-3.5 py-1.5 font-sans text-xs font-medium text-[#FFFFFF] transition-colors hover:bg-[#1E40AF] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
             >
               {copiedPrompt ? (
                 <>
@@ -435,7 +435,7 @@ export function VerifyWorkspace() {
               type="button"
               disabled={!canVerify}
               onClick={handleVerifyAnswer}
-              className="inline-flex items-center gap-2 rounded-[2px] bg-[#171715] px-5 py-2 font-sans text-xs font-medium text-[#F6F5F1] transition-colors hover:bg-[#2F2E2A] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
+              className="inline-flex items-center gap-2 rounded-md bg-[#1D4ED8] px-5 py-2 font-sans text-xs font-medium text-[#FFFFFF] transition-colors hover:bg-[#1E40AF] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
             >
               <ShieldCheck className="h-4 w-4" />
               <span>Verify AI answer</span>

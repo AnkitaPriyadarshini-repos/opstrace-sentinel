@@ -48,7 +48,14 @@ async function runAxeCriticalCheck(page: Page, label: string): Promise<AxeResult
   return summary;
 }
 
-test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () => {
+async function assertNoHorizontalOverflow(page: Page, label: string) {
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+  );
+  expect(overflow, `Horizontal overflow detected on ${label}`).toBe(false);
+}
+
+test.describe('OpsTrace Sentinel SSR, 4-Step Linear Story E2E, and Accessibility', () => {
   test('serves SSR HTML + security headers on /, renders /about and ordered /benchmark', async ({
     browser,
     page,
@@ -65,21 +72,17 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
     expect(html).toContain('auth-edge-prod: 19.2% of login requests are returning HTTP 504');
     expect(html).toContain('Restarting the database is tempting.');
     expect(html).toContain('See what the evidence supports first.');
-    expect(html).toContain('lines to check');
-    expect(html).toContain('Verify an AI answer');
-    expect(html).toContain('simulated fixture');
-    expect(html).toContain('No sign-up needed.');
-    expect(html).toContain(
-      'Amplify Gen 3 · Postgres RLS · deterministic rules, no LLM in prod'
-    );
-    expect(html).toContain('Benchmark scorecard — honest numbers, including 2/8 on held-out');
-    expect(html).toContain('/benchmark');
+    expect(html).toContain('Simulated incident');
+    expect(html).toContain('Investigate');
+    expect(html).toContain('Use your own log');
+    expect(html).toContain('Already asked an AI? Check its answer');
+    expect(html).toContain('Logs are analysed on our server over HTTPS; guest logs are stored only in this browser.');
     expect(html).toContain('/about');
     expect(html).toContain('/verify');
-    expect(html).toContain('Already asked an AI? Check its answer against your logs');
     expect(html).toContain('Amazon Bedrock integration is disabled and not benchmarked');
+    expect(html).not.toContain('auth-gateway-timeout.log');
 
-    // Verify SSR controls stay disabled before hydration while native links work with JS disabled
+    // Verify SSR first screen is readable with JS disabled, controls disabled, and native links work
     const noJsCtx = await browser.newContext({ javaScriptEnabled: false });
     const noJsPage = await noJsCtx.newPage();
     try {
@@ -89,9 +92,9 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
           name: /auth-edge-prod: 19\.2% of login requests are returning HTTP 504/i,
         })
       ).toBeVisible();
-      await expect(noJsPage.getByRole('button', { name: /Open incident logs/i })).toBeDisabled();
-      await expect(noJsPage.getByRole('button', { name: /Skip story/i })).toBeDisabled();
-      await noJsPage.getByRole('link', { name: /Verify an AI answer/i }).click();
+      await expect(noJsPage.getByRole('button', { name: /^Investigate$/i })).toBeDisabled();
+      await expect(noJsPage.getByRole('button', { name: /Use your own log/i })).toBeDisabled();
+      await noJsPage.getByRole('link', { name: /Already asked an AI\? Check its answer/i }).click();
       await expect(noJsPage).toHaveURL(/\/verify$/);
       await expect(
         noJsPage.getByRole('heading', { level: 1, name: /Verify an AI answer/i })
@@ -122,63 +125,158 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
     await runAxeCriticalCheck(page, '/benchmark');
   });
 
-  test('completes full 5-step guided incident story with zero critical axe violations', async ({
+  test('completes full 4-step linear incident story via keyboard at 1280x720 and passes axe on all screens', async ({
     page,
   }) => {
     const internalEnumRe = /\b(insufficient_evidence|no_failure_signature_found|refuted_alternative)\b/;
 
+    await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
+
+    // Screen 1: Alert (Step 1 of 4)
+    await expect(page.getByText('Step 1 of 4')).toBeVisible();
+    await expect(page.getByText('Simulated incident')).toBeVisible();
     await expect(
       page.getByRole('heading', {
         name: /auth-edge-prod: 19\.2% of login requests are returning HTTP 504/i,
       })
     ).toBeVisible();
     await expect(page.getByText(/Restarting the database is tempting\./i)).toBeVisible();
-    await expect(page.getByText('lines to check', { exact: true })).toBeVisible();
-    const topVerifyLink = page.getByRole('link', { name: 'Verify an AI answer' });
-    await expect(topVerifyLink).toBeVisible();
-    await expect(topVerifyLink).toHaveAttribute(
+    await expect(page.getByRole('link', { name: 'About' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^More$/i })).toBeVisible();
+    await expect(page.locator('body')).not.toHaveText(internalEnumRe);
+    await assertNoHorizontalOverflow(page, 'Step 1 (1280x720)');
+    await runAxeCriticalCheck(page, '/ (Step 1: Alert 1280x720)');
+
+    // Check More menu links via keyboard
+    const moreBtn = page.getByRole('button', { name: /^More$/i });
+    await moreBtn.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('menuitem', { name: 'Benchmark' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Verify an AI answer' })).toHaveAttribute(
       'title',
       'Redact logs locally and verify an external AI JSON response'
     );
-    await expect(page.locator('body')).not.toHaveText(internalEnumRe);
-    await runAxeCriticalCheck(page, '/ (Step 1: Alert)');
+    await expect(page.getByRole('menuitem', { name: /Architecture & limits/i })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menuitem', { name: 'Benchmark' })).toHaveCount(0);
 
-    await page.getByRole('button', { name: /Open incident logs/i }).click();
-    await expect(page.getByRole('button', { name: /Restart DB pool/i })).toBeVisible({ timeout: 25_000 });
-    await expect(page.getByRole('button', { name: /Show details/i })).toBeVisible();
-    await page.getByRole('button', { name: /Restart DB pool/i }).click();
-    await expect(page.getByText(/Not supported by cited evidence/i)).toBeVisible();
-    await expect(page.locator('body')).not.toHaveText(internalEnumRe);
-    await runAxeCriticalCheck(page, '/ (Step 2: Investigate)');
+    // Keyboard activation: Investigate -> Step 2 (Evidence)
+    const investigateBtn = page.getByRole('button', { name: /^Investigate$/i });
+    await investigateBtn.focus();
+    await expect(investigateBtn).toBeFocused();
+    await page.keyboard.press('Enter');
 
-    await page.getByRole('button', { name: /Continue to Add evidence/i }).click();
-    await expect(page.getByRole('button', { name: /Load DNS timeout sample/i })).toBeVisible();
-    await expect(page.locator('body')).not.toHaveText(internalEnumRe);
-    await runAxeCriticalCheck(page, '/ (Step 3: Add evidence)');
-
-    await page.getByRole('button', { name: /Load DNS timeout sample/i }).click();
-    await page.getByRole('button', { name: /Run engine on combined logs/i }).click();
-
-    await expect(page.getByText(/likely cause, verify manually/i).first()).toBeVisible({
-      timeout: 15_000,
-    });
-    await expect(page.getByRole('heading', { name: /How this answer was reached/i })).toBeVisible();
-    await expect(page.getByText(/What changed compared to Step 2/i)).toHaveCount(0);
-    await page.getByRole('button', { name: /Show details/i }).click();
-    await expect(page.getByText(/Dependency Path/i)).toBeVisible();
-    await expect(page.locator('body')).not.toHaveText(internalEnumRe);
-    await runAxeCriticalCheck(page, '/ (Step 4: Verdict)');
-
-    await page.getByRole('button', { name: /Continue to Report/i }).click();
+    // Screen 2: Evidence (Step 2 of 4)
+    await expect(page.getByText('Step 2 of 4')).toBeVisible({ timeout: 25_000 });
     await expect(
-      page.getByRole('heading', { name: /Correction of Errors \(COE\) Report Ready/i })
+      page.getByRole('heading', { name: /Here's what the logs say/i })
     ).toBeVisible();
-    await page.getByRole('button', { name: /Show details/i }).click();
-    await expect(page.getByLabel(/Correction of Errors report markdown preview/i)).toBeVisible();
+    await expect(page.getByText('Lines to check (auth-gateway-timeout.log)')).toBeVisible();
+    await expect(page.getByText('Database pool normal')).toBeVisible();
+    await expect(page.getByText('Cache healthy')).toBeVisible();
+
+    const showAllBtn = page.getByRole('button', { name: /Show all lines/i });
+    await showAllBtn.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('L1', { exact: true })).toBeVisible();
     await expect(page.locator('body')).not.toHaveText(internalEnumRe);
-    await runAxeCriticalCheck(page, '/ (Step 5: Report)');
+    await assertNoHorizontalOverflow(page, 'Step 2 (1280x720)');
+    await runAxeCriticalCheck(page, '/ (Step 2: Evidence 1280x720)');
+
+    // Keyboard activation: See the answer -> Step 3 (Answer)
+    const seeAnswerBtn = page.getByRole('button', { name: /^See the answer$/i });
+    await seeAnswerBtn.focus();
+    await expect(seeAnswerBtn).toBeFocused();
+    await page.keyboard.press('Enter');
+
+    // Screen 3: Answer (Step 3 of 4) — initial insufficient evidence, then add DNS timeout logs
+    await expect(page.getByText('Step 3 of 4')).toBeVisible();
+    const answerRegion = page.locator('section [aria-live="polite"]');
+    await expect(
+      answerRegion.getByRole('heading', { name: /Not enough evidence yet to name a cause/i })
+    ).toBeVisible();
+    await expect(answerRegion).not.toHaveText(/%/);
+    await expect(answerRegion).not.toHaveText(/snippetHash/);
+    await expect(answerRegion.getByText(/Safe next step:/i)).toBeVisible();
+    await expect(answerRegion.getByText(/dig \+time=2 idp-jwks\.internal/i)).toBeVisible();
+    await expect(page.getByRole('heading', { name: /What evidence to add/i })).toBeVisible();
+
+    // Click citation chip and verify highlighted citation box
+    const firstChip = answerRegion.getByRole('button', { name: /auth-gateway-timeout\.log · Line/i }).first();
+    await firstChip.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByLabel(/Highlighted citation/i)).toBeVisible();
+
+    // Add simulated DNS sample and re-check live
+    await page.getByRole('button', { name: /Try DNS timeout sample/i }).click();
+    await page.getByRole('button', { name: /Re-check with new logs/i }).click();
+    await expect(
+      answerRegion.getByRole('heading', { name: /Likely cause found — verify before acting/i })
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(answerRegion).not.toHaveText(/%/);
+
+    // Expand "How did it decide?"
+    const howBtn = page.getByRole('button', { name: /How did it decide\?/i });
+    await howBtn.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { name: /How this answer was reached/i })).toBeVisible();
+    await expect(page.getByText(/5-stage check trace/i)).toBeVisible();
+    await expect(page.getByText(/Rejected citations \(/i)).toBeVisible();
+    await expect(page.getByText(/Refuted hypotheses \(/i)).toBeVisible();
+    await expect(page.locator('body')).not.toHaveText(internalEnumRe);
+    await assertNoHorizontalOverflow(page, 'Step 3 (1280x720)');
+    await runAxeCriticalCheck(page, '/ (Step 3: Answer 1280x720)');
+
+    // Keyboard activation: Prepare report -> Step 4 (Report)
+    const reportBtn = page.getByRole('button', { name: /^Prepare report$/i });
+    await reportBtn.focus();
+    await expect(reportBtn).toBeFocused();
+    await page.keyboard.press('Enter');
+
+    // Screen 4: Report (Step 4 of 4)
+    await expect(page.getByText('Step 4 of 4')).toBeVisible();
+    await expect(page.getByText('Report ready')).toBeVisible();
+    await expect(page.getByRole('heading', { name: /^Incident report$/i })).toBeVisible();
+    await page.getByRole('button', { name: /Show report text/i }).click();
+    await expect(page.getByLabel(/Incident report markdown preview/i)).toBeVisible();
+    await expect(page.locator('body')).not.toHaveText(internalEnumRe);
+    await assertNoHorizontalOverflow(page, 'Step 4 (1280x720)');
+    await runAxeCriticalCheck(page, '/ (Step 4: Report 1280x720)');
+
+    // Keyboard activation: Try another incident -> returns cleanly to Step 1
+    const resetBtn = page.getByRole('button', { name: /^Try another incident$/i });
+    await resetBtn.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('Step 1 of 4')).toBeVisible();
+  });
+
+  test('renders all 4 screens cleanly at 375x812 with zero horizontal overflow and zero axe critical/serious violations', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
+
+    await expect(page.getByText('Step 1 of 4')).toBeVisible();
+    await assertNoHorizontalOverflow(page, 'Step 1 (375x812)');
+    await runAxeCriticalCheck(page, '/ (Step 1: Alert 375x812)');
+
+    await page.getByRole('button', { name: /^Investigate$/i }).click();
+    await expect(page.getByText('Step 2 of 4')).toBeVisible({ timeout: 25_000 });
+    await assertNoHorizontalOverflow(page, 'Step 2 (375x812)');
+    await runAxeCriticalCheck(page, '/ (Step 2: Evidence 375x812)');
+
+    await page.getByRole('button', { name: /^See the answer$/i }).click();
+    await expect(page.getByText('Step 3 of 4')).toBeVisible();
+    await assertNoHorizontalOverflow(page, 'Step 3 (375x812)');
+    await runAxeCriticalCheck(page, '/ (Step 3: Answer 375x812)');
+
+    await page.getByRole('button', { name: /^Prepare report$/i }).click();
+    await expect(page.getByText('Step 4 of 4')).toBeVisible();
+    await assertNoHorizontalOverflow(page, 'Step 4 (375x812)');
+    await runAxeCriticalCheck(page, '/ (Step 4: Report 375x812)');
   });
 
   test('supports Delete session and Delete workspace confirmation dialogs, fallback error UI, and passes axe', async ({
@@ -190,11 +288,9 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
       timeout: 15_000,
     });
 
-    // ?scenario=checkout-502 auto-runs the starter incident so History renders a Delete session control
     const deleteSessBtn = page.getByLabel(/Delete session/i).first();
     await expect(deleteSessBtn).toBeVisible({ timeout: 15_000 });
 
-    // Open Delete session confirmation dialog -> Cancel keeps session -> Confirm removes it
     await deleteSessBtn.click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await expect(page.getByRole('heading', { name: /Delete incident session\?/i })).toBeVisible();
@@ -207,7 +303,6 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByLabel(/Delete session/i)).toHaveCount(0);
 
-    // Open Delete workspace confirmation dialog and verify Cancel & Confirm
     const deleteWsBtn = page.getByLabel('Delete workspace auth-edge-prod');
     await expect(deleteWsBtn).toBeVisible();
     await deleteWsBtn.click();
@@ -217,7 +312,6 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
     await page.getByRole('button', { name: /Confirm delete workspace/i }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
-    // Verify fallback error UI (role="alert") when backend DELETE fails in AWS mode
     await page.route('**/api/health**', async (route) => {
       const origin = new URL(route.request().url()).origin;
       await route.fulfill({
@@ -365,7 +459,6 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
     await page.getByRole('button', { name: wsName, exact: true }).click();
     await expect(page.getByText('csp-persist-check.log')).toBeVisible({ timeout: 15_000 });
 
-    // Clean up test workspace via UI delete confirmation dialog
     await page.getByLabel(`Delete workspace ${wsName}`).click();
     await page.getByRole('button', { name: /Confirm delete workspace/i }).click();
     await expect(page.getByRole('button', { name: wsName })).toHaveCount(0, { timeout: 15_000 });
@@ -412,7 +505,8 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
 
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
-    await page.getByRole('button', { name: /Skip story/i }).click();
+    await page.getByRole('button', { name: /Other incidents/i }).click();
+    await page.getByRole('menuitem', { name: /Open full workspace/i }).click();
     await page.evaluate(() => window.localStorage.clear());
 
     await page.getByRole('button', { name: /AWS · Auth\/DB/i }).click();
@@ -428,13 +522,11 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
     await expect(errorBanner.getByRole('button', { name: /^Retry$/i })).toBeVisible();
     expect(probeCalls).toBe(4);
 
-    // Must not silently write localStorage demo fallback when AWS retries exhaust
     const localKeys = await page.evaluate(() =>
       Object.keys(window.localStorage).filter((k) => k.startsWith('opstrace:local:'))
     );
     expect(localKeys).toEqual([]);
 
-    // Explicit Retry succeeds once backend wakes and opens auth dialog cleanly
     probeShouldWake = false;
     await errorBanner.getByRole('button', { name: /^Retry$/i }).click();
     await expect(page.getByRole('dialog', { name: /AWS Amplify Authentication/i })).toBeVisible({
@@ -565,21 +657,18 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
 
     await expect.poll(() => getWorkspacesCount).toBeGreaterThanOrEqual(1);
 
-    // During delayed workspace loading: visible "Loading workspaces" state + disabled controls
     const loadingBanner = page.getByRole('status').filter({ hasText: 'Loading workspaces' });
     await expect(loadingBanner).toBeVisible();
     await expect(page.getByTitle('New workspace')).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Upload logs / docs' })).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Attach file' })).toBeDisabled();
 
-    // Error completion must also re-enable controls and clear the loading state
     failNextWorkspaceList = true;
     releaseWorkspaceList!();
     await expect(loadingBanner).toBeHidden({ timeout: 10_000 });
     await expect(page.getByTitle('New workspace')).toBeEnabled();
     await expect(page.getByRole('button', { name: 'Upload logs / docs' })).toBeEnabled();
 
-    // Re-trigger delayed load via Retry, verify disabled state again, then resolve with data
     workspaceListGate = new Promise<void>((resolve) => {
       releaseWorkspaceList = resolve;
     });
@@ -597,7 +686,6 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
     await expect(page.getByTitle('New workspace')).toBeEnabled();
     await expect(page.getByRole('button', { name: 'Upload logs / docs' })).toBeEnabled();
 
-    // Creating a workspace after loading finishes works and persists cleanly
     await page.getByTitle('New workspace').click();
     await page.getByPlaceholder('payments-edge-prod').fill('race-ws');
     await page.getByRole('button', { name: 'Create' }).click();
@@ -605,7 +693,7 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
     await expect(page.getByRole('button', { name: 'checkout-core-prod', exact: true })).toBeVisible();
   });
 
-  test('disables story controls until bootstrap completes, clears on health failure, and preserves immediate Skip story / Open incident logs choice', async ({
+  test('disables controls until bootstrap completes, clears on health failure, and preserves immediate Other incidents or Investigate choice', async ({
     page,
   }) => {
     let releaseHealth: (() => void) | null = null;
@@ -639,18 +727,19 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
       });
     });
 
-    // Part A: gated bootstrap -> controls disabled until data-hydrated="true" -> Skip story preserved
+    // Part A: gated bootstrap -> controls disabled until data-hydrated="true" -> Other incidents -> Open full workspace preserved
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('[data-hydrated="false"]')).toBeVisible();
-    const skipBtn = page.getByRole('button', { name: /Skip story/i });
-    const startBtn = page.getByRole('button', { name: /Open incident logs/i });
-    await expect(skipBtn).toBeDisabled();
-    await expect(startBtn).toBeDisabled();
+    const otherBtn = page.getByRole('button', { name: /Other incidents/i });
+    const investigateBtn = page.getByRole('button', { name: /^Investigate$/i });
+    await expect(otherBtn).toBeDisabled();
+    await expect(investigateBtn).toBeDisabled();
 
     releaseHealth!();
     await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
-    await expect(skipBtn).toBeEnabled();
-    await skipBtn.click();
+    await expect(otherBtn).toBeEnabled();
+    await otherBtn.click();
+    await page.getByRole('menuitem', { name: /Open full workspace/i }).click();
     await expect(
       page.getByRole('heading', { name: /What incident are we investigating\?/i })
     ).toBeVisible();
@@ -660,18 +749,18 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
       })
     ).toHaveCount(0);
 
-    // Part B: gated bootstrap -> Open incident logs preserved (Step 2 Investigate)
+    // Part B: gated bootstrap -> Investigate preserved (Step 2 of 4: Evidence)
     healthGate = new Promise<void>((resolve) => {
       releaseHealth = resolve;
     });
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('[data-hydrated="false"]')).toBeVisible();
-    await expect(page.getByRole('button', { name: /Open incident logs/i })).toBeDisabled();
+    await expect(page.getByRole('button', { name: /^Investigate$/i })).toBeDisabled();
     releaseHealth!();
     await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
-    await page.getByRole('button', { name: /Open incident logs/i }).click();
+    await page.getByRole('button', { name: /^Investigate$/i }).click();
     await expect(
-      page.getByRole('heading', { name: /Why OpsTrace stopped before naming a cause/i })
+      page.getByRole('heading', { name: /Here's what the logs say/i })
     ).toBeVisible({ timeout: 25_000 });
 
     // Part C: health failure must not leave controls disabled indefinitely
@@ -679,6 +768,6 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
     healthGate = Promise.resolve();
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
-    await expect(page.getByRole('button', { name: /Open incident logs/i })).toBeEnabled();
+    await expect(page.getByRole('button', { name: /^Investigate$/i })).toBeEnabled();
   });
 });

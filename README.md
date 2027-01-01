@@ -6,7 +6,7 @@
 
 > **Live Scope:** Production runs deterministically (`llmConfigured: false`, `llmProvider: "local-engine"`) on **simulated incidents (`ingestionMode: "SIMULATED"`)** by default, or user-pasted logs. Remove secrets and personal data before pasting or uploading logs.
 
-![OpsTrace Sentinel live story landing screen showing simulated 3 a.m. auth 504 alert](docs/assets/live-story-step1-hero.png)
+![OpsTrace Sentinel live story Step 1 screen showing simulated auth 504 alert](docs/assets/live-story-step1-hero.png)
 
 ## User & Problem
 
@@ -15,9 +15,9 @@
 
 ## Core Loop
 
-1. **Guided Story (`/`):** Open the simulated `auth-edge-prod` 504 alert (`Open incident logs`) without signing in. OpsTrace checks Postgres/Redis health quantitatively, stops at `Refused — Missing Evidence`, blocks **`Restart DB pool`**, and only upgrades when matching CoreDNS timeout lines arrive inside the incident window (`Likely cause, verify manually` + 6-step `AnswerTrail`).
-2. **Workspace (`Skip story`):** Paste or drop raw logs (<= `64 KB`), get a citation-checked verdict (`grounded`, `insufficient_evidence`, or `no_failure_signature_found` rendered as *"No known failure signature matched. This is not evidence that the system is healthy."*), collapsed **`Reasoning details`** (`Citations` / `Open Trace` -> `Audit Proof`), and read-only follow-up commands.
-3. **Verify Mode (`/verify`):** Click **`Already asked an AI? Check its answer against your logs`** to redact secrets locally, copy a line-tagged `[L#hash]` prompt, and run pasted external AI JSON deterministically **in your browser (`0` network requests, `0` DB/localStorage writes verified by Playwright)**.
+1. **Guided 4-Step Flow (`/`):** Start from the symptom-only `auth-edge-prod` 504 alert (**`Investigate`**) without signing in. Step 2 (**`Here's what the logs say`**) highlights up to 3 lines to check alongside friendly ruled-out checks (`Database pool normal`, `Cache healthy`); Step 3 shows the plain-word verdict card, clickable cited-line chips, one safe read-only next command, follow-up log testing, and collapsed **`How did it decide?`** (5-stage trace, `AnswerTrail`, benchmark/limits links); Step 4 exports the **`Report ready`** summary (`Try another incident`). Use **`Other incidents`** for `Checkout 502` or custom logs.
+2. **Workspace (`Other incidents` -> `Open full workspace`):** Paste or drop raw logs (<= `64 KB`), get a citation-checked verdict (`grounded`, `insufficient_evidence`, or `no_failure_signature_found` rendered as *"No known failure signature matched. This is not evidence that the system is healthy."*), collapsed **`Reasoning details`** (`Citations` / `Open Trace` -> `Audit Proof`), and read-only follow-up commands.
+3. **Verify Mode (`/verify`):** Click **`Already asked an AI? Check its answer`** (or **`More` -> `Verify an AI answer`** in the top bar) to redact secrets locally, copy a line-tagged `[L#hash]` prompt, and run pasted external AI JSON deterministically **in your browser (`0` network requests, `0` DB/localStorage writes verified by Playwright)**.
 
 ## Architecture
 

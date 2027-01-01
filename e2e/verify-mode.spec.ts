@@ -28,10 +28,11 @@ test.describe('Verify Mode (/verify) — Zero network verification, keyboard pat
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Verify an AI answer' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'About' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^More$/i })).toBeVisible();
 
     const verifyLink = page.getByRole('link', {
-      name: /Already asked an AI\? Check its answer against your logs/i,
+      name: /Already asked an AI\? Check its answer/i,
     });
     await expect(verifyLink).toBeVisible();
     await verifyLink.click();
@@ -169,7 +170,7 @@ test.describe('Verify Mode (/verify) — Zero network verification, keyboard pat
 
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Verify an AI answer' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^More$/i })).toBeVisible();
     const homeOverflowMobile = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth
     );
