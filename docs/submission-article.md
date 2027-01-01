@@ -42,7 +42,7 @@ OpsTrace Sentinel deploys Next.js 16 on **AWS Amplify Gen 3 (`ap-southeast-2`)**
 ![Redacted AWS Amplify Gen 3 Console showing opstrace-sentinel live](assets/amplify-gen3-console-redacted.png)
 
 - **Postgres 16 + RLS:** `workspaces`, `documents`, `incident_sessions`, and `trace_steps` enforce `(select auth.uid()) = owner_id` policies (`42501` on `anon`), quotas, and cascade deletes (`Delete session`, `Delete workspace`).
-- **Auth & Verification:** Verified-email Better Auth (`HttpOnly`, `Secure`, `SameSite=Lax`; foreign-`Origin` `403`), in-memory PostgREST JWTs, visible paused-DB wake retries without `localStorage` fallback, SSRF-guarded `POST /api/dispatch`, **160/160** Vitest tests across **25** suites (`148/148` across `24` `src/` suites + `12/12` in `tests/verifyAnswer.test.ts`), **4/4** golden evals, `10/10` unmatched-log refusals, and Playwright + `axe-core` (two-user RLS isolation, `/verify` zero-network XSS, `0` critical/serious issues). `AmplifyGen3Execution` (`PowerUserAccess`) would scope down via `env edit --role-arn`.
+- **Auth & Verification:** Verified-email Better Auth (`HttpOnly`, `Secure`, `SameSite=Lax`; foreign-`Origin` `403`), in-memory PostgREST JWTs, visible paused-DB wake retries without `localStorage` fallback, SSRF-guarded `POST /api/dispatch`, **169/169** Vitest tests across **26** suites (`157/157` across `25` `src/` suites + `12/12` in `tests/verifyAnswer.test.ts`), **4/4** golden evals, `10/10` unmatched-log refusals, and Playwright + `axe-core` (two-user RLS isolation, `/verify` zero-network XSS, `0` critical/serious issues). `AmplifyGen3Execution` (`PowerUserAccess`) would scope down via `env edit --role-arn`.
 
 ## AWS Agent Toolkit `aws-amplify` Skill Provenance
 

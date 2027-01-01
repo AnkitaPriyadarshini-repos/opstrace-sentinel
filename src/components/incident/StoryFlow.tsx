@@ -2,6 +2,7 @@
 
 import { DataSafetyNotice } from './DataSafetyNotice';
 import { AnswerTrail } from './AnswerTrail';
+import { LogLineTokens } from './LogLineTokens';
 
 import { useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -86,25 +87,6 @@ function sanitizePlainStoryText(text: string): string {
     .replace(/\binsufficient_evidence\b/gi, 'not enough evidence')
     .replace(/\bno_failure_signature_found\b/gi, 'no known failure pattern matched')
     .replace(/\brefuted_alternative\b/gi, 'ruled-out alternative');
-}
-
-function renderHighlightedAlertLine(line: string): React.ReactNode {
-  const token = 'JWKSFetchTimeout';
-  const idx = line.indexOf(token);
-  if (idx === -1) {
-    return line;
-  }
-  const before = line.slice(0, idx);
-  const after = line.slice(idx + token.length);
-  return (
-    <>
-      {before}
-      <mark className="rounded-[2px] bg-[#B91C1C]/15 px-1 py-0.5 font-semibold text-[#B91C1C]">
-        {token}
-      </mark>
-      {after}
-    </>
-  );
 }
 
 export function StoryFlow({
@@ -267,7 +249,7 @@ export function StoryFlow({
   }
 
   return (
-    <div className="flex h-full w-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[#F6F5F1] text-[#171715]">
+    <div className="flex h-full w-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[#F7F5F0] text-[#171715]">
       <input
         ref={customFileRef}
         type="file"
@@ -301,11 +283,11 @@ export function StoryFlow({
                   disabled={!clickable}
                   onClick={() => clickable && onSelectStep(step.id)}
                   className={cn(
-                    'inline-flex items-center gap-1.5 rounded-[2px] border px-2.5 py-0.5 font-sans text-[11px] font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]',
+                    'inline-flex items-center gap-1.5 rounded-[2px] border px-2.5 py-0.5 font-sans text-[11px] font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A5F]',
                     isActive
-                      ? 'border-[#171715] bg-[#171715] text-[#F6F5F1]'
+                      ? 'border-[#1E3A5F] bg-[#1E3A5F] text-[#F6F5F1]'
                       : isCompleted
-                        ? 'border-[#166534]/40 bg-[#F0FDF4] text-[#166534] hover:border-[#166534]'
+                        ? 'border-emerald-200 bg-emerald-50/70 text-[#0F766E] hover:border-emerald-400'
                         : 'border-[#D6D3CB] bg-[#FFFFFF] text-[#57554E]',
                     !clickable && !isActive && 'cursor-default'
                   )}
@@ -386,7 +368,8 @@ export function StoryFlow({
                             key={`alert-line-${lineNum}`}
                             className={cn(
                               'flex min-w-0 items-baseline px-3 py-0.5',
-                              isFailureLine && 'bg-[#B91C1C]/[0.05]'
+                              isFailureLine && 'border-l-2 border-l-[#B91C1C] bg-red-50/45',
+                              isWarnLine && 'border-l-2 border-l-[#B45309]/60 bg-amber-50/35'
                             )}
                           >
                             <span className="w-6 shrink-0 select-none pr-3 text-right text-[11px] text-[#625F58] tabular-nums">
@@ -395,14 +378,10 @@ export function StoryFlow({
                             <span
                               className={cn(
                                 'min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]',
-                                isFailureLine
-                                  ? 'text-[#171715]'
-                                  : isWarnLine
-                                    ? 'text-[#57554E]'
-                                    : 'text-[#57554E]'
+                                isFailureLine ? 'text-[#171715]' : 'text-[#57554E]'
                               )}
                             >
-                              {renderHighlightedAlertLine(line)}
+                              <LogLineTokens line={line} />
                             </span>
                           </div>
                         );
@@ -419,9 +398,16 @@ export function StoryFlow({
                 {/* Right Column: Incident summary, primary action, and secondary paths */}
                 <div className="flex min-w-0 flex-col justify-between bg-[#FFFFFF] p-5 sm:p-6 space-y-5">
                   <div className="space-y-4">
-                    <div className="border-l-2 border-[#B91C1C] pl-2.5 font-mono text-[11px] text-[#57554E]">
-                      auth-edge-prod | <span className="font-semibold text-[#B91C1C]">SEV-2</span> |{' '}
-                      03:00 UTC | simulated fixture
+                    <div className="flex flex-wrap items-center gap-1.5 border-l-2 border-[#B91C1C] pl-2.5 font-mono text-[11px] text-[#57554E]">
+                      <span>auth-edge-prod</span>
+                      <span aria-hidden="true">|</span>
+                      <span className="inline-flex items-center rounded-[2px] border border-red-200 bg-red-50 px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-red-700">
+                        SEV-2
+                      </span>
+                      <span aria-hidden="true">|</span>
+                      <span>03:00 UTC</span>
+                      <span aria-hidden="true">|</span>
+                      <span>simulated fixture</span>
                     </div>
 
                     <div className="space-y-2.5">
@@ -439,7 +425,7 @@ export function StoryFlow({
                         type="button"
                         disabled={isRunning}
                         onClick={() => void onStartIncident()}
-                        className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-[2px] border border-[#171715] bg-[#171715] px-4 py-2.5 font-sans text-sm font-medium text-[#F6F5F1] transition-colors hover:bg-[#2F2E2A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFFFFF] disabled:opacity-50"
+                        className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-[2px] border border-[#1E3A5F] bg-[#1E3A5F] px-4 py-2.5 font-sans text-sm font-medium text-[#F6F5F1] transition-colors hover:bg-[#162C49] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A5F] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFFFFF] disabled:opacity-50"
                       >
                         {isRunning ? (
                           <>
@@ -525,7 +511,7 @@ export function StoryFlow({
             <div className="mx-auto max-w-3xl space-y-4">
               <div className="rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] p-5 sm:p-6 space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D6D3CB] pb-4">
-                  <span className="inline-flex items-center gap-2 rounded-[2px] border border-[#9A3412]/35 bg-[#FFFBEB] px-2.5 py-1 font-mono text-[11px] font-medium text-[#9A3412]">
+                  <span className="inline-flex items-center gap-2 rounded-[2px] border border-amber-200 bg-amber-50 px-2.5 py-1 font-mono text-[11px] font-medium text-[#B45309]">
                     <ShieldAlert className="h-3.5 w-3.5" />
                     <span>Refused — Missing Evidence</span>
                   </span>
@@ -546,8 +532,8 @@ export function StoryFlow({
                 </div>
 
                 {/* Missing evidence */}
-                <div className="rounded-[2px] border border-[#9A3412]/30 bg-[#FFFBEB] p-4 space-y-2">
-                  <span className="block font-mono text-[11px] font-semibold uppercase tracking-[0.05em] text-[#9A3412]">
+                <div className="rounded-[2px] border border-amber-200 bg-amber-50 p-4 space-y-2">
+                  <span className="block font-mono text-[11px] font-semibold uppercase tracking-[0.05em] text-[#B45309]">
                     Missing evidence needed before mitigating
                   </span>
                   <div className="flex flex-wrap gap-1.5">
@@ -577,13 +563,13 @@ export function StoryFlow({
                         {sanitizePlainStoryText(step2Result.summary)}
                       </p>
                       <div className="space-y-2 border-t border-[#D6D3CB] pt-3">
-                        <span className="block font-mono text-[11px] font-semibold uppercase tracking-[0.05em] text-[#166534]">
+                        <span className="block font-mono text-[11px] font-semibold uppercase tracking-[0.05em] text-[#0F766E]">
                           Ruled out by uploaded telemetry
                         </span>
                         <ul className="space-y-1.5 font-sans text-xs leading-relaxed text-[#57554E]">
                           {step2Result.refutedHypotheses.map((item, idx) => (
                             <li key={idx} className="flex items-start gap-2">
-                              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 bg-[#166534]" />
+                              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 bg-[#0F766E]" />
                               <span>
                                 <strong className="font-medium text-[#171715]">
                                   {item.hypothesis}:
@@ -663,7 +649,7 @@ export function StoryFlow({
                   <button
                     type="button"
                     onClick={() => onSelectStep('add-evidence')}
-                    className="inline-flex items-center gap-2 rounded-[2px] border border-[#171715] bg-[#171715] px-4 py-2 font-sans text-xs font-medium text-[#F6F5F1] transition-colors hover:bg-[#2F2E2A]"
+                    className="inline-flex items-center gap-2 rounded-[2px] border border-[#1E3A5F] bg-[#1E3A5F] px-4 py-2 font-sans text-xs font-medium text-[#F6F5F1] transition-colors hover:bg-[#162C49]"
                   >
                     <span>Continue to Add evidence</span>
                     <ArrowRight className="h-3.5 w-3.5" />
@@ -706,8 +692,8 @@ export function StoryFlow({
                     >
                       {copiedCmdId === dnsCommand.id ? (
                         <>
-                          <Check className="h-3 w-3 text-[#166534]" />
-                          <span className="text-[#166534]">Copied</span>
+                          <Check className="h-3 w-3 text-[#0F766E]" />
+                          <span className="text-[#0F766E]">Copied</span>
                         </>
                       ) : (
                         <>
@@ -742,7 +728,7 @@ export function StoryFlow({
                       Diagnostic output to add to `auth-edge-prod`
                     </label>
                     {(draftSourceKind === 'simulated-dns' || draftSourceKind === 'simulated-noisy') && (
-                      <span className="inline-flex items-center rounded-[2px] border border-[#9A3412]/35 bg-[#FFFBEB] px-2 py-0.5 font-mono text-[11px] font-medium text-[#9A3412]">
+                      <span className="inline-flex items-center rounded-[2px] border border-amber-200 bg-amber-50 px-2 py-0.5 font-mono text-[11px] font-medium text-[#B45309]">
                         Simulated sample data
                       </span>
                     )}
@@ -818,7 +804,7 @@ export function StoryFlow({
                     type="button"
                     disabled={!evidenceText.trim() || evidenceTooLarge || isRunning}
                     onClick={() => void onRunCombinedEvidence(evidenceText.trim(), draftSourceKind)}
-                    className="inline-flex items-center gap-2 rounded-[2px] border border-[#171715] bg-[#171715] px-4 py-2 font-sans text-xs font-medium text-[#F6F5F1] transition-colors hover:bg-[#2F2E2A] disabled:cursor-not-allowed disabled:opacity-40"
+                    className="inline-flex items-center gap-2 rounded-[2px] border border-[#1E3A5F] bg-[#1E3A5F] px-4 py-2 font-sans text-xs font-medium text-[#F6F5F1] transition-colors hover:bg-[#162C49] disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     {isRunning ? (
                       <>
@@ -848,14 +834,14 @@ export function StoryFlow({
                       className={cn(
                         'inline-flex items-center gap-2 rounded-[2px] border px-2.5 py-1 font-mono text-[11px] font-medium',
                         step4Result.verdict === 'grounded'
-                          ? 'border-[#166534]/40 bg-[#F0FDF4] text-[#166534]'
-                          : 'border-[#9A3412]/35 bg-[#FFFBEB] text-[#9A3412]'
+                          ? 'border-emerald-200 bg-emerald-50/70 text-[#0F766E]'
+                          : 'border-amber-200 bg-amber-50 text-[#B45309]'
                       )}
                     >
                       <span
                         className={cn(
                           'h-1.5 w-1.5',
-                          step4Result.verdict === 'grounded' ? 'bg-[#166534]' : 'bg-[#9A3412]'
+                          step4Result.verdict === 'grounded' ? 'bg-[#0F766E]' : 'bg-[#B45309]'
                         )}
                       />
                       <span>
@@ -926,10 +912,10 @@ export function StoryFlow({
                                 className={cn(
                                   'inline-flex items-center gap-1.5 rounded-[2px] border px-2.5 py-1 font-mono text-[11.5px]',
                                   node.status === 'healthy'
-                                    ? 'border-[#166534]/40 bg-[#F0FDF4] text-[#166534]'
+                                    ? 'border-emerald-200 bg-emerald-50/70 text-[#0F766E]'
                                     : node.status === 'saturated'
-                                      ? 'border-[#B91C1C]/40 bg-[#FEF2F2] text-[#B91C1C]'
-                                      : 'border-[#9A3412]/35 bg-[#FFFBEB] text-[#9A3412]'
+                                      ? 'border-red-200 bg-red-50 text-[#B91C1C]'
+                                      : 'border-amber-200 bg-amber-50 text-[#B45309]'
                                 )}
                               >
                                 <span>{node.name}</span>
@@ -963,10 +949,10 @@ export function StoryFlow({
                                 className={cn(
                                   'inline-flex items-center gap-1.5 rounded-[2px] border px-2.5 py-0.5 font-sans text-xs transition-colors',
                                   selectedCitationId === cit.id
-                                    ? 'border-[#171715] bg-[#171715] text-[#F6F5F1]'
+                                    ? 'border-[#1E3A5F] bg-[#1E3A5F] text-[#F6F5F1]'
                                     : isNew
-                                      ? 'border-[#166534]/45 bg-[#F0FDF4] text-[#166534] hover:border-[#166534]'
-                                      : 'border-[#D6D3CB] bg-[#F6F5F1] text-[#171715] hover:border-[#171715]'
+                                      ? 'border-emerald-200 bg-emerald-50/70 text-[#0F766E] hover:border-emerald-400'
+                                      : 'border-[#D6D3CB] bg-[#F6F5F1] text-[#171715] hover:border-[#1E3A5F]'
                                 )}
                               >
                                 <span className="font-mono text-[11px]">
@@ -1025,7 +1011,7 @@ export function StoryFlow({
                   <button
                     type="button"
                     onClick={() => onSelectStep('report')}
-                    className="inline-flex items-center gap-2 rounded-[2px] border border-[#171715] bg-[#171715] px-4 py-2 font-sans text-xs font-medium text-[#F6F5F1] transition-colors hover:bg-[#2F2E2A]"
+                    className="inline-flex items-center gap-2 rounded-[2px] border border-[#1E3A5F] bg-[#1E3A5F] px-4 py-2 font-sans text-xs font-medium text-[#F6F5F1] transition-colors hover:bg-[#162C49]"
                   >
                     <FileText className="h-3.5 w-3.5" />
                     <span>Continue to Report</span>
@@ -1074,8 +1060,8 @@ export function StoryFlow({
                     >
                       {coeCopied ? (
                         <>
-                          <Check className="h-3.5 w-3.5 text-[#166534]" />
-                          <span className="text-[#166534]">Copied</span>
+                          <Check className="h-3.5 w-3.5 text-[#0F766E]" />
+                          <span className="text-[#0F766E]">Copied</span>
                         </>
                       ) : (
                         <>
@@ -1130,7 +1116,7 @@ export function StoryFlow({
                   <button
                     type="button"
                     onClick={onFinishStory}
-                    className="inline-flex items-center gap-2 rounded-[2px] border border-[#171715] bg-[#171715] px-4 py-2 font-sans text-xs font-medium text-[#F6F5F1] transition-colors hover:bg-[#2F2E2A]"
+                    className="inline-flex items-center gap-2 rounded-[2px] border border-[#1E3A5F] bg-[#1E3A5F] px-4 py-2 font-sans text-xs font-medium text-[#F6F5F1] transition-colors hover:bg-[#162C49]"
                   >
                     <span>Finish story &amp; open workspace</span>
                     <ArrowRight className="h-3.5 w-3.5" />

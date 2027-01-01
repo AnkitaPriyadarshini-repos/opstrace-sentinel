@@ -4,6 +4,7 @@ import { DataSafetyNotice } from '@/components/incident/DataSafetyNotice';
 
 import { useEffect, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   FileCode2,
   FileJson,
   FileText,
@@ -44,6 +45,9 @@ interface SidebarProps {
   onDeleteSession?: (sessionId: string) => Promise<void>;
   onNewInvestigation?: () => void;
   onCloseMobileDrawer?: () => void;
+  escalationCount?: number;
+  isEscalationQueueOpen?: boolean;
+  onOpenEscalationQueue?: () => void;
   isSignedIn?: boolean;
   isLoadingWorkspaces?: boolean;
 }
@@ -76,6 +80,9 @@ export function Sidebar({
   onDeleteSession,
   onNewInvestigation,
   onCloseMobileDrawer,
+  escalationCount = 0,
+  isEscalationQueueOpen = false,
+  onOpenEscalationQueue,
   isSignedIn = false,
   isLoadingWorkspaces = false,
 }: SidebarProps) {
@@ -191,7 +198,7 @@ export function Sidebar({
                 onCloseMobileDrawer?.();
               }
             }}
-            className="inline-flex min-w-0 flex-1 items-center justify-center gap-2 rounded-[2px] border border-[#171715] bg-[#171715] px-3 py-2 font-sans text-xs font-medium text-[#F6F5F1] transition-colors hover:bg-[#2F2E2A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
+            className="inline-flex min-w-0 flex-1 items-center justify-center gap-2 rounded-[2px] border border-[#1E3A5F] bg-[#1E3A5F] px-3 py-2 font-sans text-xs font-medium text-[#F6F5F1] transition-colors hover:bg-[#162C49] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A5F]"
           >
             <Plus className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">New investigation</span>
@@ -207,6 +214,34 @@ export function Sidebar({
             </button>
           )}
         </div>
+
+        {onOpenEscalationQueue && (
+          <div className="border-b border-[#D6D3CB] px-3 py-2">
+            <button
+              type="button"
+              onClick={() => {
+                onOpenEscalationQueue();
+                if (typeof window !== 'undefined' && window.innerWidth < 768) {
+                  onCloseMobileDrawer?.();
+                }
+              }}
+              className={cn(
+                'flex w-full items-center justify-between gap-2 rounded-[2px] border px-2.5 py-1.5 font-sans text-xs font-medium transition-colors',
+                isEscalationQueueOpen
+                  ? 'border-[#B45309] bg-amber-50 text-[#B45309]'
+                  : 'border-[#D6D3CB] bg-[#FFFFFF] text-[#171715] hover:border-[#B45309]'
+              )}
+            >
+              <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#B45309]" />
+                <span className="truncate">On-Call Queue</span>
+              </span>
+              <span className="rounded-[2px] border border-amber-200 bg-amber-50 px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-[#B45309] tabular-nums">
+                {escalationCount}
+              </span>
+            </button>
+          </div>
+        )}
 
         {/* Scrollable Workbench Navigation */}
         <div className="flex-1 overflow-y-auto px-3 py-3 space-y-5">
@@ -234,7 +269,7 @@ export function Sidebar({
                       className={cn(
                         'group flex items-start gap-1 rounded-[2px] border px-2 py-1.5 transition-colors duration-150',
                         active
-                          ? 'border-[#171715] bg-[#FFFFFF] text-[#171715]'
+                          ? 'border-[#1E3A5F] bg-[#FFFFFF] text-[#171715]'
                           : 'border-transparent text-[#57554E] hover:border-[#D6D3CB] hover:bg-[#F6F5F1] hover:text-[#171715]'
                       )}
                     >

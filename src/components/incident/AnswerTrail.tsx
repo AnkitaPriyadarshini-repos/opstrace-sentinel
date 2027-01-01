@@ -102,7 +102,7 @@ export function AnswerTrail({
         <p className="font-sans text-xs leading-relaxed text-[#57554E] [overflow-wrap:anywhere]">
           {citedList.length > 0 ? (
             <>
-              <span className="font-medium text-[#166534]">
+              <span className="font-medium text-[#0F766E]">
                 {citedList.length} {step2Result ? 'new ' : ''}line
                 {citedList.length === 1 ? '' : 's'}
               </span>{' '}

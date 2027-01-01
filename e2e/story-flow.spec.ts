@@ -560,4 +560,61 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
     await expect(page.getByRole('button', { name: 'race-ws', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'checkout-core-prod', exact: true })).toBeVisible();
   });
+
+  test('verifies hero scenario contrast, section-locked COE editor, Brevo dry-run dispatch, Escalation Queue, and Runbook Gaps with zero console errors', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+
+    // 1. Verified Flow: checkout-502 at 1280x720 -> Audit-Proof Locked -> Section COE -> Brevo Dry-Run
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/?scenario=checkout-502', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByText(/Audit-Proof Locked/i)).toBeVisible({ timeout: 25_000 });
+    await expect(page.getByRole('heading', { name: /How this answer was reached/i })).toBeVisible();
+    await runAxeCriticalCheck(page, '/?scenario=checkout-502 (Verified Flow)');
+
+    await page.getByRole('button', { name: /Edit \/ Preview COE/i }).click();
+    const coeDialog = page.getByRole('dialog', { name: /Correction of Errors Markdown Preview/i });
+    await expect(coeDialog).toBeVisible();
+    await expect(coeDialog.getByText(/Audit-Proof Locked \(Immutable\)/i)).toBeVisible();
+    await coeDialog.locator('#coe-exec-summary').fill('Judge-verified executive summary override.');
+    await coeDialog.getByRole('button', { name: /Raw Markdown/i }).click();
+    await expect(coeDialog.locator('pre')).toContainText('Judge-verified executive summary override.');
+    await expect(coeDialog.locator('pre')).toContainText('## 2. Root Cause [Audit-Proof Locked]');
+
+    await coeDialog.getByRole('button', { name: /Dispatch Verified COE/i }).click();
+    const dispatchDialog = page.getByRole('dialog', { name: /Dispatch Verified COE via Brevo/i });
+    await expect(dispatchDialog).toBeVisible();
+    await dispatchDialog.getByRole('button', { name: /^Dispatch Verified COE$/i }).click();
+    await expect(dispatchDialog.getByRole('status')).toContainText(/Dry-Run Preview Ready/i, {
+      timeout: 15_000,
+    });
+    await dispatchDialog.getByRole('button', { name: 'Close', exact: true }).click();
+
+    // 2. Fail-Closed Flow at laptop viewport (1024x768): Auth 504 -> Escalation Queue & Runbook Gaps
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.getByRole('button', { name: /New investigation/i }).click();
+    await page.getByRole('button', { name: /Example: Auth 504 refusal/i }).click();
+    await expect(page.getByText(/Needs On-Call Review \/ Escalated/i)).toBeVisible({
+      timeout: 25_000,
+    });
+    await page.getByRole('button', { name: /Mark Runbook Gap/i }).click();
+    await page.getByRole('button', { name: /Open On-Call Queue/i }).click();
+    await expect(
+      page.getByRole('heading', { name: /On-Call Escalation Queue & Runbook Gaps/i })
+    ).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: /Top Documentation & Runbook Gaps/i })
+    ).toBeVisible();
+    const laptopOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+    );
+    expect(laptopOverflow).toBe(false);
+    await runAxeCriticalCheck(page, '/ (On-Call Escalation Queue 1024x768)');
+    expect(consoleErrors).toEqual([]);
+  });
 });
