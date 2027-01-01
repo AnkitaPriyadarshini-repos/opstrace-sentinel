@@ -15,8 +15,6 @@
   --ink-primary: #171715;
   --ink-secondary: #57554E;
   --ink-meta: #625F58;
-  --accent-primary: #1D4ED8;
-  --accent-primary-hover: #1E40AF;
   --accent-alert: #B91C1C;
   --accent-verified: #166534;
 }
@@ -34,33 +32,7 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-@keyframes calmFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(2px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.step-fade-in {
-  animation: calmFadeIn 180ms ease-out both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-}
-
-/* Warm paper scrollbars */
+/* Warm paper engineering scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -72,7 +44,7 @@ body {
 
 ::-webkit-scrollbar-thumb {
   background: #D6D3CB;
-  border-radius: 3px;
+  border-radius: 2px;
 }
 
 ::-webkit-scrollbar-thumb:hover {

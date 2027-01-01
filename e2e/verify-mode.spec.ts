@@ -27,19 +27,15 @@ test.describe('Verify Mode (/verify) — Zero network verification, keyboard pat
   }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'About' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^More$/i })).toBeVisible();
 
     const verifyLink = page.getByRole('link', {
-      name: /Already asked an AI\? Check its answer/i,
+      name: /Already asked an AI\? Check its answer against your logs/i,
     });
     await expect(verifyLink).toBeVisible();
     await verifyLink.click();
 
     await expect(page).toHaveURL(/\/verify$/);
     await expect(page.getByRole('heading', { level: 1, name: /Verify an AI answer/i })).toBeVisible();
-    await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
     await expect(page.locator('[aria-live="polite"]')).toBeAttached();
     await assertCleanAxe(page, '/verify empty 1280x720');
 
@@ -144,7 +140,6 @@ test.describe('Verify Mode (/verify) — Zero network verification, keyboard pat
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto('/verify', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { level: 1, name: /Verify an AI answer/i })).toBeVisible();
-    await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
 
     await page.getByRole('button', { name: 'Load sample log' }).click();
     await page.locator('#verify-ai-json-input').fill(
@@ -169,8 +164,6 @@ test.describe('Verify Mode (/verify) — Zero network verification, keyboard pat
     await assertCleanAxe(page, '/verify results 375x812');
 
     await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
-    await expect(page.getByRole('button', { name: /^More$/i })).toBeVisible();
     const homeOverflowMobile = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth
     );

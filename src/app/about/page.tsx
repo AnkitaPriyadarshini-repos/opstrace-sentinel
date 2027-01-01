@@ -59,7 +59,7 @@ export default function AboutPage() {
           </p>
         </section>
 
-        <section id="architecture" className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 sm:p-6 space-y-3">
+        <section className="rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] p-5 sm:p-6 space-y-3">
           <div className="flex items-center gap-2">
             <Layers className="h-4 w-4 text-[#171715]" />
             <h2 className="font-sans text-sm font-semibold text-[#171715]">System Architecture</h2>
@@ -101,7 +101,7 @@ export default function AboutPage() {
           </ul>
         </section>
 
-        <section id="verification" className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 sm:p-6 space-y-3">
+        <section className="rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] p-5 sm:p-6 space-y-3">
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-[#166534]" />
             <h2 className="font-sans text-sm font-semibold text-[#171715]">Verification &amp; Proof</h2>
@@ -127,7 +127,7 @@ export default function AboutPage() {
           </div>
         </section>
 
-        <section id="cost" className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 sm:p-6 space-y-3">
+        <section className="rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] p-5 sm:p-6 space-y-3">
           <div className="flex items-center gap-2">
             <DollarSign className="h-4 w-4 text-[#9A3412]" />
             <h2 className="font-sans text-sm font-semibold text-[#171715]">Real Cost Breakdown</h2>
@@ -162,7 +162,7 @@ export default function AboutPage() {
           </div>
         </section>
 
-        <section id="limits" className="rounded-md border border-[#D6D3CB] bg-[#FFFFFF] p-5 sm:p-6 space-y-3">
+        <section className="rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] p-5 sm:p-6 space-y-3">
           <div className="flex items-center gap-2">
             <ShieldAlert className="h-4 w-4 text-[#B91C1C]" />
             <h2 className="font-sans text-sm font-semibold text-[#171715]">Honest Known Limits</h2>

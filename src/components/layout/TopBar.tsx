@@ -1,8 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ChevronDown, Lock, LogOut, PanelLeft } from 'lucide-react';
+import { BarChart3, Lock, LogOut, PanelLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { AuthUser, ExecutionMode, RuntimeHealth, Workspace } from '@/types/opstrace';
 
@@ -13,7 +12,6 @@ interface TopBarProps {
   awsBackendState?: 'ready' | 'waking' | 'unknown';
   user: AuthUser | null;
   isSidebarOpen: boolean;
-  isHydrated?: boolean;
   hideSidebarToggle?: boolean;
   hideModeToggle?: boolean;
   onToggleSidebar: () => void;
@@ -29,7 +27,6 @@ export function TopBar({
   awsBackendState = 'unknown',
   user,
   isSidebarOpen,
-  isHydrated = true,
   hideSidebarToggle = false,
   hideModeToggle = false,
   onToggleSidebar,
@@ -37,31 +34,9 @@ export function TopBar({
   onOpenAuthModal,
   onSignOut,
 }: TopBarProps) {
-  const [moreOpen, setMoreOpen] = useState(false);
-  const moreRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!moreOpen) return;
-    function handleOutside(e: MouseEvent) {
-      if (moreRef.current && !moreRef.current.contains(e.target as Node)) {
-        setMoreOpen(false);
-      }
-    }
-    function handleKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
-        setMoreOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handleOutside);
-    document.addEventListener('keydown', handleKey);
-    return () => {
-      document.removeEventListener('mousedown', handleOutside);
-      document.removeEventListener('keydown', handleKey);
-    };
-  }, [moreOpen]);
-
   const amplifyReady = Boolean(health?.amplifyConfigured || health?.gen3Configured);
   const ingestionMode = health?.ingestionMode ?? 'SIMULATED';
+  const isLiveFeed = ingestionMode === 'LIVE';
   const isLocalSession = !user || mode === 'local' || user.provider === 'local';
   const awsModeTitle = amplifyReady
     ? health?.llmConfigured && health?.llmProvider === 'bedrock'
@@ -71,207 +46,145 @@ export function TopBar({
         : 'AWS mode: Amplify auth & storage; deterministic local engine (Bedrock kill switch OFF)'
     : 'AWS Amplify persistence not configured on this environment — Local Demo Mode active';
 
-  const userInitial = (user?.email?.trim()?.[0] ?? 'U').toUpperCase();
-
   return (
-    <header className="relative z-30 flex h-12 w-full min-w-0 shrink-0 items-center justify-between gap-1.5 sm:gap-2 border-b border-[#D6D3CB] bg-[#EFECE6]/90 px-2 sm:px-5">
-      <div className="flex min-w-0 shrink-0 sm:flex-1 items-center gap-1 sm:gap-1.5 text-xs">
+    <header className="flex h-11 w-full min-w-0 shrink-0 items-center justify-between gap-2 border-b border-[#D6D3CB] bg-[#EFECE6] px-3 overflow-hidden">
+      <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden text-xs">
         {!hideSidebarToggle && (
           <button
             type="button"
-            disabled={!isHydrated}
             onClick={onToggleSidebar}
             aria-label={isSidebarOpen ? 'Collapse workspace sidebar' : 'Expand workspace sidebar'}
             title={isSidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[#57554E] transition-colors duration-150 hover:bg-[#FFFFFF] hover:text-[#171715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[2px] text-[#57554E] transition-colors hover:bg-[#FFFFFF] hover:text-[#171715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
           >
             <PanelLeft className="h-3.5 w-3.5" />
           </button>
         )}
-        <Link
-          href="/"
-          className="shrink-0 font-sans text-sm font-semibold tracking-[-0.01em] text-[#171715] rounded-md px-1 py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
-        >
+        <span className="shrink-0 font-sans text-[13px] font-semibold tracking-[-0.01em] text-[#171715]">
           OpsTrace
-        </Link>
-        {!hideSidebarToggle && workspace?.name && (
-          <>
-            <span className="hidden sm:inline shrink-0 text-[#625F58]">·</span>
-            <span className="hidden sm:inline min-w-0 truncate font-mono text-[11.5px] text-[#57554E]">
-              {workspace.name}
-            </span>
-          </>
-        )}
+        </span>
+        <span className="hidden sm:inline shrink-0 text-[#625F58]">·</span>
+        <span className="hidden sm:inline min-w-0 truncate font-mono text-[11.5px] text-[#57554E]">
+          {workspace?.name ?? 'loading'}
+        </span>
       </div>
 
-      <nav
-        aria-label="Primary navigation"
-        className="flex min-w-0 items-center gap-1 sm:gap-2 whitespace-nowrap"
-      >
+      <div className="flex shrink-0 items-center gap-1 sm:gap-1.5 whitespace-nowrap">
+        <Link
+          href="/verify"
+          title="Redact logs locally and verify an external AI JSON response"
+          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-1.5 sm:px-2 py-0.5 font-sans text-[11px] font-medium text-[#171715] transition-colors hover:border-[#171715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
+        >
+          <span>Verify</span>
+        </Link>
+
         <Link
           href="/about"
           title="Architecture, verification proof, cost breakdown, and honest limits"
-          className="inline-flex shrink-0 items-center rounded-md px-1.5 sm:px-2 py-1 font-sans text-xs font-medium text-[#57554E] transition-colors duration-150 hover:bg-[#FFFFFF] hover:text-[#171715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
+          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-1.5 sm:px-2 py-0.5 font-sans text-[11px] font-medium text-[#171715] transition-colors hover:border-[#171715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
         >
-          About
+          <span>About</span>
         </Link>
 
-        <div ref={moreRef} className="relative shrink-0">
-          <button
-            type="button"
-            disabled={!isHydrated}
-            aria-haspopup="menu"
-            aria-expanded={moreOpen}
-            onClick={() => setMoreOpen((v) => !v)}
-            className="inline-flex items-center gap-1 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-2 sm:px-2.5 py-1 font-sans text-xs font-medium text-[#171715] transition-colors duration-150 hover:border-[#1D4ED8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <span>More</span>
-            <ChevronDown
-              className={cn(
-                'h-3 w-3 text-[#57554E] transition-transform duration-150',
-                moreOpen && 'rotate-180'
-              )}
-            />
-          </button>
-
-          {moreOpen && (
-            <div
-              role="menu"
-              aria-label="More pages"
-              className="absolute right-0 mt-1.5 w-52 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] py-1 shadow-sm"
-            >
-              <Link
-                role="menuitem"
-                href="/benchmark"
-                onClick={() => setMoreOpen(false)}
-                className="block px-3 py-2 font-sans text-xs font-medium text-[#171715] transition-colors duration-150 hover:bg-[#F6F5F1] focus-visible:bg-[#F6F5F1] focus-visible:outline-none"
-              >
-                Benchmark
-              </Link>
-              <Link
-                role="menuitem"
-                href="/verify"
-                title="Redact logs locally and verify an external AI JSON response"
-                onClick={() => setMoreOpen(false)}
-                className="block px-3 py-2 font-sans text-xs font-medium text-[#171715] transition-colors duration-150 hover:bg-[#F6F5F1] focus-visible:bg-[#F6F5F1] focus-visible:outline-none"
-              >
-                Verify an AI answer
-              </Link>
-              <Link
-                role="menuitem"
-                href="/about#limits"
-                onClick={() => setMoreOpen(false)}
-                className="block px-3 py-2 font-sans text-xs font-medium text-[#171715] transition-colors duration-150 hover:bg-[#F6F5F1] focus-visible:bg-[#F6F5F1] focus-visible:outline-none"
-              >
-                Architecture &amp; limits
-              </Link>
-            </div>
-          )}
-        </div>
+        <Link
+          href="/benchmark"
+          title="View 15-log evaluation & reliability scorecard"
+          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-1.5 sm:px-2 py-0.5 font-sans text-[11px] font-medium text-[#171715] transition-colors hover:border-[#171715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
+        >
+          <BarChart3 className="h-3 w-3 text-[#166534]" />
+          <span>Benchmark</span>
+        </Link>
 
         {!hideModeToggle && (
-          <>
-            <div
-              className="flex shrink-0 items-center rounded-md border border-[#D6D3CB] bg-[#F6F5F1] p-0.5"
-              title={awsModeTitle}
+          <div
+            className="flex shrink-0 items-center rounded-[2px] bg-[#F6F5F1] border border-[#D6D3CB] p-0.5"
+            title={awsModeTitle}
+          >
+            <button
+              type="button"
+              onClick={() => onToggleMode('local')}
+              className={cn(
+                'whitespace-nowrap rounded-[1px] px-2 py-0.5 font-sans text-[11px] font-medium transition-colors duration-150',
+                mode === 'local'
+                  ? 'bg-[#171715] text-[#F6F5F1]'
+                  : 'text-[#57554E] hover:text-[#171715]'
+              )}
             >
-              <button
-                type="button"
-                disabled={!isHydrated}
-                onClick={() => onToggleMode('local')}
+              Local
+            </button>
+            <button
+              type="button"
+              onClick={() => onToggleMode('aws')}
+              title={awsModeTitle}
+              className={cn(
+                'whitespace-nowrap rounded-[1px] px-2 py-0.5 font-sans text-[11px] font-medium transition-colors duration-150',
+                mode === 'aws'
+                  ? 'bg-[#171715] text-[#F6F5F1]'
+                  : 'text-[#57554E] hover:text-[#171715]'
+              )}
+            >
+              AWS
+              <span
                 className={cn(
-                  'whitespace-nowrap rounded px-1.5 sm:px-2 py-0.5 font-sans text-[11px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] disabled:cursor-not-allowed disabled:opacity-60',
-                  mode === 'local'
-                    ? 'bg-[#1D4ED8] text-[#FFFFFF]'
-                    : 'text-[#57554E] hover:text-[#171715]'
+                  'hidden md:inline text-[10px]',
+                  mode === 'aws' ? 'text-[#D6D3CB]' : 'text-[#57554E]'
                 )}
               >
-                Local
-              </button>
-              <button
-                type="button"
-                disabled={!isHydrated}
-                onClick={() => onToggleMode('aws')}
-                title={awsModeTitle}
-                className={cn(
-                  'whitespace-nowrap rounded px-1.5 sm:px-2 py-0.5 font-sans text-[11px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] disabled:cursor-not-allowed disabled:opacity-60',
-                  mode === 'aws'
-                    ? 'bg-[#1D4ED8] text-[#FFFFFF]'
-                    : 'text-[#57554E] hover:text-[#171715]'
-                )}
-              >
-                AWS
-                <span
-                  className={cn(
-                    'hidden md:inline text-[10px]',
-                    mode === 'aws' ? 'text-[#DBEAFE]' : 'text-[#57554E]'
-                  )}
-                >
-                  {' '}
-                  · Auth/DB
-                </span>
-              </button>
-            </div>
-
-            {awsBackendState === 'waking' && (
-              <span
-                title="Waking the database, a few seconds"
-                className="hidden sm:inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-[#9A3412]/35 bg-[#FFFBEB] px-2 py-0.5 font-sans text-[11px] font-medium text-[#9A3412]"
-              >
-                <span className="h-1.5 w-1.5 rounded-full bg-[#9A3412] animate-pulse" />
-                <span>Waking the database, a few seconds</span>
+                {' '}
+                · Auth/DB
               </span>
-            )}
-
-            {isLocalSession ? (
-              <span
-                title={`Ingestion mode: ${ingestionMode}`}
-                className="hidden sm:inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-2 py-0.5 font-mono text-[11px] font-medium text-[#57554E]"
-              >
-                <span>Demo</span>
-              </span>
-            ) : user ? (
-              <div className="flex shrink-0 items-center gap-1 sm:gap-1.5 rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-1.5 sm:px-2 py-0.5">
-                <span
-                  data-testid="signed-in-indicator"
-                  title={user.email}
-                  aria-label={`Signed in as ${user.email}`}
-                  className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[#1D4ED8]/35 bg-[#EFF6FF] font-mono text-[10px] font-semibold text-[#1E40AF]"
-                >
-                  {userInitial}
-                </span>
-                <span
-                  title={user.email}
-                  aria-hidden="true"
-                  className="hidden sm:inline max-w-[140px] truncate font-mono text-[11px] text-[#171715]"
-                >
-                  {user.email}
-                </span>
-                <button
-                  type="button"
-                  disabled={!isHydrated}
-                  onClick={onSignOut}
-                  aria-label="Sign out"
-                  title="Sign out"
-                  className="shrink-0 text-[#57554E] transition-colors duration-150 hover:text-[#171715] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  <LogOut className="h-3 w-3" />
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                disabled={!isHydrated}
-                onClick={onOpenAuthModal}
-                className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-[#D6D3CB] bg-[#FFFFFF] px-2 py-0.5 font-sans text-[11px] font-medium text-[#171715] transition-colors duration-150 hover:border-[#1D4ED8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <Lock className="h-3 w-3 text-[#57554E]" />
-                <span>Sign In</span>
-              </button>
-            )}
-          </>
+            </button>
+          </div>
         )}
-      </nav>
+
+        {awsBackendState === 'waking' && (
+          <span
+            title="Waking the database, a few seconds"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[2px] border border-[#9A3412]/35 bg-[#FFFBEB] px-2 py-0.5 font-sans text-[11px] font-medium text-[#9A3412]"
+          >
+            <span className="h-1.5 w-1.5 bg-[#9A3412] animate-pulse" />
+            <span>Waking the database, a few seconds</span>
+          </span>
+        )}
+
+        {isLocalSession ? (
+          <span
+            title={`Ingestion mode: ${ingestionMode}`}
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-2 py-0.5 font-mono text-[11px] font-medium text-[#57554E]"
+          >
+            <span
+              className={cn(
+                'h-1.5 w-1.5',
+                isLiveFeed ? 'bg-[#166534]' : 'bg-[#625F58]'
+              )}
+            />
+            <span>Demo</span>
+          </span>
+        ) : user ? (
+          <div className="flex shrink-0 items-center gap-1.5 rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-2 py-0.5">
+            <span className="max-w-[110px] sm:max-w-[140px] truncate font-mono text-[11px] text-[#171715]">
+              {user.email}
+            </span>
+            <button
+              type="button"
+              onClick={onSignOut}
+              title="Sign out"
+              className="text-[#57554E] transition-colors hover:text-[#171715]"
+            >
+              <LogOut className="h-3 w-3" />
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={onOpenAuthModal}
+            className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-2 py-0.5 font-sans text-[11px] font-medium text-[#171715] transition-colors duration-150 hover:border-[#171715]"
+          >
+            <Lock className="h-3 w-3 text-[#57554E]" />
+            <span>Sign In</span>
+          </button>
+        )}
+      </div>
     </header>
   );
 }

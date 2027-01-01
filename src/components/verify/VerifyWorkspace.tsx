@@ -1,7 +1,6 @@
 'use client';
 
 import { ChangeEvent, useMemo, useState } from 'react';
-import { useIsHydrated } from '@/lib/useIsHydrated';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -47,7 +46,6 @@ const REASON_LABELS: Record<VerifyClaimOutcome['reasonCode'], string> = {
 };
 
 export function VerifyWorkspace() {
-  const isHydrated = useIsHydrated();
   const [fileName, setFileName] = useState<string>('pasted-incident.log');
   const [question, setQuestion] = useState<string>(
     'What caused the outage, and what read-only checks should run next?'
@@ -132,16 +130,12 @@ export function VerifyWorkspace() {
     setResult(verification);
   }
 
-  const canBuildPrompt =
-    isHydrated && rawLogText.trim().length > 0 && !promptData.exceedsLogLimit;
+  const canBuildPrompt = rawLogText.trim().length > 0 && !promptData.exceedsLogLimit;
   const canVerify =
     canBuildPrompt && rawAiAnswerText.trim().length > 0 && !exceedsAiAnswerLimit;
 
   return (
-    <div
-      data-hydrated={isHydrated ? 'true' : 'false'}
-      className="min-h-dvh w-full bg-[#F6F5F1] text-[#171715]"
-    >
+    <div className="min-h-dvh w-full bg-[#F6F5F1] text-[#171715]">
       <header className="sticky top-0 z-10 border-b border-[#D6D3CB] bg-[#EFECE6]/95 backdrop-blur">
         <div className="mx-auto flex h-12 max-w-4xl items-center justify-between gap-2 px-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -208,26 +202,17 @@ export function VerifyWorkspace() {
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                disabled={!isHydrated}
                 onClick={handleLoadSampleLog}
-                className="inline-flex items-center rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] px-2.5 py-1 font-sans text-xs font-medium text-[#171715] transition-colors hover:border-[#171715] hover:bg-[#EFECE6] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
+                className="inline-flex items-center rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] px-2.5 py-1 font-sans text-xs font-medium text-[#171715] transition-colors hover:border-[#171715] hover:bg-[#EFECE6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
               >
                 Load sample log
               </button>
-              <label
-                className={cn(
-                  'inline-flex items-center gap-1.5 rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] px-2.5 py-1 font-sans text-xs font-medium text-[#171715] transition-colors focus-within:ring-2 focus-within:ring-[#171715]',
-                  isHydrated
-                    ? 'cursor-pointer hover:border-[#171715] hover:bg-[#EFECE6]'
-                    : 'cursor-not-allowed opacity-50'
-                )}
-              >
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] px-2.5 py-1 font-sans text-xs font-medium text-[#171715] transition-colors hover:border-[#171715] hover:bg-[#EFECE6] focus-within:ring-2 focus-within:ring-[#171715]">
                 <Upload className="h-3.5 w-3.5" />
                 <span>Upload file</span>
                 <input
                   type="file"
                   accept=".log,.txt,.json,.md,text/plain"
-                  disabled={!isHydrated}
                   onChange={handleFileUpload}
                   className="sr-only"
                 />
@@ -246,10 +231,9 @@ export function VerifyWorkspace() {
               <input
                 id="verify-file-name"
                 type="text"
-                disabled={!isHydrated}
                 value={fileName}
                 onChange={(e) => setFileName(e.target.value)}
-                className="w-full rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] px-3 py-2 font-mono text-xs text-[#171715] focus:border-[#171715] focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                className="w-full rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] px-3 py-2 font-mono text-xs text-[#171715] focus:border-[#171715] focus:outline-none"
               />
             </div>
             <div className="space-y-1">
@@ -262,10 +246,9 @@ export function VerifyWorkspace() {
               <input
                 id="verify-question"
                 type="text"
-                disabled={!isHydrated}
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
-                className="w-full rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] px-3 py-2 font-sans text-xs text-[#171715] focus:border-[#171715] focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                className="w-full rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] px-3 py-2 font-sans text-xs text-[#171715] focus:border-[#171715] focus:outline-none"
               />
             </div>
           </div>
@@ -291,14 +274,13 @@ export function VerifyWorkspace() {
             <textarea
               id="verify-log-input"
               rows={7}
-              disabled={!isHydrated}
               value={rawLogText}
               onChange={(e) => {
                 setRawLogText(e.target.value);
                 setResult(null);
               }}
               placeholder="Paste raw incident log lines here (max 64 KB)..."
-              className="w-full rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] p-3 font-mono text-xs leading-relaxed text-[#171715] placeholder:text-[#625F58] focus:border-[#171715] focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+              className="w-full rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] p-3 font-mono text-xs leading-relaxed text-[#171715] placeholder:text-[#625F58] focus:border-[#171715] focus:outline-none"
             />
             {uploadError && <p className="font-sans text-xs text-[#B91C1C]">{uploadError}</p>}
             {promptData.exceedsLogLimit && (
@@ -323,7 +305,7 @@ export function VerifyWorkspace() {
               type="button"
               disabled={!canBuildPrompt}
               onClick={() => void handleCopySafePrompt()}
-              className="inline-flex items-center gap-1.5 rounded-md bg-[#1D4ED8] px-3.5 py-1.5 font-sans text-xs font-medium text-[#FFFFFF] transition-colors hover:bg-[#1E40AF] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
+              className="inline-flex items-center gap-1.5 rounded-[2px] bg-[#171715] px-3.5 py-1.5 font-sans text-xs font-medium text-[#F6F5F1] transition-colors hover:bg-[#2F2E2A] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
             >
               {copiedPrompt ? (
                 <>
@@ -417,11 +399,10 @@ export function VerifyWorkspace() {
             <textarea
               id="verify-ai-json-input"
               rows={7}
-              disabled={!isHydrated}
               value={rawAiAnswerText}
               onChange={(e) => setRawAiAnswerText(e.target.value)}
               placeholder='{"verdict":"grounded","causes":[{"claim":"...","citations":[{"line_id":"L2#...","snippetHash":"..."}]}],"commands":["kubectl get pods"]}'
-              className="w-full rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] p-3 font-mono text-xs leading-relaxed text-[#171715] placeholder:text-[#625F58] focus:border-[#171715] focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+              className="w-full rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] p-3 font-mono text-xs leading-relaxed text-[#171715] placeholder:text-[#625F58] focus:border-[#171715] focus:outline-none"
             />
             {exceedsAiAnswerLimit && (
               <p className="font-sans text-xs text-[#B91C1C]">
@@ -435,7 +416,7 @@ export function VerifyWorkspace() {
               type="button"
               disabled={!canVerify}
               onClick={handleVerifyAnswer}
-              className="inline-flex items-center gap-2 rounded-md bg-[#1D4ED8] px-5 py-2 font-sans text-xs font-medium text-[#FFFFFF] transition-colors hover:bg-[#1E40AF] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
+              className="inline-flex items-center gap-2 rounded-[2px] bg-[#171715] px-5 py-2 font-sans text-xs font-medium text-[#F6F5F1] transition-colors hover:bg-[#2F2E2A] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#171715]"
             >
               <ShieldCheck className="h-4 w-4" />
               <span>Verify AI answer</span>
