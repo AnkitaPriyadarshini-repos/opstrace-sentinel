@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AuthGateModal } from '@/components/auth/AuthGateModal';
+import { EscalationQueuePanel } from '@/components/incident/EscalationQueuePanel';
 import { IncidentChat, RecheckDeltaSummary } from '@/components/incident/IncidentChat';
 import { ReasoningTrace } from '@/components/incident/ReasoningTrace';
 import { StoryFlow, StoryStepId } from '@/components/incident/StoryFlow';
@@ -36,6 +37,15 @@ import {
 } from '@/lib/engine/parser';
 import { CitationAuditProofResult, runCitationAuditProof } from '@/lib/engine/validator';
 import { downloadPostMortemMarkdown } from '@/lib/exportPostMortem';
+import {
+  aggregateRunbookGaps,
+  buildEscalationItemFromSession,
+  loadEscalationQueue,
+  saveEscalationQueue,
+  shouldAutoEscalateSession,
+  updateEscalationReview,
+  upsertEscalationItem,
+} from '@/lib/incident/escalationQueue';
 import { enforceGroundedOutput } from '@/lib/incident/guardrail';
 import { MAX_PASTED_LOG_BYTES, MAX_UPLOADED_DOC_BYTES } from '@/lib/security/limits';
 import {
@@ -49,8 +59,11 @@ import {
   AnalyzeIncidentResponse,
   AuthUser,
   CitationExcerpt,
+  CoeSectionOverrides,
   ConfidenceBreakdown,
   EnvironmentTier,
+  EscalationQueueItem,
+  EscalationReviewStatus,
   ExecutionMode,
   IncidentMessage,
   IncidentSession,
@@ -130,6 +143,48 @@ function OpsTraceDashboardInner() {
   const [selectedCitationId, setSelectedCitationId] = useState<string | null>(null);
   const [citationFocusSeq, setCitationFocusSeq] = useState<number>(0);
   const [docPreviewCitations, setDocPreviewCitations] = useState<CitationExcerpt[]>([]);
+  const [escalationQueue, setEscalationQueue] = useState<EscalationQueueItem[]>([]);
+  const [isEscalationQueueOpen, setIsEscalationQueueOpen] = useState<boolean>(false);
+  const [coeOverridesBySession, setCoeOverridesBySession] = useState<
+    Record<string, CoeSectionOverrides>
+  >({});
+
+  useEffect(() => {
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (!cancelled) {
+        setEscalationQueue(loadEscalationQueue());
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const runbookGaps = useMemo(
+    () => aggregateRunbookGaps(escalationQueue),
+    [escalationQueue]
+  );
+
+  const pendingEscalationsCount = useMemo(
+    () => escalationQueue.filter((item) => item.reviewStatus === 'needs_review').length,
+    [escalationQueue]
+  );
+
+  function handleUpdateEscalationReview(
+    itemId: string,
+    patch: {
+      reviewStatus: EscalationReviewStatus;
+      reviewerNote?: string;
+      runbookGapTopic?: string;
+    }
+  ) {
+    setEscalationQueue((prev) => {
+      const next = updateEscalationReview(prev, itemId, patch);
+      saveEscalationQueue(next);
+      return next;
+    });
+  }
 
   const backend = useMemo(
     () => getBackendService(mode, health?.backendProvider),
@@ -885,6 +940,15 @@ function OpsTraceDashboardInner() {
       );
       setActiveSessionId(persisted.id);
 
+      if (shouldAutoEscalateSession(persisted)) {
+        const escalationItem = buildEscalationItemFromSession(persisted);
+        setEscalationQueue((prev) => {
+          const next = upsertEscalationItem(prev, escalationItem);
+          saveEscalationQueue(next);
+          return next;
+        });
+      }
+
       if (options?.isEvidenceRecheck) {
         const nextControl = runControlVerification(persisted);
         setControlVerifications((prev) => ({ ...prev, [persisted.id]: nextControl }));
@@ -1395,9 +1459,25 @@ function OpsTraceDashboardInner() {
       const persisted = await backend.saveSession(completed);
       setSessions((prev) => [persisted, ...prev]);
       setActiveSessionId(persisted.id);
+      if (shouldAutoEscalateSession(persisted)) {
+        const escalationItem = buildEscalationItemFromSession(persisted);
+        setEscalationQueue((prev) => {
+          const next = upsertEscalationItem(prev, escalationItem);
+          saveEscalationQueue(next);
+          return next;
+        });
+      }
     } catch {
       setSessions((prev) => [completed, ...prev]);
       setActiveSessionId(completed.id);
+      if (shouldAutoEscalateSession(completed)) {
+        const escalationItem = buildEscalationItemFromSession(completed);
+        setEscalationQueue((prev) => {
+          const next = upsertEscalationItem(prev, escalationItem);
+          saveEscalationQueue(next);
+          return next;
+        });
+      }
     }
   }
 
@@ -1479,6 +1559,7 @@ function OpsTraceDashboardInner() {
           onSelectDocument={handleInspectDocument}
           onDeleteSession={handleDeleteSession}
           onNewInvestigation={() => {
+            setIsEscalationQueueOpen(false);
             setActiveSessionId(null);
             setInspectedDocId(null);
             setLiveSteps([]);
@@ -1487,8 +1568,15 @@ function OpsTraceDashboardInner() {
             setRecheckOutcome(null);
             setRecheckDelta(null);
           }}
+          escalationCount={pendingEscalationsCount}
+          isEscalationQueueOpen={isEscalationQueueOpen}
+          onOpenEscalationQueue={() => {
+            setEscalationQueue(loadEscalationQueue());
+            setIsEscalationQueueOpen((open) => !open);
+          }}
           onCloseMobileDrawer={() => setIsSidebarOpen(false)}
           onSelectSession={(id) => {
+            setIsEscalationQueueOpen(false);
             setActiveSessionId(id);
             setInspectedDocId(null);
             setIsTraceOpen(false);
@@ -1586,6 +1674,21 @@ function OpsTraceDashboardInner() {
               }}
               onUploadCustomLog={handleStoryUploadCustomLog}
             />
+          ) : isEscalationQueueOpen ? (
+          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-[#F6F5F1]">
+            <EscalationQueuePanel
+              items={escalationQueue}
+              runbookGaps={runbookGaps}
+              onReviewItem={handleUpdateEscalationReview}
+              onSelectSession={(sid) => {
+                setIsEscalationQueueOpen(false);
+                if (sessions.some((s) => s.id === sid)) {
+                  setActiveSessionId(sid);
+                }
+              }}
+              onClose={() => setIsEscalationQueueOpen(false)}
+            />
+          </div>
           ) : (
           <>
           <IncidentChat
@@ -1616,6 +1719,24 @@ function OpsTraceDashboardInner() {
             recheckOutcome={recheckOutcome}
             recheckDelta={recheckDelta}
             followupPrompts={activeFollowupPrompts}
+            escalationItem={
+              activeSession
+                ? (escalationQueue.find((e) => e.sessionId === activeSession.id) ?? null)
+                : null
+            }
+            pendingEscalationsCount={pendingEscalationsCount}
+            coeSectionOverrides={
+              activeSession ? (coeOverridesBySession[activeSession.id] ?? {}) : {}
+            }
+            onChangeCoeOverrides={(next) => {
+              if (!activeSession) return;
+              setCoeOverridesBySession((prev) => ({ ...prev, [activeSession.id]: next }));
+            }}
+            onReviewEscalation={handleUpdateEscalationReview}
+            onOpenEscalationQueue={() => {
+              setEscalationQueue(loadEscalationQueue());
+              setIsEscalationQueueOpen(true);
+            }}
             onSendQuery={handleSendQuery}
             onRecheckEvidence={handleRecheckEvidence}
             onUploadFiles={handleUploadFiles}
@@ -1645,11 +1766,18 @@ function OpsTraceDashboardInner() {
                 downloadPostMortemMarkdown(activeSession, activeWorkspace, allCitations, {
                   dependencyChain: activeDependencyChain,
                   controlVerification: activeControlVerification,
+                  sectionOverrides: coeOverridesBySession[activeSession.id],
                 });
               }
             }}
-            onLaunchScenario={(id) => void handleRunDemoIncident(id)}
-            onRunSampleLog={(sample) => void handleRunCustomSample(sample)}
+            onLaunchScenario={(id) => {
+              setIsEscalationQueueOpen(false);
+              void handleRunDemoIncident(id);
+            }}
+            onRunSampleLog={(sample) => {
+              setIsEscalationQueueOpen(false);
+              void handleRunCustomSample(sample);
+            }}
           />
 
           {isTraceOpen && (

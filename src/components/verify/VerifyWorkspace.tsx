@@ -16,6 +16,12 @@ import {
   XCircle,
 } from 'lucide-react';
 import {
+  buildEscalationItemFromVerify,
+  loadEscalationQueue,
+  saveEscalationQueue,
+  upsertEscalationItem,
+} from '@/lib/incident/escalationQueue';
+import {
   buildVerifySafePrompt,
   formatRedactionCountSummary,
   MAX_VERIFY_AI_ANSWER_BYTES,
@@ -56,6 +62,7 @@ export function VerifyWorkspace() {
   const [copyFailed, setCopyFailed] = useState<boolean>(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [result, setResult] = useState<VerifyAnswerResult | null>(null);
+  const [escalatedLocal, setEscalatedLocal] = useState<boolean>(false);
 
   const promptData = useMemo(
     () =>
@@ -128,6 +135,19 @@ export function VerifyWorkspace() {
       question,
     });
     setResult(verification);
+    setEscalatedLocal(false);
+  }
+
+  function handleEscalateLocal() {
+    if (!result) return;
+    const item = buildEscalationItemFromVerify({
+      fileName,
+      question,
+      result,
+    });
+    const nextQueue = upsertEscalationItem(loadEscalationQueue(), item);
+    saveEscalationQueue(nextQueue);
+    setEscalatedLocal(true);
   }
 
   const canBuildPrompt = rawLogText.trim().length > 0 && !promptData.exceedsLogLimit;
@@ -471,6 +491,34 @@ export function VerifyWorkspace() {
               <div className="rounded-[2px] border border-[#166534]/40 bg-[#F0FDF4] px-3.5 py-2.5 text-xs text-[#166534]">
                 {result.supportedCount} claim(s) matched exact redacted source lines and FNV-1a
                 digests ({result.totalLinesScanned} lines scanned).
+              </div>
+            )}
+
+            {(result.finalVerdict !== 'grounded' || result.strippedCount > 0) && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-[#9A3412]/35 bg-[#FFFBEB] px-3.5 py-2.5 text-xs">
+                <span className="text-[#9A3412]">
+                  {escalatedLocal
+                    ? 'Routed to On-Call Escalation Queue in local browser storage (0 network calls).'
+                    : 'Unsupported or low-confidence claim caught — route this trace to the On-Call Escalation Queue?'}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleEscalateLocal}
+                  disabled={escalatedLocal}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-[2px] border border-[#9A3412]/40 bg-[#FFFFFF] px-2.5 py-1 font-sans text-xs font-medium text-[#9A3412] transition-colors hover:border-[#9A3412] disabled:opacity-60"
+                >
+                  {escalatedLocal ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-[#166534]" />
+                      <span className="text-[#166534]">Added to Queue</span>
+                    </>
+                  ) : (
+                    <>
+                      <ShieldAlert className="h-3.5 w-3.5" />
+                      <span>Route to On-Call Queue</span>
+                    </>
+                  )}
+                </button>
               </div>
             )}
 

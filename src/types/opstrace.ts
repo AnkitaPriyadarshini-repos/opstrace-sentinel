@@ -35,6 +35,47 @@ export type ExecutionMode = 'local' | 'aws';
 
 export type IngestionMode = 'LIVE' | 'SIMULATED';
 
+export type EscalationReviewStatus = 'needs_review' | 'approved' | 'edited' | 'runbook_gap';
+
+export interface EscalationTrailStepSnapshot {
+  stepOrder: number;
+  title: string;
+  status: TraceStepStatus;
+  summary: string;
+}
+
+export interface EscalationQueueItem {
+  id: string;
+  source: 'workspace' | 'verify';
+  sessionId?: string;
+  workspaceId?: string;
+  title: string;
+  query: string;
+  verdict: AnalysisVerdict;
+  confidenceScore: number;
+  missingEvidence: string[];
+  refutedSummary: string[];
+  trailSteps: EscalationTrailStepSnapshot[];
+  reviewerNote?: string;
+  runbookGapTopic?: string;
+  reviewStatus: EscalationReviewStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RunbookGapSummary {
+  topic: string;
+  count: number;
+  latestQuery: string;
+  sources: string[];
+}
+
+export interface CoeSectionOverrides {
+  executiveSummary?: string;
+  remediationActions?: string;
+  preventionChecklist?: string;
+}
+
 export interface Workspace {
   id: string;
   name: string;

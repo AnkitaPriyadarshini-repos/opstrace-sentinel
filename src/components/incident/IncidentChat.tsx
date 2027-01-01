@@ -6,10 +6,12 @@ import Link from 'next/link';
 import { FormEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  AlertTriangle,
   ArrowLeft,
   ArrowUp,
   BarChart3,
   BookOpen,
+  BookOpenCheck,
   Check,
   ChevronDown,
   ChevronRight,
@@ -19,9 +21,12 @@ import {
   FileText,
   GitBranch,
   Loader2,
+  Lock,
+  Mail,
   MoreHorizontal,
   PanelRight,
   Paperclip,
+  PencilLine,
   Plus,
   Send,
   ShieldAlert,
@@ -31,6 +36,8 @@ import {
 } from 'lucide-react';
 import { AnswerTrail } from '@/components/incident/AnswerTrail';
 import { CitationDrawer } from '@/components/incident/CitationDrawer';
+import { CoeDispatchModal } from '@/components/incident/CoeDispatchModal';
+import { CoeEditorModal } from '@/components/incident/CoeEditorModal';
 import { CopyableCodeBlock, IncidentMarkdown } from '@/components/incident/IncidentMarkdown';
 import { TelemetrySparkline } from '@/components/incident/TelemetrySparkline';
 import { TOTAL_VITEST_SUITES, TOTAL_VITEST_TESTS } from '@/lib/verify/testCounts';
@@ -54,6 +61,9 @@ import {
   AnalyzeIncidentResponse,
   AnalysisVerdict,
   CitationExcerpt,
+  CoeSectionOverrides,
+  EscalationQueueItem,
+  EscalationReviewStatus,
   IncidentMessage,
   IncidentSession,
   IncidentStatus,
@@ -95,6 +105,19 @@ interface IncidentChatProps {
   recheckOutcome?: 'stayed_refused' | 'upgraded' | null;
   recheckDelta?: RecheckDeltaSummary | null;
   followupPrompts: string[];
+  escalationItem?: EscalationQueueItem | null;
+  pendingEscalationsCount?: number;
+  coeSectionOverrides?: CoeSectionOverrides;
+  onChangeCoeOverrides?: (next: CoeSectionOverrides) => void;
+  onReviewEscalation?: (
+    itemId: string,
+    patch: {
+      reviewStatus: EscalationReviewStatus;
+      reviewerNote?: string;
+      runbookGapTopic?: string;
+    }
+  ) => void;
+  onOpenEscalationQueue?: () => void;
   onSendQuery: (query: string, pastedLog?: string) => Promise<void>;
   onRecheckEvidence?: (pastedOutput: string) => Promise<void>;
   onUploadFiles?: (files: FileList) => Promise<void>;
@@ -407,6 +430,12 @@ export function IncidentChat({
   recheckOutcome,
   recheckDelta,
   followupPrompts,
+  escalationItem,
+  pendingEscalationsCount = 0,
+  coeSectionOverrides,
+  onChangeCoeOverrides,
+  onReviewEscalation,
+  onOpenEscalationQueue,
   onSendQuery,
   onRecheckEvidence,
   onUploadFiles,
@@ -437,7 +466,10 @@ export function IncidentChat({
   void onRunSampleLog;
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [coePreviewOpen, setCoePreviewOpen] = useState(false);
-  const [coeCopied, setCoeCopied] = useState(false);
+  const [coeDispatchOpen, setCoeDispatchOpen] = useState(false);
+  const [inlineReviewEditOpen, setInlineReviewEditOpen] = useState(false);
+  const [inlineReviewNote, setInlineReviewNote] = useState('');
+  const [inlineGapTopic, setInlineGapTopic] = useState('');
   const [webhookModalOpen, setWebhookModalOpen] = useState(false);
   const [webhookUrl, setWebhookUrl] = useState('');
   const [webhookFormat, setWebhookFormat] = useState<
@@ -526,27 +558,18 @@ export function IncidentChat({
   }, [exportMenuOpen]);
 
   useEffect(() => {
-    if (!coePreviewOpen && !webhookModalOpen && !exportMenuOpen) return;
+    if (!coePreviewOpen && !coeDispatchOpen && !webhookModalOpen && !exportMenuOpen) return;
     function handleEsc(e: globalThis.KeyboardEvent) {
       if (e.key === 'Escape') {
         setExportMenuOpen(false);
         setCoePreviewOpen(false);
+        setCoeDispatchOpen(false);
         setWebhookModalOpen(false);
       }
     }
     window.addEventListener('keydown', handleEsc);
     return () => window.removeEventListener('keydown', handleEsc);
-  }, [coePreviewOpen, webhookModalOpen, exportMenuOpen]);
-
-  async function handleCopyCoe(markdown: string) {
-    try {
-      await navigator.clipboard.writeText(markdown);
-      setCoeCopied(true);
-      window.setTimeout(() => setCoeCopied(false), 1800);
-    } catch {
-      // Ignore clipboard failures in restricted contexts
-    }
-  }
+  }, [coePreviewOpen, coeDispatchOpen, webhookModalOpen, exportMenuOpen]);
 
   async function handleSubmit(e?: FormEvent) {
     if (e) e.preventDefault();
@@ -835,6 +858,17 @@ export function IncidentChat({
                         type="button"
                         onClick={() => {
                           setExportMenuOpen(false);
+                          setCoeDispatchOpen(true);
+                        }}
+                        className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-sans text-xs text-[#166534] hover:bg-[#F0FDF4]"
+                      >
+                        <Mail className="h-3.5 w-3.5 text-[#166534]" />
+                        <span>Dispatch Verified COE...</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setExportMenuOpen(false);
                           setDispatchResult(null);
                           setWebhookModalOpen(true);
                         }}
@@ -1096,10 +1130,20 @@ export function IncidentChat({
                 );
               }
 
+              const isVerifiedGrounded =
+                !isInsufficient &&
+                !isNoSignature &&
+                (session?.verdict ?? 'grounded') === 'grounded' &&
+                !isHoldSingleSource;
+              const isNeedsEscalation =
+                isInsufficient ||
+                isNoSignature ||
+                (session != null && session.overallConfidence < 0.5);
+
               const dotColor =
                 isInsufficient || isNoSignature
                   ? 'bg-[#9A3412]'
-                  : engineUsed === 'bedrock' || (engineUsed !== 'local-engine' && !isHoldSingleSource)
+                  : isVerifiedGrounded
                     ? 'bg-[#166534]'
                     : 'bg-[#171715]';
               const verdictPillLabel = resolveUiVerdictLabel({
@@ -1113,7 +1157,7 @@ export function IncidentChat({
               const verdictPillClasses =
                 isInsufficient || isNoSignature
                   ? 'border-[#9A3412]/35 bg-[#FFFBEB] text-[#9A3412]'
-                  : engineUsed === 'bedrock' || (engineUsed !== 'local-engine' && !isHoldSingleSource)
+                  : isVerifiedGrounded
                     ? 'border-[#166534]/40 bg-[#F0FDF4] text-[#166534]'
                     : 'border-[#D6D3CB] bg-[#F6F5F1] text-[#171715]';
 
@@ -1178,15 +1222,23 @@ export function IncidentChat({
                     {/* 1. Answer First */}
                     <section aria-label="Answer" className="space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span
-                          className={cn(
-                            'inline-flex items-center gap-2 rounded-[2px] border px-2.5 py-1 font-mono text-[11px] font-medium',
-                            verdictPillClasses
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={cn(
+                              'inline-flex items-center gap-2 rounded-[2px] border px-2.5 py-1 font-mono text-[11px] font-medium',
+                              verdictPillClasses
+                            )}
+                          >
+                            <span className={cn('h-1.5 w-1.5', dotColor)} />
+                            <span>{verdictPillLabel}</span>
+                          </span>
+                          {isVerifiedGrounded && msg.citations.length > 0 && (
+                            <span className="inline-flex items-center gap-1 rounded-[2px] border border-[#166534]/35 bg-[#F0FDF4] px-2 py-0.5 font-mono text-[10.5px] font-medium text-[#166534] tabular-nums">
+                              <Lock className="h-3 w-3" />
+                              <span>Audit-Proof Locked ({msg.citations.length})</span>
+                            </span>
                           )}
-                        >
-                          <span className={cn('h-1.5 w-1.5', dotColor)} />
-                          <span>{verdictPillLabel}</span>
-                        </span>
+                        </div>
 
                         <div className="flex items-center gap-3 font-mono text-xs text-[#625F58] tabular-nums">
                           {session && session.overallConfidence > 0 && isLastAssistant && (
@@ -1552,6 +1604,162 @@ export function IncidentChat({
                           )}
                         </div>
                       )}
+
+                      {isLastAssistant && session && isVerifiedGrounded && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-[#166534]/35 bg-[#F0FDF4]/70 px-3.5 py-2.5">
+                          <span className="inline-flex items-center gap-1.5 font-sans text-xs font-medium text-[#166534]">
+                            <Lock className="h-3.5 w-3.5 shrink-0" />
+                            <span>
+                              Verified timeline &amp; citations locked — ready for COE handoff
+                            </span>
+                          </span>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setCoePreviewOpen(true)}
+                              className="inline-flex items-center gap-1 rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-2.5 py-1 font-sans text-xs font-medium text-[#171715] hover:border-[#171715]"
+                            >
+                              <FileText className="h-3 w-3 text-[#57554E]" />
+                              <span>Edit / Preview COE</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={onExportPostMortem}
+                              className="inline-flex items-center gap-1 rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-2.5 py-1 font-sans text-xs font-medium text-[#171715] hover:border-[#171715]"
+                            >
+                              <Download className="h-3 w-3 text-[#57554E]" />
+                              <span>Download .md</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setCoeDispatchOpen(true)}
+                              className="inline-flex items-center gap-1 rounded-[2px] bg-[#166534] px-2.5 py-1 font-sans text-xs font-medium text-[#FFFFFF] hover:bg-[#14532D]"
+                            >
+                              <Send className="h-3 w-3" />
+                              <span>Dispatch Verified COE</span>
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {isLastAssistant && session && isNeedsEscalation && escalationItem && (
+                        <div className="rounded-[2px] border border-[#9A3412]/40 bg-[#FFFBEB] p-3.5 space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <AlertTriangle className="h-4 w-4 text-[#9A3412]" />
+                              <span className="font-sans text-xs font-semibold text-[#9A3412]">
+                                Needs On-Call Review / Escalated
+                              </span>
+                              <span className="rounded-[2px] border border-[#9A3412]/35 bg-[#FFFFFF] px-1.5 py-0.5 font-mono text-[10.5px] text-[#9A3412]">
+                                {escalationItem.reviewStatus === 'needs_review'
+                                  ? 'Pending Review'
+                                  : escalationItem.reviewStatus === 'approved'
+                                    ? 'Approved Refusal'
+                                    : escalationItem.reviewStatus === 'runbook_gap'
+                                      ? 'Runbook Gap'
+                                      : 'Reviewer Edited'}
+                              </span>
+                            </div>
+                            {onOpenEscalationQueue && (
+                              <button
+                                type="button"
+                                onClick={onOpenEscalationQueue}
+                                className="font-sans text-xs font-medium text-[#9A3412] underline decoration-[#9A3412]/40 underline-offset-2 hover:text-[#171715]"
+                              >
+                                Open On-Call Queue ({pendingEscalationsCount})
+                              </button>
+                            )}
+                          </div>
+
+                          <p className="font-sans text-xs text-[#57554E]">
+                            Partial reasoning trail ({escalationItem.trailSteps.length} stages) and{' '}
+                            {escalationItem.missingEvidence.length} missing telemetry signal(s) saved
+                            for reviewer sign-off.
+                          </p>
+
+                          {inlineReviewEditOpen && onReviewEscalation && (
+                            <div className="space-y-2 rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] p-2.5">
+                              <input
+                                type="text"
+                                value={inlineReviewNote}
+                                onChange={(e) => setInlineReviewNote(e.target.value)}
+                                placeholder="Reviewer handoff note..."
+                                className="w-full rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] px-2.5 py-1 font-sans text-xs text-[#171715]"
+                              />
+                              <div className="flex items-center gap-2">
+                                <input
+                                  type="text"
+                                  value={inlineGapTopic}
+                                  onChange={(e) => setInlineGapTopic(e.target.value)}
+                                  placeholder="Runbook gap topic (e.g., coredns-metrics)"
+                                  className="min-w-0 flex-1 rounded-[2px] border border-[#D6D3CB] bg-[#F6F5F1] px-2.5 py-1 font-mono text-xs text-[#171715]"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    onReviewEscalation(escalationItem.id, {
+                                      reviewStatus: 'edited',
+                                      reviewerNote: inlineReviewNote.trim(),
+                                      runbookGapTopic: inlineGapTopic.trim(),
+                                    });
+                                    setInlineReviewEditOpen(false);
+                                  }}
+                                  className="rounded-[2px] bg-[#171715] px-2.5 py-1 font-sans text-xs font-medium text-[#F6F5F1]"
+                                >
+                                  Save
+                                </button>
+                              </div>
+                            </div>
+                          )}
+
+                          {onReviewEscalation && (
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onReviewEscalation(escalationItem.id, { reviewStatus: 'approved' })
+                                }
+                                className="inline-flex items-center gap-1 rounded-[2px] border border-[#166534]/40 bg-[#FFFFFF] px-2.5 py-1 font-sans text-xs font-medium text-[#166534] hover:border-[#166534]"
+                              >
+                                <Check className="h-3 w-3" />
+                                <span>Approve</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setInlineReviewEditOpen((v) => !v);
+                                  setInlineReviewNote(escalationItem.reviewerNote ?? '');
+                                  setInlineGapTopic(
+                                    escalationItem.runbookGapTopic ??
+                                      escalationItem.missingEvidence[0] ??
+                                      ''
+                                  );
+                                }}
+                                className="inline-flex items-center gap-1 rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-2.5 py-1 font-sans text-xs font-medium text-[#171715] hover:border-[#171715]"
+                              >
+                                <PencilLine className="h-3 w-3 text-[#57554E]" />
+                                <span>Edit</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onReviewEscalation(escalationItem.id, {
+                                    reviewStatus: 'runbook_gap',
+                                    runbookGapTopic:
+                                      escalationItem.runbookGapTopic ??
+                                      escalationItem.missingEvidence[0] ??
+                                      escalationItem.title,
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 rounded-[2px] border border-[#B91C1C]/40 bg-[#FFFFFF] px-2.5 py-1 font-sans text-xs font-medium text-[#B91C1C] hover:border-[#B91C1C]"
+                              >
+                                <BookOpenCheck className="h-3 w-3" />
+                                <span>Mark Runbook Gap</span>
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </article>
 
@@ -1867,83 +2075,37 @@ export function IncidentChat({
         </div>
       )}
 
-      {/* COE Preview Modal */}
+      {/* Checkpointed, Section-Editable COE Modal */}
       {coePreviewOpen && session && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#171715]/55 p-4"
-          onClick={() => setCoePreviewOpen(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Correction of Errors Markdown Preview"
-        >
-          <div
-            className="flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D6D3CB] bg-[#EFECE6] px-4 py-3">
-              <div className="flex items-center gap-2.5">
-                <FileText className="h-4 w-4 text-[#57554E]" />
-                <span className="font-sans text-xs font-semibold text-[#171715]">
-                  Correction of Errors (COE) Preview
-                </span>
-              </div>
+        <CoeEditorModal
+          session={session}
+          workspace={workspace}
+          citations={allCitations}
+          options={{
+            dependencyChain,
+            controlVerification,
+          }}
+          sectionOverrides={coeSectionOverrides ?? {}}
+          onChangeOverrides={(next) => onChangeCoeOverrides?.(next)}
+          onDownload={() => onExportPostMortem()}
+          onOpenDispatchCoe={() => setCoeDispatchOpen(true)}
+          onClose={() => setCoePreviewOpen(false)}
+        />
+      )}
 
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    void handleCopyCoe(
-                      buildPostMortemMarkdown(session, workspace, allCitations, {
-                        dependencyChain,
-                        controlVerification,
-                      })
-                    )
-                  }
-                  className="inline-flex items-center gap-1.5 rounded-[2px] bg-[#171715] px-2.5 py-1 font-sans text-[11px] font-medium text-[#F6F5F1] transition-colors duration-150 hover:bg-[#2F2E2A]"
-                >
-                  {coeCopied ? (
-                    <>
-                      <Check className="h-3 w-3 text-[#F0FDF4]" />
-                      <span>Copied</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3 w-3" />
-                      <span>Copy Markdown</span>
-                    </>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={onExportPostMortem}
-                  className="inline-flex items-center gap-1.5 rounded-[2px] border border-[#D6D3CB] bg-[#FFFFFF] px-2.5 py-1 font-sans text-[11px] font-medium text-[#171715] transition-colors duration-150 hover:border-[#171715]"
-                >
-                  <Download className="h-3 w-3 text-[#57554E]" />
-                  <span>Download .md</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setCoePreviewOpen(false)}
-                  className="rounded-[2px] p-1 text-[#57554E] hover:bg-[#FFFFFF] hover:text-[#171715]"
-                  aria-label="Close COE preview modal"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-
-            <div className="flex-1 overflow-y-auto bg-[#F6F5F1] p-4">
-              <pre className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-[#171715]">
-                {buildPostMortemMarkdown(session, workspace, allCitations, {
-                  dependencyChain,
-                  controlVerification,
-                })}
-              </pre>
-            </div>
-          </div>
-        </div>
+      {/* Brevo Dispatch Verified COE Modal */}
+      {coeDispatchOpen && session && (
+        <CoeDispatchModal
+          session={session}
+          workspace={workspace}
+          citations={allCitations}
+          exportOptions={{
+            dependencyChain,
+            controlVerification,
+            sectionOverrides: coeSectionOverrides,
+          }}
+          onClose={() => setCoeDispatchOpen(false)}
+        />
       )}
 
       {/* Webhook Dispatch Modal */}
