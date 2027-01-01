@@ -405,7 +405,7 @@ export function StoryFlow({
                         SEV-2
                       </span>
                       <span aria-hidden="true">|</span>
-                      <span>03:00 UTC</span>
+                      <span>06:13 UTC</span>
                       <span aria-hidden="true">|</span>
                       <span>simulated fixture</span>
                     </div>
@@ -415,8 +415,8 @@ export function StoryFlow({
                         auth-edge-prod — 19.2% HTTP 504 (JWKSFetchTimeout)
                       </h1>
                       <p className="font-sans text-sm leading-relaxed text-[#57554E]">
-                        token-service is returning 504s. Restarting Postgres won&apos;t fix a TLS
-                        handshake timeout. Check which log lines are cited before acting.
+                        Logins are failing. Restarting Postgres is tempting, but check the evidence
+                        first.
                       </p>
                     </div>
 
@@ -589,7 +589,7 @@ export function StoryFlow({
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="space-y-0.5">
                       <span className="block font-sans text-xs font-semibold text-[#171715]">
-                        Test an unverified mitigation at 3 a.m.
+                        Test an unverified mitigation at 06:13 UTC.
                       </span>
                       <span className="block font-sans text-xs text-[#57554E]">
                         What happens if you restart the database pool anyway?

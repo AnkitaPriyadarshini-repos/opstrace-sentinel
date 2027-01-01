@@ -62,9 +62,9 @@ test.describe('OpsTrace Sentinel SSR, 5-Step Story E2E, and Accessibility', () =
 
     const html = await res.text();
     expect(html).toContain('auth-edge-prod — 19.2% HTTP 504 (JWKSFetchTimeout)');
-    expect(html).toContain('token-service is returning 504s.');
-    expect(html).toContain('fix a TLS handshake timeout.');
-    expect(html).toContain('Check which log lines are cited before acting.');
+    expect(html).toContain(
+      'Logins are failing. Restarting Postgres is tempting, but check the evidence'
+    );
     expect(html).toContain('simulated fixture');
     expect(html).toContain('No sign-up needed.');
     expect(html).toContain(

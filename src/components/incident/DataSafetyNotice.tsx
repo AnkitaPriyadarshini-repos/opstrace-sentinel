@@ -10,7 +10,7 @@ export interface DataSafetyNoticeProps {
 }
 
 export const GUEST_DATA_SAFETY_COPY =
-  "Logs you analyze are sent over HTTPS to our server (POST /api/analyze) for deterministic evaluation and kept in this browser's storage. Guest logs aren't saved to our database. Remove secrets and personal data first.";
+  "Logs you analyze are sent securely to our server, checked by fixed rules and kept in this browser. Guest logs aren't saved to our database. Remove secrets and personal data first.";
 
 export const SIGNED_IN_DATA_SAFETY_COPY =
   'Logs are sent to our server and saved to your account with no automatic expiry. External AI models are currently disabled in production. Deleting a document removes the uploaded file, but cited excerpts and summaries remain in saved incident sessions and trace steps. Remove secrets and personal data first.';
