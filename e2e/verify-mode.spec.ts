@@ -36,18 +36,44 @@ test.describe('Verify Mode (/verify) — Zero network verification, keyboard pat
 
     await expect(page).toHaveURL(/\/verify$/);
     await expect(page.getByRole('heading', { level: 1, name: /Verify an AI answer/i })).toBeVisible();
+    await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
     await expect(page.locator('[aria-live="polite"]')).toBeAttached();
     await assertCleanAxe(page, '/verify empty 1280x720');
 
+    const verifyOrigin = new URL(page.url()).origin;
     const networkRequestsAfterLoad: string[] = [];
+    const observedRequestsAfterLoad: Array<{ url: string; body: string }> = [];
     page.on('request', (req) => {
       const url = req.url();
-      if (
-        url.includes('/api/') ||
-        url.startsWith('https://') ||
-        (url.startsWith('http://') && !url.includes('127.0.0.1') && !url.includes('localhost'))
-      ) {
-        networkRequestsAfterLoad.push(url);
+      const body = req.postData() ?? '';
+      let decodedUrl = url;
+      try {
+        decodedUrl = `${url} ${decodeURIComponent(url)}`;
+      } catch {
+        decodedUrl = url;
+      }
+      observedRequestsAfterLoad.push({ url: decodedUrl, body });
+
+      let parsed: URL | null = null;
+      try {
+        parsed = new URL(url);
+      } catch {
+        parsed = null;
+      }
+      const queryKeys = parsed ? Array.from(parsed.searchParams.keys()) : [];
+      const isAllowedNextPrefetch =
+        parsed !== null &&
+        req.method() === 'GET' &&
+        parsed.origin === verifyOrigin &&
+        (parsed.pathname === '/' ||
+          parsed.pathname === '/about' ||
+          parsed.pathname === '/benchmark') &&
+        body.length === 0 &&
+        queryKeys.length === 1 &&
+        queryKeys[0] === '_rsc';
+
+      if (!isAllowedNextPrefetch) {
+        networkRequestsAfterLoad.push(`${req.method()} ${url}`);
       }
     });
 
@@ -126,6 +152,32 @@ test.describe('Verify Mode (/verify) — Zero network verification, keyboard pat
     ).toBeVisible();
 
     expect(networkRequestsAfterLoad).toEqual([]);
+    const sampleLogNeedles = [
+      'jwksfetchtimeout',
+      'idp-jwks.internal',
+      'token-service',
+      'envoy-edge',
+      'db_pool_idle',
+      'redis_ping_ms',
+      'oncall@example.org',
+      'svc-auth@example.org',
+      '10.42.9.20',
+      '198.51.100.44',
+      '8000ms',
+      '8004ms',
+      '2026-12-18t06:1',
+      'health-checker',
+      'upstream_response_time',
+      'no upstream timeout observed',
+      '[redacted_email',
+      '[redacted_ip',
+    ];
+    for (const reqInfo of observedRequestsAfterLoad) {
+      const combined = `${reqInfo.url}\n${reqInfo.body}`.toLowerCase();
+      for (const needle of sampleLogNeedles) {
+        expect(combined).not.toContain(needle);
+      }
+    }
     await assertCleanAxe(page, '/verify results 1280x720');
 
     const overflowDesktop = await page.evaluate(
@@ -140,6 +192,7 @@ test.describe('Verify Mode (/verify) — Zero network verification, keyboard pat
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto('/verify', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { level: 1, name: /Verify an AI answer/i })).toBeVisible();
+    await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
 
     await page.getByRole('button', { name: 'Load sample log' }).click();
     await page.locator('#verify-ai-json-input').fill(
@@ -168,5 +221,42 @@ test.describe('Verify Mode (/verify) — Zero network verification, keyboard pat
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth
     );
     expect(homeOverflowMobile).toBe(false);
+  });
+
+  test('does not lose an early click or typed input when /verify JavaScript chunks are delayed', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.route('**/_next/static/**/*.js', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      await route.continue();
+    });
+
+    await page.goto('/verify', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { level: 1, name: /Verify an AI answer/i })).toBeVisible();
+    await expect(page.locator('[data-hydrated="false"]')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Load sample log' }).click();
+    await expect(page.locator('[data-hydrated="true"]')).toBeVisible();
+    await expect(page.locator('#verify-log-input')).toHaveValue(/JWKSFetchTimeout/, {
+      timeout: 5_000,
+    });
+
+    const aiJson = JSON.stringify({
+      verdict: 'insufficient_evidence',
+      causes: [
+        {
+          claim: 'Unverified guess',
+          citations: [{ line_id: 'L99#deadbf', snippetHash: 'deadbf' }],
+        },
+      ],
+      commands: [],
+    });
+    await page.locator('#verify-ai-json-input').fill(aiJson);
+    await expect(page.getByRole('button', { name: 'Verify AI answer' })).toBeEnabled({
+      timeout: 5_000,
+    });
+    await page.getByRole('button', { name: 'Verify AI answer' }).click();
+    await expect(page.locator('[aria-live="polite"]').getByText('line_missing', { exact: true })).toBeVisible();
   });
 });
